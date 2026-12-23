@@ -41,6 +41,18 @@ class Event(Base):
     booth_image_type: Mapped[str | None] = mapped_column(
         sqlalchemy.String, nullable=True
     )
+    walk_in_enabled: Mapped[bool] = mapped_column(
+        sqlalchemy.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sqlalchemy.false(),
+    )
+    waiting_image: Mapped[bytes | None] = mapped_column(
+        sqlalchemy.LargeBinary, nullable=True
+    )
+    waiting_image_type: Mapped[str | None] = mapped_column(
+        sqlalchemy.String, nullable=True
+    )
     accent_color: Mapped[str] = mapped_column(
         sqlalchemy.String, nullable=False, default="#000000", server_default="#000000"
     )
@@ -94,6 +106,13 @@ class Participant(Base):
         sqlalchemy.Uuid,
         sqlalchemy.ForeignKey("data_source.id", ondelete="SET NULL"),
         nullable=True,
+    )
+    walk_in_code: Mapped[str | None] = mapped_column(sqlalchemy.String, nullable=True)
+    walk_in_waiting: Mapped[bool] = mapped_column(
+        sqlalchemy.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sqlalchemy.false(),
     )
 
     event: Mapped["Event"] = relationship(back_populates="participants")

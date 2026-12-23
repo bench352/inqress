@@ -12,6 +12,7 @@ class CheckinMethod(enum.StrEnum):
     PHONE = "phone"
     EMAIL = "email"
     MANUAL = "manual"
+    WALK_IN = "walk-in"
 
 
 class DuplicateStrategy(enum.StrEnum):
