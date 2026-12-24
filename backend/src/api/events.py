@@ -18,6 +18,18 @@ import service.uploads
 router = fastapi.APIRouter(prefix="/events", tags=["Events"])
 
 
+def _notify_kiosk_refresh(event_id: uuid.UUID) -> None:
+    service.companion_stream.companion_stream_manager.send(
+        event_id,
+        schema.sse.SseEvent[schema.sse.ControlCommandData](
+            event_type=schema.sse.SseEventType.CONTROL,
+            type=schema.sse.SseType.COMMAND,
+            data=schema.sse.ControlCommandData(command="REFRESH", params={}),
+        ),
+        modes={"kiosk"},
+    )
+
+
 @router.get("")
 def list_events() -> list[schema.rest.EventResponse]:
     return service.events.list_events()
@@ -219,6 +231,89 @@ def clear_booth_image(event_id: uuid.UUID) -> fastapi.responses.Response:
         ),
         modes={"kiosk"},
     )
+    return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{event_id}/walkIn")
+def get_walk_in_settings(event_id: uuid.UUID) -> schema.rest.WalkInSettingsResponse:
+    result = service.events.get_walk_in_settings(event_id)
+    if result is None:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
+        )
+    return result
+
+
+@router.put("/{event_id}/walkIn", status_code=fastapi.status.HTTP_204_NO_CONTENT)
+def set_walk_in_settings(
+    event_id: uuid.UUID, payload: schema.rest.WalkInSettingsRequest
+) -> fastapi.responses.Response:
+    if not service.events.set_walk_in_enabled(event_id, payload.enabled):
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
+        )
+    _notify_kiosk_refresh(event_id)
+    return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{event_id}/walkIn/image")
+def get_waiting_image(event_id: uuid.UUID) -> fastapi.responses.Response:
+    result = service.events.get_waiting_image(event_id)
+    if result is None:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_404_NOT_FOUND,
+            detail="Waiting image not found",
+        )
+    image_bytes, _stored_type = result
+    media_type = service.uploads.sniff_image_type(image_bytes)
+    if media_type is None:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_404_NOT_FOUND,
+            detail="Waiting image not found",
+        )
+    return fastapi.responses.Response(
+        content=image_bytes,
+        media_type=media_type,
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/{event_id}/walkIn/image", status_code=fastapi.status.HTTP_204_NO_CONTENT)
+def upload_waiting_image(
+    event_id: uuid.UUID, file: fastapi.UploadFile = fastapi.File(...)
+) -> fastapi.responses.Response:
+    try:
+        image_bytes = service.uploads.read_limited(
+            file.file, service.uploads.max_upload_bytes()
+        )
+    except ValueError:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="File is too large",
+        )
+    media_type = service.uploads.sniff_image_type(image_bytes)
+    if media_type is None:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_400_BAD_REQUEST,
+            detail="Only PNG, JPEG, GIF, and WebP images are supported",
+        )
+    if not service.events.set_waiting_image(event_id, image_bytes, media_type):
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
+        )
+    _notify_kiosk_refresh(event_id)
+    return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/{event_id}/walkIn/image", status_code=fastapi.status.HTTP_204_NO_CONTENT
+)
+def clear_waiting_image(event_id: uuid.UUID) -> fastapi.responses.Response:
+    if not service.events.clear_waiting_image(event_id):
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
+        )
+    _notify_kiosk_refresh(event_id)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 

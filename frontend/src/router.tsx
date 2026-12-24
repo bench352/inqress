@@ -50,6 +50,9 @@ const BulkTicketDelivery = lazyRouteComponent(
 const CustomizeKiosk = lazyRouteComponent(
   () => import("./pages/customizeKiosk/CustomizeKiosk"),
 );
+const WalkInSettings = lazyRouteComponent(
+  () => import("./pages/walkInSettings/WalkInSettings"),
+);
 const DataSources = lazyRouteComponent(
   () => import("./pages/dataSources/DataSources"),
 );
@@ -198,6 +201,12 @@ const customizeKioskRoute = createRoute({
   component: CustomizeKiosk,
 });
 
+const walkInRoute = createRoute({
+  getParentRoute: () => appShellLayout,
+  path: "/admin/events/$eventId/walkIn",
+  component: WalkInSettings,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => appShellLayout,
   path: "/admin/settings",
@@ -218,6 +227,7 @@ const routeTree = rootRoute.addChildren([
     eventsRoute,
     bulkTicketDeliveryRoute,
     customizeKioskRoute,
+    walkInRoute,
     eventDetailRoute.addChildren([
       addParticipantsSpreadsheetRoute,
       addParticipantsManuallyRoute,

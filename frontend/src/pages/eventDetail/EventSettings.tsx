@@ -16,6 +16,7 @@ import {
   TextField,
 } from "@mui/material";
 import CropOriginalIcon from "@mui/icons-material/CropOriginal";
+import RoomPreferencesOutlinedIcon from "@mui/icons-material/RoomPreferencesOutlined";
 import DatasetLinkedIcon from "@mui/icons-material/DatasetLinked";
 import DownloadIcon from "@mui/icons-material/Download";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -156,6 +157,23 @@ export default function EventSettings() {
                   ? "Cover image, accent color, and guest message. A cover image is set."
                   : "Cover image, accent color, and guest message. No cover image is set."
               }
+            />
+          </ListItemButton>
+          <ListItemButton
+            disableGutters={true}
+            onClick={() =>
+              navigate({
+                to: "/admin/events/$eventId/walkIn",
+                params: { eventId },
+              })
+            }
+          >
+            <ListItemIcon>
+              <RoomPreferencesOutlinedIcon />
+            </ListItemIcon>
+            <ListItemText
+              primary="Walk-in guests"
+              secondary="Configure whether the event accepts walk-in guests."
             />
           </ListItemButton>
           <ListItemButton
