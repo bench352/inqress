@@ -332,3 +332,13 @@ class KioskMessageRequest(RestModel):
 
 class KioskMessageResponse(RestModel):
     message: str
+
+
+class WalkInSettingsRequest(RestModel):
+    enabled: bool
+
+
+class WalkInSettingsResponse(RestModel):
+    enabled: bool
+    link: str
+    has_waiting_image: bool

@@ -173,6 +173,72 @@ def clear_booth_image(event_id: uuid.UUID) -> bool:
         return result.rowcount > 0  # type: ignore[attr-defined]
 
 
+def get_walk_in_settings(
+    event_id: uuid.UUID,
+) -> schema.rest.WalkInSettingsResponse | None:
+    with service.db.get_session() as session:
+        result = session.execute(
+            select(
+                schema.orm.Event.walk_in_enabled,
+                schema.orm.Event.waiting_image.is_not(None),
+            ).where(schema.orm.Event.id == event_id)
+        )
+        row = result.first()
+        if row is None:
+            return None
+        return schema.rest.WalkInSettingsResponse(
+            enabled=bool(row[0]),
+            link=f"/walk-in/{event_id}",
+            has_waiting_image=bool(row[1]),
+        )
+
+
+def set_walk_in_enabled(event_id: uuid.UUID, enabled: bool) -> bool:
+    with service.db.get_session() as session:
+        result = session.execute(
+            update(schema.orm.Event)
+            .where(schema.orm.Event.id == event_id)
+            .values(walk_in_enabled=enabled)
+        )
+        return result.rowcount > 0  # type: ignore[attr-defined]
+
+
+def get_waiting_image(event_id: uuid.UUID) -> tuple[bytes, str] | None:
+    with service.db.get_session() as session:
+        result = session.execute(
+            select(
+                schema.orm.Event.waiting_image,
+                schema.orm.Event.waiting_image_type,
+            ).where(schema.orm.Event.id == event_id)
+        )
+        row = result.first()
+        if row is None or row[0] is None:
+            return None
+        return row[0], row[1] or "image/png"
+
+
+def set_waiting_image(
+    event_id: uuid.UUID, image_bytes: bytes, content_type: str
+) -> bool:
+    with service.db.get_session() as session:
+        result = session.execute(
+            update(schema.orm.Event)
+            .where(schema.orm.Event.id == event_id)
+            .values(waiting_image=image_bytes, waiting_image_type=content_type)
+        )
+        return result.rowcount > 0  # type: ignore[attr-defined]
+
+
+def clear_waiting_image(event_id: uuid.UUID) -> bool:
+    with service.db.get_session() as session:
+        result = session.execute(
+            update(schema.orm.Event)
+            .where(schema.orm.Event.id == event_id)
+            .values(waiting_image=None, waiting_image_type=None)
+        )
+        return result.rowcount > 0  # type: ignore[attr-defined]
+
+
 def get_accent_color(event_id: uuid.UUID) -> str | None:
     with service.db.get_session() as session:
         result = session.execute(

@@ -38,9 +38,10 @@ stream. The guest phone holds no cookie. The ticket token stays on the server.
 Mockups for every screen are in [assets/mockups.html](assets/mockups.html).
 
 The kiosk page is half form QR and half pad. The waiting screen keeps the whole image
-above a greeting band. The phone form is one card headed by the event name. The code page
-lists the two steps, then the code. The dialog heading is the guest name, with phone, code,
-Admit, and Dismiss. The list card has no Admit button.
+above a greeting band. With no image, the image area shows an hourglass. The phone form is
+one card headed by the event name. The code page lists the two steps, then the code. The
+dialog heading is the guest name, with phone, code, Admit, and Dismiss. The list card has
+no Admit button.
 
 ## Decisions
 
@@ -51,11 +52,12 @@ Admit, and Dismiss. The list card has no Admit button.
 - Chose an even kiosk split over a stacked page, because both actions share the booth.
 - Chose switch-first settings over a door-first page, because the switch is the gate.
 - Chose a hardcoded cap of 30 signups an hour over a setting, because nobody asked for a cap control.
+- Chose the split link block over stacked or QR-first layouts, because the code and the link should be visible together.
 
 ## Tasks
 
-- [ ] [01 — Schema](tasks/01-schema.md)
-- [ ] [02 — Settings page](tasks/02-settings-page.md)
+- [X] [01 — Schema](tasks/01-schema.md)
+- [X] [02 — Settings page](tasks/02-settings-page.md)
 - [ ] [03 — Public form and code page](tasks/03-public-form.md)
 - [ ] [04 — Kiosk walk-in](tasks/04-kiosk-walk-in.md)
 - [ ] [05 — Admin list and admit](tasks/05-admin-admit.md)

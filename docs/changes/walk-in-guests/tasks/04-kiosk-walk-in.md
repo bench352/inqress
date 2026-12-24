@@ -16,13 +16,14 @@ The kiosk can take the code and show the wait. The guest can cancel.
 | `backend/src/schema/sse.py` | `SseEventType.WALK_IN_WAITING`. `accept_code` emits it on the event stream. |
 | `frontend/src/pages/companion/kiosk/CoverScreen.tsx` | A Walk-in button when the event allows walk-in and is live. |
 | `frontend/src/pages/companion/kiosk/WalkInPanel.tsx` | Even columns. Form QR on the left. Pad on the right. The sixth digit submits. The form QR renders once when the kiosk loads and stays mounted. Digit entry does not recreate it. |
-| `frontend/src/pages/companion/kiosk/WalkInWait.tsx` | Image on top, full width when it fits. A tall image shrinks. A small image grows. The image is never cropped or stretched. Greeting band reads "Hi {title} {name}, please wait while we confirm your registration." The title is omitted when empty. Cancel returns to the pad. |
+| `frontend/src/pages/companion/kiosk/WalkInWait.tsx` | Image on top, full width when it fits. A tall image shrinks. A small image grows. The image is never cropped or stretched. With no image, that area shows `HourglassEmptyIcon` at 200px, centered, and the greeting band does not move. Greeting band reads "Hi {title} {name}, please wait while we confirm your registration." The title is omitted when empty. Cancel returns to the pad. |
 | `frontend/src/pages/companion/CompanionKiosk.tsx` | Opens the panel from the cover. Shows the wait from the code response. An attendance event for that guest shows the usual success. |
 
 ## Verify
 
 - Frontend: `npm run lint`, `npx tsc -b`. Backend: `uv run ruff check src/`, `uv run mypy src/`.
 - Type a known code. That kiosk shows the greeting and the image.
+- With no waiting image, the wait screen shows the hourglass above the greeting.
 - Type a wrong code. The pad clears and says "Code not recognized."
 - Cancel. The kiosk returns to the pad, and the signup remains.
 
