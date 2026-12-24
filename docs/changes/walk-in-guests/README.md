@@ -58,7 +58,7 @@ no Admit button.
 
 - [X] [01 — Schema](tasks/01-schema.md)
 - [X] [02 — Settings page](tasks/02-settings-page.md)
-- [ ] [03 — Public form and code page](tasks/03-public-form.md)
+- [X] [03 — Public form and code page](tasks/03-public-form.md)
 - [ ] [04 — Kiosk walk-in](tasks/04-kiosk-walk-in.md)
 - [ ] [05 — Admin list and admit](tasks/05-admin-admit.md)
 
