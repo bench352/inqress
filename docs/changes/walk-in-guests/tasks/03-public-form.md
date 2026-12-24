@@ -27,3 +27,5 @@ A guest can submit the form and see the 6-digit code.
 - Turn the switch off. The form shows its closed state.
 
 Security: the public response has no ticket token and no companion token.
+
+PR: #71
