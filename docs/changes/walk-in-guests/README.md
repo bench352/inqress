@@ -51,7 +51,7 @@ no Admit button.
 - Chose no second-kiosk rule over refuse or move, because one kiosk is how the event runs.
 - Chose an even kiosk split over a stacked page, because both actions share the booth.
 - Chose switch-first settings over a door-first page, because the switch is the gate.
-- Chose a hardcoded cap of 30 signups an hour over a setting, because nobody asked for a cap control.
+- Chose no signup cap over an in-memory hourly limit, because that limit resets on restart and does not identify the caller.
 - Chose the split link block over stacked or QR-first layouts, because the code and the link should be visible together.
 
 ## Tasks
