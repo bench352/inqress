@@ -12,6 +12,8 @@ import {
   Select,
   Stack,
 } from "@mui/material";
+// Pins the self-hosted scanner WASM before this module uses it.
+import "../../wasm-pin";
 import { Scanner, useDevices } from "@yudiel/react-qr-scanner";
 
 const CAMERA_KEY = "settings.webcamDeviceId";
