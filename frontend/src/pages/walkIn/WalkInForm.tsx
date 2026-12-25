@@ -128,7 +128,7 @@ export default function WalkInForm() {
               sx={{ mb: 2 }}
             >
               <MenuItem value="">
-                <em>None</em>
+                <em>(Not specified)</em>
               </MenuItem>
               {TITLE_OPTIONS.map((option) => (
                 <MenuItem key={option} value={option}>
