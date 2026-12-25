@@ -108,7 +108,8 @@ def create_signup(
     phone_info = service.participants._parse_phone(raw_phone, default_region)
     if raw_phone is not None and phone_info is None:
         _reject(
-            fastapi.status.HTTP_400_BAD_REQUEST, "That phone number could not be read."
+            fastapi.status.HTTP_400_BAD_REQUEST,
+            "Make sure you put in the correct phone number.",
         )
 
     with service.db.get_session() as session:
