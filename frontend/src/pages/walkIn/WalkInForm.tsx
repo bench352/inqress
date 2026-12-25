@@ -84,13 +84,13 @@ export default function WalkInForm() {
   }, [api, eventId]);
 
   const nameMissing = submitted && !name.trim();
-  const contactMissing = submitted && !phone.trim() && !email.trim();
+  const emailMissing = submitted && !email.trim();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitted(true);
     setError(null);
-    if (submitting || !name.trim() || (!phone.trim() && !email.trim())) return;
+    if (submitting || !name.trim() || !email.trim()) return;
     setSubmitting(true);
     try {
       const result = await api.post<WalkInCode>(`/api/walkIn/${eventId}`, {
@@ -181,7 +181,6 @@ export default function WalkInForm() {
               fullWidth
               type="tel"
               placeholder="+XX XXXXX"
-              error={contactMissing}
               slotProps={{ inputLabel: { shrink: true } }}
               sx={{ mb: 2 }}
             />
@@ -192,15 +191,12 @@ export default function WalkInForm() {
               fullWidth
               type="email"
               placeholder="chriswong@example.com"
-              error={contactMissing}
+              required
+              error={emailMissing}
+              helperText={emailMissing ? "Enter an email." : undefined}
               slotProps={{ inputLabel: { shrink: true } }}
               sx={{ mb: 2 }}
             />
-            {contactMissing && (
-              <Typography variant="body2" color="error" sx={{ mb: 2 }}>
-                Enter a phone or an email.
-              </Typography>
-            )}
             {error && (
               <Alert severity="error" sx={{ mb: 2 }}>
                 {error}

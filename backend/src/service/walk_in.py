@@ -101,8 +101,8 @@ def create_signup(
     title = _text(payload.title)
     email = _text(payload.email)
     raw_phone = _text(payload.phone)
-    if email is None and raw_phone is None:
-        _reject(fastapi.status.HTTP_400_BAD_REQUEST, "Enter a phone or an email.")
+    if email is None:
+        _reject(fastapi.status.HTTP_400_BAD_REQUEST, "Enter an email.")
 
     default_region = config.get_config().app.default_country_code
     phone_info = service.participants._parse_phone(raw_phone, default_region)

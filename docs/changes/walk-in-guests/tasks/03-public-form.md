@@ -11,7 +11,7 @@ A guest can submit the form and see the 6-digit code.
 
 | File | Change |
 |---|---|
-| `backend/src/service/walk_in.py` | `create_signup(event_id, payload) -> WalkInCodeResponse`. Parses the phone with the existing phone parser and the app default country. Requires a name and a phone or an email. Rejects an unreadable phone. Rejects a duplicate phone or email on that event. Creates a pending participant with `activated` null, a real ticket token, and a random 6-digit `walk_in_code`. Does not return the ticket token. |
+| `backend/src/service/walk_in.py` | `create_signup(event_id, payload) -> WalkInCodeResponse`. Parses the phone with the existing phone parser and the app default country. Requires a name and an email. A phone is optional. Rejects an unreadable phone. Rejects a duplicate phone or email on that event. Creates a pending participant with `activated` null, a real ticket token, and a random 6-digit `walk_in_code`. Does not return the ticket token. |
 | `backend/src/api/walk_in.py` | Public `GET` and `POST /walkIn/{event_id}`. No session cookie. |
 | `backend/src/main.py` | Mount that router without `verify_session_cookie`. |
 | `backend/src/schema/rest.py` | `WalkInSignupRequest` and `WalkInCodeResponse` with `eventName` and `code`. |

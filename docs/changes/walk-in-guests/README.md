@@ -2,7 +2,7 @@
 
 ## Deliverables
 
-- A guest opens the door link, enters a name and a phone or an email, and receives a 6-digit code with two steps.
+- A guest opens the door link, enters a name and an email, and receives a 6-digit code with two steps.
 - The kiosk Walk-in page is an even split. A correct code fills that kiosk with the waiting image and the greeting.
 - The event page lists walk-ins above To be admitted. A waiting guest opens one dialog. Admit checks that guest in, and the kiosk shows the usual success.
 - Event settings opens Walk-in guests. The switch, the image, and the door link with a QR live on that page.
