@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   CircularProgress,
+  MenuItem,
   TextField,
   Typography,
 } from "@mui/material";
@@ -12,6 +13,8 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { ApiError, useCompanionApi } from "@/api";
 import { rememberWalkInCode, type WalkInCode } from "./storage";
 import { WalkInHeader, WalkInPage, WalkInStepper } from "./WalkInShell";
+
+const TITLE_OPTIONS = ["Mr.", "Mrs.", "Ms.", "Dr.", "Prof."];
 
 interface WalkInFormData {
   eventName: string;
@@ -117,14 +120,22 @@ export default function WalkInForm() {
         <WalkInStepper activeStep={0}>
           <Box component="form" onSubmit={handleSubmit} noValidate>
             <TextField
+              select
               label="Title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               fullWidth
-              placeholder="e.g. Mr., Mrs., Dr."
-              slotProps={{ inputLabel: { shrink: true } }}
               sx={{ mb: 2 }}
-            />
+            >
+              <MenuItem value="">
+                <em>None</em>
+              </MenuItem>
+              {TITLE_OPTIONS.map((option) => (
+                <MenuItem key={option} value={option}>
+                  {option}
+                </MenuItem>
+              ))}
+            </TextField>
             <TextField
               label="Name"
               value={name}
