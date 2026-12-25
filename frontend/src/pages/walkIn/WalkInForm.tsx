@@ -180,7 +180,9 @@ export default function WalkInForm() {
               onChange={(e) => setPhone(e.target.value)}
               fullWidth
               type="tel"
+              placeholder="+XX XXXXX"
               error={contactMissing}
+              slotProps={{ inputLabel: { shrink: true } }}
               sx={{ mb: 2 }}
             />
             <TextField
@@ -189,7 +191,9 @@ export default function WalkInForm() {
               onChange={(e) => setEmail(e.target.value)}
               fullWidth
               type="email"
+              placeholder="chriswong@example.com"
               error={contactMissing}
+              slotProps={{ inputLabel: { shrink: true } }}
               sx={{ mb: 1 }}
             />
             <Typography
