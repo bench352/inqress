@@ -26,7 +26,7 @@ function Page({ children }: { children: ReactNode }) {
         pb: "max(16px, env(safe-area-inset-bottom))",
       }}
     >
-      <Card sx={{ width: "100%", maxWidth: 440 }}>
+      <Card variant="outlined" sx={{ width: "100%", maxWidth: 440 }}>
         <CardContent>{children}</CardContent>
       </Card>
     </Box>
@@ -60,7 +60,13 @@ export default function WalkInCode() {
 
   return (
     <Page>
-      <Typography variant="h5" component="h1" align="center" gutterBottom>
+      <Typography
+        variant="h5"
+        component="h1"
+        align="center"
+        gutterBottom
+        sx={{ fontWeight: 500 }}
+      >
         {saved.eventName}
       </Typography>
       <Stack

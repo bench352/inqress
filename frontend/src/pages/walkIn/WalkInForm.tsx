@@ -9,6 +9,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import DoorSlidingOutlinedIcon from "@mui/icons-material/DoorSlidingOutlined";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { ApiError, useCompanionApi } from "@/api";
 import { rememberWalkInCode, type WalkInCode } from "./storage";
@@ -38,7 +39,7 @@ function Page({ children }: { children: ReactNode }) {
         pb: "max(16px, env(safe-area-inset-bottom))",
       }}
     >
-      <Card sx={{ width: "100%", maxWidth: 440 }}>
+      <Card variant="outlined" sx={{ width: "100%", maxWidth: 440 }}>
         <CardContent>{children}</CardContent>
       </Card>
     </Box>
@@ -133,7 +134,13 @@ export default function WalkInForm() {
 
   return (
     <Page>
-      <Typography variant="h5" component="h1" align="center" gutterBottom>
+      <Typography
+        variant="h5"
+        component="h1"
+        align="center"
+        gutterBottom
+        sx={{ fontWeight: 500 }}
+      >
         {form.eventName}
       </Typography>
       {form.open ? (
@@ -215,9 +222,12 @@ export default function WalkInForm() {
           </Box>
         </>
       ) : (
-        <Typography align="center" sx={{ py: 2 }}>
-          This form is closed.
-        </Typography>
+        <Box sx={{ py: 1, textAlign: "center" }}>
+          <DoorSlidingOutlinedIcon sx={{ fontSize: 80 }} />
+          <Typography color="text.secondary" sx={{ mt: 2 }}>
+            Just a moment. We'll open sign-ups right away!
+          </Typography>
+        </Box>
       )}
     </Page>
   );
