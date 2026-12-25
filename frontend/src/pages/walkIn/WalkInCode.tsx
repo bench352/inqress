@@ -1,46 +1,24 @@
-import type { ReactNode } from "react";
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { useEffect, useRef } from "react";
+import { Box, Button, Typography } from "@mui/material";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { readWalkInCode } from "./storage";
+import { WalkInHeader, WalkInPage, WalkInStepper } from "./WalkInShell";
 
-const STEPS = ["Tap Walk-in on the kiosk.", "Punch in this code."];
-
-function Page({ children }: { children: ReactNode }) {
-  return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        bgcolor: "#f5f5f5",
-        px: 2,
-        pt: "max(16px, env(safe-area-inset-top))",
-        pb: "max(16px, env(safe-area-inset-bottom))",
-      }}
-    >
-      <Card variant="outlined" sx={{ width: "100%", maxWidth: 440 }}>
-        <CardContent>{children}</CardContent>
-      </Card>
-    </Box>
-  );
-}
+const INSTRUCTIONS = ["Tap Walk-in on the kiosk.", "Punch in this code."];
 
 export default function WalkInCode() {
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const navigate = useNavigate();
   const saved = readWalkInCode(eventId);
+  const codeRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    codeRef.current?.focus();
+  }, [saved?.code]);
 
   if (!saved) {
     return (
-      <Page>
+      <WalkInPage>
         <Typography align="center" sx={{ mb: 2 }}>
           This page does not have a code.
         </Typography>
@@ -54,70 +32,41 @@ export default function WalkInCode() {
         >
           Open the form
         </Button>
-      </Page>
+      </WalkInPage>
     );
   }
 
   return (
-    <Page>
-      <Typography
-        variant="h5"
-        component="h1"
-        align="center"
-        gutterBottom
-        sx={{ fontWeight: 500 }}
-      >
-        {saved.eventName}
-      </Typography>
-      <Stack
-        component="ol"
-        spacing={1.5}
-        sx={{ m: 0, mb: 2, p: 0, listStyle: "none" }}
-      >
-        {STEPS.map((step, index) => (
-          <Stack
-            key={step}
-            component="li"
-            direction="row"
-            spacing={1.5}
-            sx={{ alignItems: "flex-start" }}
-          >
-            <Box
-              aria-hidden
-              sx={{
-                width: 28,
-                height: 28,
-                borderRadius: "50%",
-                bgcolor: "primary.main",
-                color: "primary.contrastText",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 700,
-                flex: "0 0 28px",
-              }}
-            >
-              {index + 1}
-            </Box>
-            <Typography sx={{ pt: "2px" }}>{step}</Typography>
-          </Stack>
-        ))}
-      </Stack>
-      <Typography
-        component="p"
-        align="center"
-        aria-label={saved.code.split("").join(" ")}
-        sx={{
-          m: 0,
-          fontFamily: "monospace",
-          fontWeight: 700,
-          fontSize: 40,
-          letterSpacing: "0.08em",
-          lineHeight: 1.2,
-        }}
-      >
-        {saved.code}
-      </Typography>
-    </Page>
+    <WalkInPage>
+      <WalkInHeader eventName={saved.eventName} />
+      <WalkInStepper activeStep={1}>
+        <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+          {INSTRUCTIONS.map((line) => (
+            <Typography key={line} component="li">
+              {line}
+            </Typography>
+          ))}
+        </Box>
+        <Typography
+          ref={codeRef}
+          component="p"
+          tabIndex={-1}
+          align="center"
+          aria-label={saved.code.split("").join(" ")}
+          sx={{
+            mt: 2,
+            mb: 0,
+            fontFamily: "monospace",
+            fontWeight: 700,
+            fontSize: 40,
+            letterSpacing: "0.08em",
+            lineHeight: 1.2,
+            outline: 0,
+          }}
+        >
+          {saved.code}
+        </Typography>
+      </WalkInStepper>
+    </WalkInPage>
   );
 }

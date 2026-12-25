@@ -1,10 +1,8 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   CircularProgress,
   TextField,
   Typography,
@@ -13,6 +11,7 @@ import DoorSlidingOutlinedIcon from "@mui/icons-material/DoorSlidingOutlined";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { ApiError, useCompanionApi } from "@/api";
 import { rememberWalkInCode, type WalkInCode } from "./storage";
+import { WalkInHeader, WalkInPage, WalkInStepper } from "./WalkInShell";
 
 interface WalkInFormData {
   eventName: string;
@@ -23,27 +22,6 @@ function errorText(err: unknown, fallback: string): string {
   if (err instanceof ApiError && typeof err.detail === "string")
     return err.detail;
   return fallback;
-}
-
-function Page({ children }: { children: ReactNode }) {
-  return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        bgcolor: "#f5f5f5",
-        px: 2,
-        pt: "max(16px, env(safe-area-inset-top))",
-        pb: "max(16px, env(safe-area-inset-bottom))",
-      }}
-    >
-      <Card variant="outlined" sx={{ width: "100%", maxWidth: 440 }}>
-        <CardContent>{children}</CardContent>
-      </Card>
-    </Box>
-  );
 }
 
 export default function WalkInForm() {
@@ -114,45 +92,29 @@ export default function WalkInForm() {
 
   if (loading) {
     return (
-      <Page>
+      <WalkInPage>
         <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
           <CircularProgress aria-label="Loading the form" />
         </Box>
-      </Page>
+      </WalkInPage>
     );
   }
 
   if (loadError || !form) {
     return (
-      <Page>
+      <WalkInPage>
         <Alert severity="error">
           {loadError ?? "Could not load this form. Refresh to try again."}
         </Alert>
-      </Page>
+      </WalkInPage>
     );
   }
 
   return (
-    <Page>
-      <Typography
-        variant="h5"
-        component="h1"
-        align="center"
-        gutterBottom
-        sx={{ fontWeight: 500 }}
-      >
-        {form.eventName}
-      </Typography>
+    <WalkInPage>
+      <WalkInHeader eventName={form.eventName} />
       {form.open ? (
-        <>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            align="center"
-            sx={{ mb: 2 }}
-          >
-            You will get a 6-digit code for the kiosk.
-          </Typography>
+        <WalkInStepper activeStep={0}>
           <Box component="form" onSubmit={handleSubmit} noValidate>
             <TextField
               label="Title"
@@ -213,7 +175,7 @@ export default function WalkInForm() {
               Submit
             </Button>
           </Box>
-        </>
+        </WalkInStepper>
       ) : (
         <Box sx={{ py: 1, textAlign: "center" }}>
           <DoorSlidingOutlinedIcon sx={{ fontSize: 80 }} />
@@ -222,6 +184,6 @@ export default function WalkInForm() {
           </Typography>
         </Box>
       )}
-    </Page>
+    </WalkInPage>
   );
 }
