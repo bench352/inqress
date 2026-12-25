@@ -50,7 +50,7 @@ export function WalkInHeader({ eventName }: { eventName: string }) {
         align="center"
         sx={{ mb: 2 }}
       >
-        Walk-in check-in
+        Check in as a walk-in guest
       </Typography>
     </>
   );
