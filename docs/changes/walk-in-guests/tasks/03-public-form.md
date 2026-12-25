@@ -15,7 +15,7 @@ A guest can submit the form and see the 6-digit code.
 | `backend/src/api/walk_in.py` | Public `GET` and `POST /walkIn/{event_id}`. No session cookie. |
 | `backend/src/main.py` | Mount that router without `verify_session_cookie`. |
 | `backend/src/schema/rest.py` | `WalkInSignupRequest` and `WalkInCodeResponse` with `eventName` and `code`. |
-| `frontend/src/pages/walkIn/WalkInForm.tsx` | Card headed by the event name. Fields are title, name, phone, and email. Helper is "A phone or an email is enough." Button is "Get a code." Closed state when the switch is off or the event is not live. |
+| `frontend/src/pages/walkIn/WalkInForm.tsx` | Card headed by the event name. Fields are title, name, phone, and email. Button is "Submit". Closed state when the switch is off or the event is not live. |
 | `frontend/src/pages/walkIn/WalkInCode.tsx` | Event name, then "Tap Walk-in on the kiosk.", then "Punch in this code.", then the code. Refresh shows the same code. |
 | `frontend/src/router.tsx` | Public routes `/walk-in/$eventId` and `/walk-in/$eventId/code`. |
 

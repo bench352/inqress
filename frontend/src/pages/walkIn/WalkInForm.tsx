@@ -194,15 +194,8 @@ export default function WalkInForm() {
               placeholder="chriswong@example.com"
               error={contactMissing}
               slotProps={{ inputLabel: { shrink: true } }}
-              sx={{ mb: 1 }}
+              sx={{ mb: 2 }}
             />
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ mb: contactMissing ? 0.5 : 2 }}
-            >
-              A phone or an email is enough.
-            </Typography>
             {contactMissing && (
               <Typography variant="body2" color="error" sx={{ mb: 2 }}>
                 Enter a phone or an email.
@@ -221,7 +214,7 @@ export default function WalkInForm() {
               loading={submitting}
               sx={{ minHeight: 44 }}
             >
-              Get a code.
+              Submit
             </Button>
           </Box>
         </>
