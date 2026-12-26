@@ -88,6 +88,8 @@
   .wcode { margin: 8px 0 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 18px; font-weight: 700; letter-spacing: 0.08em; }
   .wfoot { display: flex; align-items: center; gap: 8px; padding: 8px 16px 12px; border-top: 1px solid rgba(0, 0, 0, 0.12); }
   .chip { padding: 4px 8px; border-radius: 16px; background: #fff3e0; color: #e65100; font-size: 13px; font-weight: 600; }
+  .button-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid #01579b; border-radius: 16px; color: #01579b; font-size: 13px; font-weight: 500; }
+  .steps-lead { margin: 0 0 12px; text-align: left; font-size: 16px; line-height: 1.4; }
   .muted { color: rgba(0, 0, 0, 0.6); font-size: 14px; }
   .remove { margin-left: auto; border: 0; background: none; color: #d32f2f; min-height: 44px; font: 14px system-ui, sans-serif; }
   .settings { font-family: system-ui, sans-serif; max-width: 720px; }
@@ -134,7 +136,7 @@
 
 <section>
   <h2>Code page</h2>
-  <p class="note">The two steps come first, then the code. Step 1 uses the kiosk button name, Walk-in.</p>
+  <p class="note">The two steps come first, then the code. Step 1 uses the kiosk button name, I'm a walk-in guest.</p>
   <div class="phone" id="code"></div>
 </section>
 
@@ -209,7 +211,8 @@ document.getElementById("form").innerHTML =
 
 document.getElementById("code").innerHTML =
   "<div class='card'><h3>Spring Reception</h3>" +
-  "<ol class='steps'><li><span class='n'>1</span><span>Tap Walk-in on the kiosk.</span></li>" +
+  "<p class='steps-lead'>Please continue your sign-up at the reception. On the kiosk device:</p>" +
+  "<ol class='steps'><li><span class='n'>1</span><span>Tap <span class='button-chip'>I'm a walk-in guest</span> on the kiosk.</span></li>" +
   "<li><span class='n'>2</span><span>Punch in this code.</span></li></ol>" +
   "<p class='code'>048291</p></div>";
 

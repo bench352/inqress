@@ -9,9 +9,15 @@ import {
   Typography,
 } from "@mui/material";
 import DoorSlidingOutlinedIcon from "@mui/icons-material/DoorSlidingOutlined";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import { useParams } from "@tanstack/react-router";
 import { ApiError, useCompanionApi } from "@/api";
-import { rememberWalkInCode, type WalkInCode } from "./storage";
+import WalkInCode from "./WalkInCode";
+import {
+  readWalkInCode,
+  rememberWalkInCode,
+  type WalkInCode as WalkInCodeData,
+} from "./storage";
 import { WalkInHeader, WalkInPage, WalkInStepper } from "./WalkInShell";
 
 const TITLE_OPTIONS = ["Mr.", "Mrs.", "Ms.", "Dr.", "Prof."];
@@ -30,10 +36,13 @@ function errorText(err: unknown, fallback: string): string {
 export default function WalkInForm() {
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const api = useCompanionApi();
-  const navigate = useNavigate();
   const [form, setForm] = useState<WalkInFormData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [saved, setSaved] = useState<WalkInCodeData | null>(() =>
+    readWalkInCode(eventId),
+  );
   const [title, setTitle] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -74,14 +83,14 @@ export default function WalkInForm() {
     if (submitting || !name.trim() || !email.trim()) return;
     setSubmitting(true);
     try {
-      const result = await api.post<WalkInCode>(`/api/walkIn/${eventId}`, {
+      const result = await api.post<WalkInCodeData>(`/api/walkIn/${eventId}`, {
         title: title.trim() || null,
         name: name.trim(),
         phone: phone.trim() || null,
         email: email.trim() || null,
       });
       rememberWalkInCode(eventId, result);
-      await navigate({ to: "/walk-in/$eventId/code", params: { eventId } });
+      setSaved(result);
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 403) {
         setForm((current) => (current ? { ...current, open: false } : current));
@@ -92,6 +101,25 @@ export default function WalkInForm() {
       setSubmitting(false);
     }
   };
+
+  const refreshForm = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setLoadError(null);
+    try {
+      setForm(await api.get<WalkInFormData>(`/api/walkIn/${eventId}`));
+    } catch (err: unknown) {
+      setLoadError(
+        errorText(err, "Could not load this form. Refresh to try again."),
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  if (saved) {
+    return <WalkInCode saved={saved} />;
+  }
 
   if (loading) {
     return (
@@ -145,6 +173,7 @@ export default function WalkInForm() {
               autoFocus
               error={nameMissing}
               helperText={nameMissing ? "Enter a name." : undefined}
+              slotProps={{ htmlInput: { maxLength: 200 } }}
               sx={{ mb: 2 }}
             />
             <TextField
@@ -154,7 +183,10 @@ export default function WalkInForm() {
               fullWidth
               type="tel"
               placeholder="+XX XXXXX"
-              slotProps={{ inputLabel: { shrink: true } }}
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { maxLength: 32 },
+              }}
               sx={{ mb: 2 }}
             />
             <TextField
@@ -167,7 +199,10 @@ export default function WalkInForm() {
               required
               error={emailMissing}
               helperText={emailMissing ? "Enter an email." : undefined}
-              slotProps={{ inputLabel: { shrink: true } }}
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { maxLength: 320 },
+              }}
               sx={{ mb: 2 }}
             />
             {error && (
@@ -191,8 +226,17 @@ export default function WalkInForm() {
         <Box sx={{ py: 1, textAlign: "center" }}>
           <DoorSlidingOutlinedIcon sx={{ fontSize: 80 }} />
           <Typography color="text.secondary" sx={{ mt: 2 }}>
-            Just a moment. We'll open sign-ups right away!
+            Sign-up is currently closed.
           </Typography>
+          <Button
+            variant="text"
+            startIcon={<RefreshIcon />}
+            loading={refreshing}
+            onClick={() => void refreshForm()}
+            sx={{ mt: 1, minHeight: 44 }}
+          >
+            Refresh
+          </Button>
         </Box>
       )}
     </WalkInPage>

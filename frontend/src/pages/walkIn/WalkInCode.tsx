@@ -1,51 +1,34 @@
 import { useEffect, useRef } from "react";
-import { Box, Button, Typography } from "@mui/material";
-import { useNavigate, useParams } from "@tanstack/react-router";
-import { readWalkInCode } from "./storage";
+import { Box, Chip, Typography } from "@mui/material";
+import type { WalkInCode as WalkInCodeData } from "./storage";
 import { WalkInHeader, WalkInPage, WalkInStepper } from "./WalkInShell";
 
-const INSTRUCTIONS = ["Tap Walk-in on the kiosk.", "Punch in this code."];
-
-export default function WalkInCode() {
-  const { eventId } = useParams({ strict: false }) as { eventId: string };
-  const navigate = useNavigate();
-  const saved = readWalkInCode(eventId);
+export default function WalkInCode({ saved }: { saved: WalkInCodeData }) {
   const codeRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     codeRef.current?.focus();
-  }, [saved?.code]);
-
-  if (!saved) {
-    return (
-      <WalkInPage>
-        <Typography align="center" sx={{ mb: 2 }}>
-          This page does not have a code.
-        </Typography>
-        <Button
-          variant="contained"
-          fullWidth
-          sx={{ minHeight: 44 }}
-          onClick={() =>
-            navigate({ to: "/walk-in/$eventId", params: { eventId } })
-          }
-        >
-          Open the form
-        </Button>
-      </WalkInPage>
-    );
-  }
+  }, [saved.code]);
 
   return (
     <WalkInPage>
       <WalkInHeader eventName={saved.eventName} />
       <WalkInStepper activeStep={1}>
-        <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-          {INSTRUCTIONS.map((line) => (
-            <Typography key={line} component="li">
-              {line}
-            </Typography>
-          ))}
+        <Typography sx={{ mb: 1 }}>
+          Please continue your sign-up at the reception. On the kiosk device:
+        </Typography>
+        <Box component="ol" sx={{ m: 0, pl: 2.5 }}>
+          <Typography component="li">
+            Tap{" "}
+            <Chip
+              label="I'm a walk-in guest"
+              variant="outlined"
+              color="primary"
+              size="small"
+            />{" "}
+            on the kiosk.
+          </Typography>
+          <Typography component="li">Punch in this code.</Typography>
         </Box>
         <Typography
           ref={codeRef}
