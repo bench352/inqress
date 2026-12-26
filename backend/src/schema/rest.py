@@ -345,10 +345,10 @@ class WalkInSettingsResponse(RestModel):
 
 
 class WalkInSignupRequest(RestModel):
-    title: str | None = None
-    name: str
-    phone: str | None = None
-    email: str | None = None
+    title: str | None = pydantic.Field(default=None, max_length=20)
+    name: str = pydantic.Field(max_length=200)
+    phone: str | None = pydantic.Field(default=None, max_length=32)
+    email: str | None = pydantic.Field(default=None, max_length=320)
 
 
 class WalkInFormResponse(RestModel):

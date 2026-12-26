@@ -56,9 +56,6 @@ const WalkInSettings = lazyRouteComponent(
 const WalkInForm = lazyRouteComponent(
   () => import("./pages/walkIn/WalkInForm"),
 );
-const WalkInCode = lazyRouteComponent(
-  () => import("./pages/walkIn/WalkInCode"),
-);
 const DataSources = lazyRouteComponent(
   () => import("./pages/dataSources/DataSources"),
 );
@@ -121,12 +118,6 @@ const walkInFormRoute = createRoute({
   getParentRoute: () => fullPageLayout,
   path: "/walk-in/$eventId",
   component: WalkInForm,
-});
-
-const walkInCodeRoute = createRoute({
-  getParentRoute: () => fullPageLayout,
-  path: "/walk-in/$eventId/code",
-  component: WalkInCode,
 });
 
 // Admin shell now lives under /admin
@@ -240,7 +231,6 @@ const routeTree = rootRoute.addChildren([
     companionKioskRoute,
     companionScannerRoute,
     walkInFormRoute,
-    walkInCodeRoute,
   ]),
   appShellLayout.addChildren([
     indexRoute,
