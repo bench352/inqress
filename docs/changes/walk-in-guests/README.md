@@ -2,7 +2,7 @@
 
 ## Deliverables
 
-- A guest opens the door link, enters a name and a phone or an email, and receives a 6-digit code with two steps.
+- A guest opens the door link, enters a name and an email, and receives a 6-digit code with two steps.
 - The kiosk Walk-in page is an even split. A correct code fills that kiosk with the waiting image and the greeting.
 - The event page lists walk-ins above To be admitted. A waiting guest opens one dialog. Admit checks that guest in, and the kiosk shows the usual success.
 - Event settings opens Walk-in guests. The switch, the image, and the door link with a QR live on that page.
@@ -51,14 +51,14 @@ no Admit button.
 - Chose no second-kiosk rule over refuse or move, because one kiosk is how the event runs.
 - Chose an even kiosk split over a stacked page, because both actions share the booth.
 - Chose switch-first settings over a door-first page, because the switch is the gate.
-- Chose a hardcoded cap of 30 signups an hour over a setting, because nobody asked for a cap control.
+- Chose no signup cap over an in-memory hourly limit, because that limit resets on restart and does not identify the caller.
 - Chose the split link block over stacked or QR-first layouts, because the code and the link should be visible together.
 
 ## Tasks
 
 - [X] [01 — Schema](tasks/01-schema.md)
 - [X] [02 — Settings page](tasks/02-settings-page.md)
-- [ ] [03 — Public form and code page](tasks/03-public-form.md)
+- [X] [03 — Public form and code page](tasks/03-public-form.md)
 - [ ] [04 — Kiosk walk-in](tasks/04-kiosk-walk-in.md)
 - [ ] [05 — Admin list and admit](tasks/05-admin-admit.md)
 

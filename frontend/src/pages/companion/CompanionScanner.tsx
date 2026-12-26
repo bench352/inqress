@@ -10,6 +10,8 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+// Pins the self-hosted scanner WASM before this module uses it.
+import "../../wasm-pin";
 import { Scanner as QrScanner } from "@yudiel/react-qr-scanner";
 import PhonelinkLockIcon from "@mui/icons-material/PhonelinkLock";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";

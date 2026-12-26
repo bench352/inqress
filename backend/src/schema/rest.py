@@ -342,3 +342,20 @@ class WalkInSettingsResponse(RestModel):
     enabled: bool
     link: str
     has_waiting_image: bool
+
+
+class WalkInSignupRequest(RestModel):
+    title: str | None = None
+    name: str
+    phone: str | None = None
+    email: str | None = None
+
+
+class WalkInFormResponse(RestModel):
+    event_name: str
+    open: bool
+
+
+class WalkInCodeResponse(RestModel):
+    event_name: str
+    code: str

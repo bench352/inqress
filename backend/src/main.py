@@ -19,6 +19,7 @@ import api.info
 import api.participants
 import api.spreadsheet
 import api.streams
+import api.walk_in
 import config
 import service.auth
 import service.data_source
@@ -89,6 +90,8 @@ async def _csp(request, call_next):
 app.include_router(api.health.router, prefix="/api")
 app.include_router(api.companion.router, prefix="/api")
 app.include_router(api.auth.router, prefix="/api")
+# Door link. No session cookie.
+app.include_router(api.walk_in.router, prefix="/api")
 
 # All authenticated routes now use the session cookie
 app.include_router(

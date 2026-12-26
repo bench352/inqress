@@ -30,6 +30,8 @@ import VideoLabelIcon from "@mui/icons-material/VideoLabel";
 import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
 import { useNavigate } from "@tanstack/react-router";
 import { alpha } from "@mui/material/styles";
+// Pins the self-hosted scanner WASM before this module uses it.
+import "../../wasm-pin";
 import { Scanner as QrScanner } from "@yudiel/react-qr-scanner";
 import { useCompanionApi } from "@/api";
 import ResponsiveStepper from "@/components/ResponsiveStepper";
