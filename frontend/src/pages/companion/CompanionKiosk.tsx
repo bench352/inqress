@@ -811,7 +811,10 @@ export default function CompanionKiosk() {
     if (waitingGuest) {
       return (
         <>
-          <WalkInWait guest={waitingGuest} imageUrl={waitingImageUrl} />
+          {/* Full-height frame: the wait screen fills whatever it is placed in. */}
+          <Box sx={{ height: "100dvh" }}>
+            <WalkInWait guest={waitingGuest} imageUrl={waitingImageUrl} />
+          </Box>
           <CompanionAdminSessionAlert show={adminCleared} />
         </>
       );

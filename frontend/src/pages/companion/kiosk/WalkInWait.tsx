@@ -14,7 +14,9 @@ export default function WalkInWait({ guest, imageUrl }: Props) {
   return (
     <Box
       sx={{
-        height: "100dvh",
+        // Fills the frame it is placed in: the kiosk's full-height wrapper or
+        // the scaled admin preview.
+        height: "100%",
         display: "flex",
         flexDirection: "column",
         bgcolor: "background.paper",
@@ -28,6 +30,7 @@ export default function WalkInWait({ guest, imageUrl }: Props) {
           alignItems: imageUrl ? "flex-start" : "center",
           justifyContent: "center",
           overflow: "hidden",
+          bgcolor: imageUrl ? undefined : "grey.100",
         }}
       >
         {imageUrl ? (
