@@ -38,4 +38,4 @@ Replace the kiosk's five copied fetch loops and inline SSE with reusable hooks s
 - `useRetryingFetch` uses the non-redirecting `useCompanionApi` so a 401 reaches `onApiError`; `AppInfoProvider` restores its admin 401 redirect in `onApiError`.
 - `KIOSK_DISABLED_SX` moved to `kioskStyles.ts` so the moved screen component exports only components (react-refresh).
 
-PR: #
+PR: #119
