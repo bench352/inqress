@@ -193,30 +193,19 @@ def preview_email(
             status_code=fastapi.status.HTTP_404_NOT_FOUND,
             detail="Participant not found",
         )
-    qr_bytes = service.checkin.get_ticket_image(event_id, participant_id)
-    if qr_bytes is None:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Ticket not found"
-        )
-    template = service.events.get_email_template(event_id)
-    if template is None:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_404_NOT_FOUND,
-            detail="Email template not found",
-        )
-    cfg = config.get_config()
-    settings = service.settings.get_email_settings(event_id)
-    sender_name = service.email.resolve_sender_name(
-        settings.sender_name if settings else None, cfg.app.organization_name
-    )
+    try:
+        ticket_email = service.email.load_ticket_email(event, participant_id)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
+    setup = ticket_email.setup
     html = service.email.render_preview_html(
-        template.text,
+        setup.template,
         participant.title,
         participant.name,
-        event.name,
-        sender_name,
-        qr_bytes,
-        cfg.email_smtp.email_footer_enabled,
+        setup.event_name,
+        setup.sender_name,
+        ticket_email.qr_bytes,
+        setup.include_footer,
     )
     return fastapi.responses.HTMLResponse(content=html)
 
@@ -271,39 +260,25 @@ def send_email(
             detail="Participant has no email address",
         )
     check_from_address()
-    qr_bytes = service.checkin.get_ticket_image(event_id, participant_id)
-    if qr_bytes is None:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Ticket not found"
-        )
-    template = service.events.get_email_template(event_id)
-    if template is None:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_404_NOT_FOUND,
-            detail="Email template not found",
-        )
-    cfg = config.get_config()
-    settings = service.settings.get_email_settings(event_id)
-    sender_name = service.email.resolve_sender_name(
-        settings.sender_name if settings else None, cfg.app.organization_name
-    )
-    subject = service.email.resolve_subject(
-        event.name, settings.subject if settings else None
-    )
+    try:
+        ticket_email = service.email.load_ticket_email(event, participant_id)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
+    setup = ticket_email.setup
     ticket_card = service.email.render_ticket_card(
         event_id, participant_id, participant.name
     )
     service.email.send_ticket_email(
         participant.email or "",
-        subject,
-        template.text,
+        setup.subject,
+        setup.template,
         participant.title,
         participant.name,
-        event.name,
-        sender_name,
-        qr_bytes,
+        setup.event_name,
+        setup.sender_name,
+        ticket_email.qr_bytes,
         ticket_card=ticket_card,
-        include_footer=cfg.email_smtp.email_footer_enabled,
+        include_footer=setup.include_footer,
     )
     if not service.participants.mark_ticket_delivered(event_id, participant_id):
         logger.warning(
@@ -377,16 +352,7 @@ def bulk_send_email(
             detail="Bulk email sending is already in progress for this event",
         )
 
-    background_tasks.add_task(
-        service.email.bulk_send_and_notify,
-        event_id,
-        payload,
-        service.events.get_event,
-        service.events.get_email_template,
-        service.participants.get_participant,
-        service.checkin.get_ticket_image,
-        service.participants.mark_ticket_delivered,
-    )
+    background_tasks.add_task(service.email.bulk_send_and_notify, event_id, payload)
     return {"message": "Bulk email sending started"}
 
 

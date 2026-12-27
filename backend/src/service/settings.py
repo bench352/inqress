@@ -2,9 +2,11 @@ import uuid
 
 from sqlalchemy import select, update
 
+import config
 import schema.orm
 import schema.rest
 import service.db
+import service.email
 
 
 def get_email_settings(event_id: uuid.UUID) -> schema.rest.EmailSettingsResponse | None:
@@ -17,9 +19,19 @@ def get_email_settings(event_id: uuid.UUID) -> schema.rest.EmailSettingsResponse
         ).first()
         if row is None:
             return None
-        return schema.rest.EmailSettingsResponse(
+        result = schema.rest.EmailSettingsResponse(
             subject=row.email_subject, sender_name=row.email_sender_name
         )
+    cfg = config.get_config()
+    sender_name = service.email.resolve_sender_name(
+        result.sender_name, cfg.app.organization_name
+    )
+    from_header, from_error = service.email.resolve_from(
+        cfg.email_smtp.from_address, cfg.email_smtp.username, sender_name
+    )
+    return result.model_copy(
+        update={"from_header": from_header, "from_error": from_error}
+    )
 
 
 def update_email_settings(
