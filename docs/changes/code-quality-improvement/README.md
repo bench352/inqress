@@ -111,7 +111,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [40 — domain-types](tasks/40-domain-types.md)
 - [x] [41 — event-layout](tasks/41-event-layout.md)
 - [x] [42 — use-event-stream-split](tasks/42-use-event-stream-split.md)
-- [ ] [43 — kiosk-hooks](tasks/43-kiosk-hooks.md)
+- [x] [43 — kiosk-hooks](tasks/43-kiosk-hooks.md)
 - [ ] [44 — api-layer](tasks/44-api-layer.md)
 
 ## References

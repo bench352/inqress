@@ -398,3 +398,15 @@ export function kioskInputSx(): SxProps<Theme> {
     },
   };
 }
+
+export const KIOSK_DISABLED_SX = {
+  height: "100dvh",
+  position: "relative",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  textAlign: "center",
+  gap: 3,
+  p: 4,
+} as const;
