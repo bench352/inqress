@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { logout as apiLogout } from "../api";
 import { useBootHold } from "../components/bootHold";
 import { AuthContext } from "./useAuth";
 
@@ -67,18 +68,7 @@ export default function SessionAuthProvider({ children }: PropsWithChildren) {
   );
 
   const logout = useCallback(async (): Promise<boolean> => {
-    try {
-      const res = await fetch(
-        `${import.meta.env.VITE_BACKEND_API_URL ?? ""}/api/auth/logout`,
-        {
-          method: "POST",
-          credentials: "include",
-        },
-      );
-      if (!res.ok) {
-        return false;
-      }
-    } catch {
+    if (!(await apiLogout())) {
       return false;
     }
     localStorage.removeItem(STORAGE_KEY);

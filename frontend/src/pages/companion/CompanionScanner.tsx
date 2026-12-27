@@ -266,7 +266,11 @@ export default function CompanionScanner() {
 
   // A handheld shares the browser with the admin pages; leaving the admin
   // signed in would expose the admin section to whoever picks it up.
-  const adminCleared = useClearAdminSession();
+  const {
+    cleared: adminCleared,
+    failed: adminClearFailed,
+    retry: retryClearAdmin,
+  } = useClearAdminSession();
 
   const battery = useBattery();
   const batteryOpen = batteryAlertOpen(battery);
@@ -606,7 +610,11 @@ export default function CompanionScanner() {
         }
       />
 
-      <CompanionAdminSessionAlert show={adminCleared} />
+      <CompanionAdminSessionAlert
+        show={adminCleared}
+        failed={adminClearFailed}
+        onRetry={retryClearAdmin}
+      />
 
       {unpaired && (
         <Box
