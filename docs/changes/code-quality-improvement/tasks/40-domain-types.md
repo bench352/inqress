@@ -23,3 +23,7 @@ Move shared types to `src/domain/` and relocate the participant grid under its s
 - `cd frontend && npx tsc -b`
 - Events list loads → events render.
 - Open an event → participant grids render and clicking a card opens its details dialog.
+
+## Verified
+- Frontend `npm run format:check`, `npm run lint`, `npx tsc -b` all pass; container rebuilt healthy.
+- Browser: `/admin/events` renders both events (Caps Test Event, Cleanup Verify Event). Event detail renders the participant grid (10 cards on event 70bfb993 plus attendance) and clicking a card opens its Participant details dialog (`?participant=…`).

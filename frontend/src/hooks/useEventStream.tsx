@@ -8,7 +8,7 @@ import { ApiError, apiUrl, sessionStatus, useApi } from "../api";
 import { redirectToLogin } from "../providers/redirectToLogin";
 import { useAuth } from "../providers/useAuth";
 import type { DataSourceSyncState } from "../providers/useDataSourceSync";
-import { summaryParts } from "../pages/dataSources/types";
+import { summaryParts } from "../domain/dataSources";
 
 interface ProgressState {
   inProgress: boolean;

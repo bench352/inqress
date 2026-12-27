@@ -15,8 +15,8 @@ import {
   useTheme,
 } from "@mui/material";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import type { ParticipantItem } from "../pages/eventDetail/useEventDetail";
-import { ParticipantCard } from "../pages/eventDetail/components/ParticipantCard";
+import type { ParticipantItem } from "../useEventDetail";
+import { ParticipantCard } from "./ParticipantCard";
 
 interface Props {
   participants: ParticipantItem[];

@@ -42,7 +42,7 @@ import type {
   DataSourceHeader,
   DataSourceResponse,
   SheetPreview,
-} from "./types";
+} from "@/domain/dataSources";
 
 interface PreviewResponse {
   sheets: Record<string, SheetPreview>;

@@ -1,14 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "../../api";
-
-export interface EventItem {
-  id: string;
-  name: string;
-  description: string;
-  date: string;
-  mode: string;
-  hasBoothImage: boolean;
-}
+import type { EventItem } from "../../domain/events";
 
 export interface EventCreatePayload {
   name: string;

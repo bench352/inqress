@@ -21,7 +21,7 @@ import { getErrorMessage, useApi } from "@/api.ts";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import { useSnackbar } from "notistack";
 import { useDebounce } from "@/hooks/useDebounce";
-import type { EventItem } from "../eventsList/useEvents";
+import type { EventItem } from "@/domain/events";
 import FileUploadField from "@/components/FileUploadField";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";

@@ -30,7 +30,7 @@ import FileUploadField from "@/components/FileUploadField";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
-import type { EventItem } from "../eventsList/useEvents";
+import type { EventItem } from "@/domain/events";
 import ScaledKioskPreview from "../companion/kiosk/ScaledKioskPreview";
 import WalkInWait from "../companion/kiosk/WalkInWait";
 import { useKioskTheme } from "../companion/kiosk/kioskStyles";

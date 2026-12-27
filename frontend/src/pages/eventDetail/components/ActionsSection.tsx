@@ -8,7 +8,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useApi } from "@/api.ts";
 import ProgressCard from "@/components/ProgressCard";
 import PlayCircleFilledWhiteOutlinedIcon from "@mui/icons-material/PlayCircleFilledWhiteOutlined";
-import type { DataSourceResponse } from "@/pages/dataSources/types";
+import type { DataSourceResponse } from "@/domain/dataSources";
 import EmojiPeopleIcon from "@mui/icons-material/EmojiPeople";
 
 interface ProgressState {
