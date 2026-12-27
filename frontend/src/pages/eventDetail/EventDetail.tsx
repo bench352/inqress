@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -62,6 +63,7 @@ export default function EventDetail() {
     event,
     isEventLoading,
     eventError,
+    refetchEvent,
     participants,
     attended,
     isParticipantsLoading,
@@ -335,6 +337,21 @@ export default function EventDetail() {
           />
         )}
       </DataSourceSyncProvider>
+    );
+  }
+
+  if (eventError) {
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" size="small" onClick={() => refetchEvent()}>
+            Retry
+          </Button>
+        }
+      >
+        Failed to load this event.
+      </Alert>
     );
   }
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -43,6 +44,8 @@ export default function EventSettings() {
   const {
     event,
     isEventLoading,
+    eventError,
+    refetchEvent,
     updateEvent,
     isUpdating,
     deleteEvent,
@@ -68,6 +71,21 @@ export default function EventSettings() {
         { variant: "error" },
       ),
   });
+
+  if (eventError) {
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" size="small" onClick={() => refetchEvent()}>
+            Retry
+          </Button>
+        }
+      >
+        Failed to load this event.
+      </Alert>
+    );
+  }
 
   if (isEventLoading || !event) {
     return <LinearProgress />;
