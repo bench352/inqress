@@ -25,3 +25,5 @@ The duplicate walk-in rejection uses a friendly 30-character message that fits t
 - API: POST /api/walkIn/{event_id} first submit → 200 `{eventName, code}`; duplicate email → 409 `{detail:"Please ask reception for help."}`.
 - Browser: public form /walk-in/70bfb993… duplicate submit → POST 409 and the page shows `Please ask reception for help.`.
 - Kiosk error slot: 30-char message measured at the slot width (360 px, Roboto Condensed 700 24 px, line-height 1.3) → 1 line, 343.3 px wide × 31.19 px tall (old 21-char "Please see reception." also 1 line).
+
+PR: #107
