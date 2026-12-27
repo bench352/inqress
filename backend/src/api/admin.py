@@ -5,7 +5,6 @@ import fastapi
 import fastapi.responses
 
 import schema.rest
-import schema.sse
 import service.companion_stream
 import service.events
 
@@ -50,42 +49,18 @@ def set_kiosk_message(
     if not ok:
         raise fastapi.HTTPException(404, "Event not found")
     # The kiosk shows this message on its welcome screen.
-    comp_mgr.send(
-        event_id,
-        schema.sse.SseEvent[schema.sse.ControlCommandData](
-            event_type=schema.sse.SseEventType.CONTROL,
-            type=schema.sse.SseType.COMMAND,
-            data=schema.sse.ControlCommandData(command="REFRESH", params={}),
-        ),
-        modes={"kiosk"},
-    )
+    service.companion_stream.send_kiosk_refresh(event_id)
     return schema.rest.KioskMessageResponse(message=payload.message)
 
 
 @router.post("/events/{event_id}/companion/refresh")
 def refresh_companions(event_id: uuid.UUID) -> dict:
     # Send refresh command to all
-    comp_mgr.send(
-        event_id,
-        schema.sse.SseEvent[schema.sse.ControlCommandData](
-            event_type=schema.sse.SseEventType.CONTROL,
-            type=schema.sse.SseType.COMMAND,
-            data=schema.sse.ControlCommandData(command="REFRESH", params={}),
-        ),
-        modes={"kiosk"},
-    )
+    service.companion_stream.send_kiosk_refresh(event_id)
     return {"ok": True}
 
 
 @router.post("/events/{event_id}/companion/close-kiosks")
 def close_kiosks(event_id: uuid.UUID) -> dict:
-    sent = comp_mgr.send(
-        event_id,
-        schema.sse.SseEvent[schema.sse.ControlCommandData](
-            event_type=schema.sse.SseEventType.CONTROL,
-            type=schema.sse.SseType.COMMAND,
-            data=schema.sse.ControlCommandData(command="CLOSE", params={}),
-        ),
-        modes={"kiosk"},
-    )
+    sent = service.companion_stream.send_kiosk_command(event_id, "CLOSE")
     return {"ok": True, "sent": sent}

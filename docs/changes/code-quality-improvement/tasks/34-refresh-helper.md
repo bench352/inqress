@@ -19,3 +19,8 @@ One public kiosk-control helper in `service.companion_stream`; replace every inl
 - `uv run mypy src/`
 - Change event name, accent color, kiosk message, booth image, waiting image, walk-in settings → a connected kiosk receives one REFRESH each.
 - Call the refresh endpoint and close-kiosks → same frames and `sent` count as before.
+
+## Verified
+- Backend `uv run ruff format --check src/` (56 files), `uv run ruff check src/`, `uv run mypy src/` all pass.
+- Live kiosk SSE stream (`GET /api/events/70bfb993…/companion/streams?mode=kiosk`) + admin cookie: PUT event name, PUT accent color, PUT kiosk message, POST + DELETE booth image, POST + DELETE waiting image, PUT walk-in settings on + off, and POST `/api/admin/events/…/companion/refresh` each delivered exactly one `CONTROL` / `COMMAND` frame `{"command":"REFRESH","params":{}}`.
+- POST `/api/admin/events/…/companion/close-kiosks` returned `{"ok":true,"sent":1}` and delivered one `CLOSE` frame; the refresh endpoint returned `{"ok":true}`.

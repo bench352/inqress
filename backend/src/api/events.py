@@ -21,18 +21,6 @@ import service.walk_in
 router = fastapi.APIRouter(prefix="/events", tags=["Events"])
 
 
-def _notify_kiosk_refresh(event_id: uuid.UUID) -> None:
-    service.companion_stream.companion_stream_manager.send(
-        event_id,
-        schema.sse.SseEvent[schema.sse.ControlCommandData](
-            event_type=schema.sse.SseEventType.CONTROL,
-            type=schema.sse.SseType.COMMAND,
-            data=schema.sse.ControlCommandData(command="REFRESH", params={}),
-        ),
-        modes={"kiosk"},
-    )
-
-
 @router.get("")
 def list_events() -> list[schema.rest.EventResponse]:
     return service.events.list_events()
@@ -63,15 +51,7 @@ def update_event(
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
     # The kiosk renders the event name, so it needs to reload to pick it up.
-    service.companion_stream.companion_stream_manager.send(
-        event_id,
-        schema.sse.SseEvent[schema.sse.ControlCommandData](
-            event_type=schema.sse.SseEventType.CONTROL,
-            type=schema.sse.SseType.COMMAND,
-            data=schema.sse.ControlCommandData(command="REFRESH", params={}),
-        ),
-        modes={"kiosk"},
-    )
+    service.companion_stream.send_kiosk_refresh(event_id)
     return event
 
 
@@ -205,17 +185,8 @@ def upload_booth_image(
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
-    import service.companion_stream as _cs
 
-    _cs.companion_stream_manager.send(
-        event_id,
-        schema.sse.SseEvent[schema.sse.ControlCommandData](
-            event_type=schema.sse.SseEventType.CONTROL,
-            type=schema.sse.SseType.COMMAND,
-            data=schema.sse.ControlCommandData(command="REFRESH", params={}),
-        ),
-        modes={"kiosk"},
-    )
+    service.companion_stream.send_kiosk_refresh(event_id)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
@@ -225,15 +196,7 @@ def clear_booth_image(event_id: uuid.UUID) -> fastapi.responses.Response:
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
-    service.companion_stream.companion_stream_manager.send(
-        event_id,
-        schema.sse.SseEvent[schema.sse.ControlCommandData](
-            event_type=schema.sse.SseEventType.CONTROL,
-            type=schema.sse.SseType.COMMAND,
-            data=schema.sse.ControlCommandData(command="REFRESH", params={}),
-        ),
-        modes={"kiosk"},
-    )
+    service.companion_stream.send_kiosk_refresh(event_id)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
@@ -255,7 +218,7 @@ def set_walk_in_settings(
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
-    _notify_kiosk_refresh(event_id)
+    service.companion_stream.send_kiosk_refresh(event_id)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
@@ -304,7 +267,7 @@ def upload_waiting_image(
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
-    _notify_kiosk_refresh(event_id)
+    service.companion_stream.send_kiosk_refresh(event_id)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
@@ -316,7 +279,7 @@ def clear_waiting_image(event_id: uuid.UUID) -> fastapi.responses.Response:
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
-    _notify_kiosk_refresh(event_id)
+    service.companion_stream.send_kiosk_refresh(event_id)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
@@ -381,17 +344,8 @@ def set_accent_color(
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
-    import service.companion_stream as _cs
 
-    _cs.companion_stream_manager.send(
-        event_id,
-        schema.sse.SseEvent[schema.sse.ControlCommandData](
-            event_type=schema.sse.SseEventType.CONTROL,
-            type=schema.sse.SseType.COMMAND,
-            data=schema.sse.ControlCommandData(command="REFRESH", params={}),
-        ),
-        modes={"kiosk"},
-    )
+    service.companion_stream.send_kiosk_refresh(event_id)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
