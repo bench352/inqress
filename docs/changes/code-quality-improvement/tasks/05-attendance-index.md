@@ -23,3 +23,5 @@ Index `attendance_log(participant_id)` so the `checkedInAt` subquery uses an ind
 - New revision `31fd974c2666` (down_revision `b4c5d6e7f8a9`), single head. `EXPLAIN QUERY PLAN` on the compiled `list_participants` select shows `SEARCH attendance_log USING INDEX ix_attendance_log_participant_id (participant_id=?)` for the `checkedInAt` correlated subquery.
 - Browser: GET /participants → 200, 5602 rows, Ada Lovelace `checkedInAt` populated through the indexed subquery.
 - Ruling: alembic resolves the DB via `env.py` `parents[2]/data/inqress.db`, so migrations must run inside the container (`/app/src`), not the host. Compose Watch applied the empty generated skeleton before the filled `upgrade()` synced, stamping the head without the index; re-ran `alembic stamp b4c5d6e7f8a9 && alembic upgrade head` in the container to execute the real migration. The revision file itself is correct.
+
+PR: #81
