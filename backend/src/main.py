@@ -24,6 +24,7 @@ import config
 import service.auth
 import service.data_source
 import service.db
+import service.scheduler
 
 # force= because an imported library may call bare basicConfig() first, which
 # would otherwise make this a no-op and drop every INFO log the app writes.
@@ -51,10 +52,12 @@ async def lifespan(app: fastapi.FastAPI):
     command.upgrade(_alembic_cfg, "head")
     logger.info("DB migrations completed!")
     poller_stop = service.data_source.start_poller()
+    service.scheduler.start()
     try:
         yield
     finally:
         poller_stop.set()
+        service.scheduler.shutdown(wait=False)
 
 
 app_version = os.getenv("APP_VERSION", "0.0.0")
