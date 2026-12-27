@@ -32,3 +32,5 @@ Companion admin cleanup reports truthfully: only a confirmed logout claims succe
 ## Ruling
 
 `failed` and `onRetry` are optional (default `failed=false`) on `CompanionAdminSessionAlert` so the kiosk, which reads only `{ cleared }`, keeps compiling and behaving unchanged (task 30 removes the kiosk alert). `retry` reruns the full clear (session check + `logout()`); on success it sets `cleared=true` and `failed=false` so the snackbar swaps to the success message.
+
+PR: #97
