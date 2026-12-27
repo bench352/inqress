@@ -25,3 +25,5 @@ Ruling: row cap counts total rows across all sheets of a workbook (strictest rea
 Ruling: CDP disk-file uploads fail in this environment (`ERR_ALPN_NEGOTIATION_FAILED`, request never reaches the server); browser-verified via in-page synthetic drop with in-memory Files through the same app handler. The upload dialog's generic catch-all alert text is pre-existing and out of scope.
 
 Verified: ruff format/check + mypy clean. Browser: 100002-row CSV → 400 "Spreadsheet exceeds the import limit of 100000 rows"; crafted 350 MB-uncompressed zip (invalid workbook) → 400 "Spreadsheet is too large when uncompressed" before `load_workbook`; valid.csv and valid.xlsx previews render and advance to column mapping.
+
+PR: #77
