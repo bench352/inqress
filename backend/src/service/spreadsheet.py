@@ -1,14 +1,17 @@
 import csv
 import datetime
 import io
+import itertools
 import math
 import threading
 import uuid
+import zipfile
 
 from collections.abc import Sequence
 
 import openpyxl
 
+import config
 import schema.rest
 
 CacheEntry = tuple[dict[str, tuple[list[str], list[list[str]], int]], datetime.datetime]
@@ -28,6 +31,10 @@ def _cell_text(value: object) -> str:
         # shortcut: integer floats only; a non-integer or already-rounded sheet number cannot be recovered.
         return format(int(value), "d")
     return "" if value is None else str(value)
+
+
+def _row_limit_error(limit: int) -> ValueError:
+    return ValueError(f"Spreadsheet exceeds the import limit of {limit} rows")
 
 
 def _take_first_nonempty_as_header(
@@ -50,27 +57,40 @@ def _take_first_nonempty_as_header(
         return [], [], 0
 
     columns = [_cell_text(c) for c in rows[start]]
-    data_rows = rows[start + 1 :]
-    data = [[_cell_text(c) for c in row] for row in data_rows]
+    data = [
+        [_cell_text(c) for c in row] for row in itertools.islice(rows, start + 1, None)
+    ]
     header_row = start + 1  # convert 0-based index to 1-based sheet row
     return columns, data, header_row
 
 
 def _parse_xlsx(file_bytes: bytes) -> dict[str, tuple[list[str], list[list[str]], int]]:
+    app = config.get_config().app
+    uncompressed_cap = (
+        app.max_upload_mb * 1024 * 1024 * app.max_import_uncompressed_multiplier
+    )
+    # Reject zip bombs from the declared sizes before openpyxl inflates anything.
+    with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+        if sum(info.file_size for info in zf.infolist()) > uncompressed_cap:
+            raise ValueError("Spreadsheet is too large when uncompressed")
     wb: openpyxl.Workbook | None = None
     try:
         wb = openpyxl.load_workbook(
             io.BytesIO(file_bytes), read_only=True, data_only=True
         )
         result: dict[str, tuple[list[str], list[list[str]], int]] = {}
+        total_rows = 0
         for sheet_name in wb.sheetnames:
-            ws = wb[sheet_name]
-            rows = list(ws.iter_rows(values_only=True))
+            rows: list[Sequence] = []
+            for row in wb[sheet_name].iter_rows(values_only=True):
+                total_rows += 1
+                if total_rows > app.max_import_rows:
+                    raise _row_limit_error(app.max_import_rows)
+                rows.append(row)
             if not rows:
                 result[sheet_name] = ([], [], 0)
                 continue
-            columns, data, header_row = _take_first_nonempty_as_header(rows)
-            result[sheet_name] = (columns, data, header_row)
+            result[sheet_name] = _take_first_nonempty_as_header(rows)
         return result
     finally:
         if wb is not None:
@@ -87,7 +107,12 @@ def _parse_csv(file_bytes: bytes) -> dict[str, tuple[list[str], list[list[str]],
         except UnicodeDecodeError:
             raise ValueError("Unsupported file encoding") from None
     reader = csv.reader(io.StringIO(text))
-    rows = list(reader)
+    max_rows = config.get_config().app.max_import_rows
+    rows: list[Sequence] = []
+    for row in reader:
+        if len(rows) >= max_rows:
+            raise _row_limit_error(max_rows)
+        rows.append(row)
     if not rows:
         return {"Sheet1": ([], [], 0)}
     columns, data, header_row = _take_first_nonempty_as_header(rows)
