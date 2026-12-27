@@ -40,4 +40,4 @@ Add typed API modules and shared query keys over the existing HTTP client, and m
 - The four listed pages, SessionAuthProvider and useClearAdminSession migrate to the typed modules; all other callers keep the shared `useApi` client via the `@/api` re-export, since their migration exceeds the non-move line budget. Typed modules expose the endpoints the migrated flows use plus the core CRUD/preview/sync/token endpoints.
 - Existing `@/api.ts` import specifiers were rewritten to `@/api` because `api.ts` was replaced by the `api/` package.
 
-PR: #
+PR: #120
