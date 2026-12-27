@@ -5,7 +5,7 @@ services:
     image: bench352/inqress:0.2.0
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ${HOME}/.inqress:/app/data
     networks:

@@ -69,7 +69,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 
 ## Tasks
 
-- [ ] [01 — deploy-bind](tasks/01-deploy-bind.md)
+- [x] [01 — deploy-bind](tasks/01-deploy-bind.md)
 - [ ] [02 — spreadsheet-caps](tasks/02-spreadsheet-caps.md)
 - [ ] [03 — sqlite-wal](tasks/03-sqlite-wal.md)
 - [ ] [04 — qr-job-lock](tasks/04-qr-job-lock.md)
