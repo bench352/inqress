@@ -24,3 +24,5 @@ Replace the double assignment in smart merge with one conditional per field and 
 
 ## Ruling
 - One conditional per field; `_compute_phone_values(raw_phone, default_region)` is spread into the returned dict so `country_code`/`phone` always derive from the merged `raw_phone`.
+
+PR: #115
