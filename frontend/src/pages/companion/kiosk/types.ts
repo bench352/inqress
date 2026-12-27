@@ -3,6 +3,12 @@ export interface CheckinSuccessDetail {
   name: string;
 }
 
+export interface WalkInGuest {
+  participantId: string;
+  title: string | null;
+  name: string;
+}
+
 export interface ConflictParticipant {
   id: string;
   title: string | null;

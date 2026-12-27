@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Box,
@@ -29,67 +29,12 @@ import CoverScreen, {
   DEFAULT_KIOSK_MESSAGE,
 } from "../companion/kiosk/CoverScreen";
 import PhoneCheckinPanel from "../companion/kiosk/PhoneCheckinPanel";
+import ScaledKioskPreview from "../companion/kiosk/ScaledKioskPreview";
 import {
   accentReadable,
   KIOSK_MARKS_SURFACE,
   useKioskTheme,
 } from "../companion/kiosk/kioskStyles";
-
-/** A booth screen at its design size, scaled down to whatever width it gets. */
-function ScaledKioskPreview({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setWidth(entry.contentRect.width);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <Box
-      ref={ref}
-      role="img"
-      aria-label={label}
-      sx={{
-        aspectRatio: "16 / 9",
-        position: "relative",
-        overflow: "hidden",
-        borderRadius: 1,
-        border: 1,
-        borderColor: "divider",
-      }}
-    >
-      {width > 0 && (
-        <Box
-          aria-hidden
-          sx={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: 1920,
-            height: 1080,
-            transform: `scale(${width / 1920})`,
-            transformOrigin: "top left",
-            pointerEvents: "none",
-          }}
-        >
-          {children}
-        </Box>
-      )}
-    </Box>
-  );
-}
 
 function KioskCoverPreview({
   eventName,

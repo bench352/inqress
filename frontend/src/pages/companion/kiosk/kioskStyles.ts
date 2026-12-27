@@ -28,6 +28,7 @@ declare module "@mui/material/styles" {
     kioskBody: React.CSSProperties;
     kioskInstruction: React.CSSProperties;
     kioskSubtitle: React.CSSProperties;
+    kioskGreeting: React.CSSProperties;
     kioskSectionHeading: React.CSSProperties;
     kioskBanner: React.CSSProperties;
     kioskName: React.CSSProperties;
@@ -44,6 +45,7 @@ declare module "@mui/material/styles" {
     kioskBody?: React.CSSProperties;
     kioskInstruction?: React.CSSProperties;
     kioskSubtitle?: React.CSSProperties;
+    kioskGreeting?: React.CSSProperties;
     kioskSectionHeading?: React.CSSProperties;
     kioskBanner?: React.CSSProperties;
     kioskName?: React.CSSProperties;
@@ -63,6 +65,7 @@ declare module "@mui/material/Typography" {
     kioskBody: true;
     kioskInstruction: true;
     kioskSubtitle: true;
+    kioskGreeting: true;
     kioskSectionHeading: true;
     kioskBanner: true;
     kioskName: true;
@@ -118,6 +121,12 @@ export const KIOSK_TYPOGRAPHY: TypographyVariantsOptions = {
     fontSize: "1.5rem",
     lineHeight: 1.3,
   },
+  kioskGreeting: {
+    fontFamily: CONDENSED,
+    fontWeight: 400,
+    fontSize: "2.625rem",
+    lineHeight: 1.3,
+  },
   kioskSectionHeading: {
     fontFamily: CONDENSED,
     fontWeight: 700,
@@ -168,6 +177,10 @@ export const KIOSK_EDGE = "#000000";
 // that fill on hover. An sx rule shares its generated class with MUI's own hover
 // rule, and MUI's is inserted last, so the pin has to outrank both.
 export const kioskAccentClass = "KioskAccent";
+
+// Marks a non-interactive kiosk frame. It keeps the black edge but drops the
+// press shadow, which is reserved for controls.
+export const kioskFrameClass = "KioskFrame";
 
 // Pill shape. The accent never draws the boundary: a 2px black edge does, so a
 // pale or white accent still reads as a button. The hard shadow sits under the
@@ -290,6 +303,20 @@ export function useKioskTheme() {
                 border: `2px solid ${KIOSK_EDGE}`,
                 boxShadow: KIOSK_SHADOW,
                 transition: "none",
+              },
+            },
+          },
+        },
+        MuiPaper: {
+          styleOverrides: {
+            root: {
+              // Three ampersands outrank the outlined Card rule above. A frame
+              // is content, so it has the booth edge without implying that it
+              // can be pressed.
+              "&&&.KioskFrame": {
+                border: `2px solid ${KIOSK_EDGE}`,
+                boxShadow: "none",
+                borderRadius: "2px",
               },
             },
           },

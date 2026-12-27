@@ -15,6 +15,7 @@ import service.companion_stream
 import service.db
 import service.events
 import service.uploads
+import service.walk_in
 
 logger = logging.getLogger(__name__)
 manager = service.companion_stream.companion_stream_manager
@@ -141,6 +142,30 @@ def get_booth_image_companion(
     )
 
 
+@router.get("/events/{event_id}/companion/waitingImage")
+def get_waiting_image_companion(
+    event_id: uuid.UUID, _auth: None = fastapi.Depends(_companion_dep)
+) -> fastapi.responses.Response:
+    result = service.events.get_waiting_image(event_id)
+    if result is None:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_404_NOT_FOUND,
+            detail="Waiting image not found",
+        )
+    image_bytes, _stored_type = result
+    media_type = service.uploads.sniff_image_type(image_bytes)
+    if media_type is None:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_404_NOT_FOUND,
+            detail="Waiting image not found",
+        )
+    return fastapi.responses.Response(
+        content=image_bytes,
+        media_type=media_type,
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
+
+
 @router.get("/events/{event_id}/companion/accentColor")
 def get_accent_color_companion(
     event_id: uuid.UUID, _auth: None = fastapi.Depends(_companion_dep)
@@ -168,10 +193,12 @@ def get_companion_display(event_id: uuid.UUID, request: fastapi.Request) -> dict
     msg = service.events.get_kiosk_message(event_id) or (
         "Please present your QR code to the receptionist."
     )
+    walk_in = service.events.get_walk_in_settings(event_id)
     return {
         "eventName": ev.name,
         "kioskMessage": msg,
         "mode": ev.mode,
+        "walkInEnabled": bool(walk_in and walk_in.enabled),
     }
 
 
@@ -182,6 +209,28 @@ def scan_ticket_companion(
     _auth: None = fastapi.Depends(_companion_dep),
 ) -> schema.rest.CheckinResponse:
     return service.checkin.scan_ticket(event_id, payload.ticket)
+
+
+@router.post("/events/{event_id}/companion/walkIn/code")
+def accept_walk_in_code_companion(
+    event_id: uuid.UUID,
+    payload: schema.rest.WalkInAcceptRequest,
+    _auth: None = fastapi.Depends(_companion_dep),
+) -> schema.rest.WalkInAcceptResponse:
+    return service.walk_in.accept_code(event_id, payload.code)
+
+
+@router.post(
+    "/events/{event_id}/companion/walkIn/cancel",
+    status_code=fastapi.status.HTTP_204_NO_CONTENT,
+)
+def cancel_walk_in_wait_companion(
+    event_id: uuid.UUID,
+    payload: schema.rest.WalkInCancelRequest,
+    _auth: None = fastapi.Depends(_companion_dep),
+) -> fastapi.responses.Response:
+    service.walk_in.cancel_wait(event_id, payload.participant_id)
+    return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/events/{event_id}/companion/checkin/phone")

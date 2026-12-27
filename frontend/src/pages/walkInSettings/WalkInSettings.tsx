@@ -8,6 +8,7 @@ import {
   LinearProgress,
   Stack,
   TextField,
+  ThemeProvider,
   Typography,
   useMediaQuery,
   useTheme,
@@ -16,7 +17,6 @@ import CheckIcon from "@mui/icons-material/Check";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import HourglassEmptyIcon from "@mui/icons-material/HourglassEmpty";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
 import SaveIcon from "@mui/icons-material/Save";
@@ -31,6 +31,9 @@ import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import type { EventItem } from "../eventsList/useEvents";
+import ScaledKioskPreview from "../companion/kiosk/ScaledKioskPreview";
+import WalkInWait from "../companion/kiosk/WalkInWait";
+import { useKioskTheme } from "../companion/kiosk/kioskStyles";
 
 interface WalkInSettingsData {
   enabled: boolean;
@@ -44,6 +47,22 @@ function errorDetail(error: unknown): string {
       ? String(error.detail)
       : "Could not reach the server";
   return detail.replace(/\.$/, "") + ".";
+}
+
+/** Static rendering of the walk-in wait screen; never interactive. */
+function KioskWaitPreview({ imageUrl }: { imageUrl: string | null }) {
+  const kioskTheme = useKioskTheme();
+
+  return (
+    <ScaledKioskPreview label="Preview of the walk-in waiting screen">
+      <ThemeProvider theme={kioskTheme}>
+        <WalkInWait
+          guest={{ participantId: "preview", title: "Mr.", name: "Chris Wong" }}
+          imageUrl={imageUrl}
+        />
+      </ThemeProvider>
+    </ScaledKioskPreview>
+  );
 }
 
 export default function WalkInSettings() {
@@ -293,61 +312,8 @@ export default function WalkInSettings() {
         <SectionHeading icon={<ImageOutlinedIcon />}>
           Waiting image
         </SectionHeading>
-        <Box
-          sx={{
-            width: "100%",
-            maxWidth: 480,
-            aspectRatio: "16 / 9",
-            display: "flex",
-            flexDirection: "column",
-            overflow: "hidden",
-            border: 1,
-            borderColor: "divider",
-            borderRadius: 1,
-          }}
-        >
-          <Box
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              bgcolor: "action.hover",
-            }}
-          >
-            {displayUrl ? (
-              <Box
-                component="img"
-                src={displayUrl}
-                alt="Waiting image preview"
-                sx={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "contain",
-                }}
-              />
-            ) : (
-              <HourglassEmptyIcon
-                color="action"
-                sx={{ fontSize: 96 }}
-                titleAccess="No waiting image"
-              />
-            )}
-          </Box>
-          <Box
-            sx={{
-              p: 1,
-              textAlign: "center",
-              bgcolor: "background.paper",
-              borderTop: 1,
-              borderColor: "divider",
-            }}
-          >
-            <Typography variant="caption">
-              Hi Mr. Chris Wong, please wait while we confirm your registration.
-            </Typography>
-          </Box>
+        <Box sx={{ width: "100%", maxWidth: 480 }}>
+          <KioskWaitPreview imageUrl={displayUrl} />
         </Box>
         <FileUploadField
           accept="image/png,image/jpeg,image/gif,image/webp"

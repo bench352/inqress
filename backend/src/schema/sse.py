@@ -11,6 +11,7 @@ class SseEventType(enum.StrEnum):
     SEND_EMAIL = "SEND_EMAIL"
     ATTENDANCE = "ATTENDANCE"
     ATTENDANCE_CLEARED = "ATTENDANCE_CLEARED"
+    WALK_IN_WAITING = "WALK_IN_WAITING"
     SCAN_REFUSAL = "SCAN_REFUSAL"
     GENERATE_TICKET_QR = "GENERATE_TICKET_QR"
     EXPORT_TICKET_ZIP = "EXPORT_TICKET_ZIP"
@@ -77,6 +78,10 @@ class AttendanceNotificationData(schema.rest.RestModel):
 
 
 class AttendanceClearedData(schema.rest.RestModel):
+    participant_id: str
+
+
+class WalkInWaitingData(schema.rest.RestModel):
     participant_id: str
 
 
