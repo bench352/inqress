@@ -22,7 +22,7 @@ The receptionist sees the waiting guest and checks them in. The DB `walk_in_wait
 | `frontend/src/pages/eventDetail/components/WalkInAdmitDialog.tsx` | Title "A walk-in guest is waiting for your approval". Name with a Waiting chip, then email and phone icon rows in the details-dialog style, then the code on a tinted "Walk-in code" band. Two full-width stacked buttons below: green Approve and outlined Cancel on kiosk. No `DialogActions`. Close hides the dialog. |
 | `frontend/src/pages/eventDetail/components/ParticipantDetailsDialog.tsx` | For a walk-in: hides Admit and Confirm at kiosk and the ticket action rows, keeps Edit details and Delete. Chip reads Waiting or Walk-in; the ticket row reads "No ticket — walk-in guest". A top Review walk-in approvals button reopens the approval dialog, disabled when the guest is not at a kiosk. Delete routes through the walk-in endpoint so a waiting guest's kiosk screen clears. |
 | `frontend/src/pages/companion/CompanionKiosk.tsx` | Handles the `CLEAR_WALK_IN` control command. On every stream connect (boot and reconnect) it fetches `walkIn/waiting` and restores the wait screen if a guest is waiting, or clears a stale wait screen if none is, so a refresh never orphans the flag. |
-| `frontend/src/pages/companion/kiosk/WalkInPanel.tsx` | Shows the backend detail for a `409` (reception busy) as well as `403`/`429`. |
+| `frontend/src/pages/companion/kiosk/WalkInPanel.tsx` | Shows the backend detail for a `409` (`Please ask reception for help.`) as well as `403`/`429`. |
 
 ## Verify
 
