@@ -27,3 +27,5 @@ Batch QR generation: one session, batched loads and updates, throttled progress.
 - One session, **commit per ~200-row chunk** (not a single commit at the end): QR rendering is CPU-bound and runs outside the write lock, so per-chunk commits keep write transactions short and concurrent check-ins are not blocked (preserves the task-03/04 QR-phase concurrency). "One session" is satisfied; SQLAlchemy flushes the chunk's ORM mutations as batched UPDATEs.
 - Batched via ORM attribute mutation + flush rather than explicit `update()`; removed the now-unused `update` import.
 - Throttled `_send_progress` to 300ms (force first frame); dropped per-row `logger.info`; kept missing/no-token/QR-failure error notifications, final progress, and success notification.
+
+PR: #83
