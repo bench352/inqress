@@ -37,3 +37,5 @@ Split events sub-resources into dedicated routers (URL paths byte-identical) and
 - `service/uploads.py` raises dedicated `ImageTooLarge` / `UnsupportedImage` ValueError subclasses from `read_image`; the image router maps them to the original 413 "File is too large" and 400 detail.
 - `service/email.py` gained frozen `EmailSetup` / `TicketEmail` dataclasses with `load_email_setup` and `load_ticket_email`; preview/send map the loader's `NotFound` via `api.utils.http_error`, and `bulk_send_task` / `bulk_send_and_notify` take only `(event_id, participant_ids)` and call the services directly.
 - Admin walk-in routes live on a second router (`admin_router`, prefix `/events`) in `api/walk_in.py`; the public door-link `router` is unchanged. Single task was enough: non-move lines stayed far below the split threshold.
+
+PR: #112
