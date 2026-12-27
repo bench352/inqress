@@ -23,3 +23,5 @@ A failed event load shows an error Alert with Retry instead of an endless spinne
 ## Verified
 - Frontend `npm run format`, `format:check`, `lint`, `npx tsc -b` pass; container rebuilt healthy.
 - Browser: mocked event GET 500 (3 retries exhausted) → EventDetail shows Alert "Failed to load this event." with Retry, no infinite spinner; Retry refetches and loads the event ("Caps Test Event", 11117 participants). EventSettings shows the same Alert + Retry at `/settings`; Retry loads the Event settings page. Missing event id redirects to `/admin/events` (404 not retried).
+
+PR: #96
