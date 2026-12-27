@@ -28,3 +28,5 @@ Replace the custom data-source poller thread with one interval job on the shared
 
 ## Ruling
 `_poll_job` self-reschedules each tick via `scheduler.add_job(replace_existing=True)` at the freshly-read interval — APScheduler interval triggers are fixed at registration, so a dynamic config interval requires re-arm; this satisfies "next tick reads the new interval without a restart". `_poll_once` already re-reads fresh config for the due-window cutoff, so the window matches the cadence. Kept the small `add_job` duplication between `schedule_poller` (logs once at startup) and the silent `_poll_job` re-arm (avoids per-tick log noise). `remove_job` is idempotent (swallows `JobLookupError`).
+
+PR: #85
