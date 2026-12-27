@@ -30,3 +30,5 @@ Root cause: `apply_participant_rows` opens ONE `get_session()` (participants.py:
 The specified solution (WAL + timeout=30, "No chunking", db.py only) cannot make a >30s single-write-transaction import coexist with concurrent check-in writes. Real fixes (periodic commit/chunking, or moving PASETO out of the tx, or task 06 speeding the import) are outside this task's stated scope.
 
 Ruling: user chose to keep WAL+30s and re-verify the large-import concurrent check-in after task 06 (matching-perf) removes the O(n²) per-row work slowing the import. db.py change committed as specified; README box stays unticked until that re-verify passes. Proceeding with task 04+.
+
+PR: #79
