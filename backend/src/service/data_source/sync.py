@@ -1,0 +1,209 @@
+import logging
+import uuid
+
+from sqlalchemy import select, update
+
+import schema.enum
+import schema.orm
+import schema.rest
+import schema.sse
+import service.db
+import service.event_stream
+import service.job_registry
+import service.participants
+import service.ticket
+
+from .fetch import fetch_bytes
+from .planning import (
+    _Spec,
+    _apply_match,
+    _apply_row_tracking,
+    _now,
+    map_numbered_rows,
+    sheet_columns,
+)
+from .preview import parse_fetched_file
+
+logger = logging.getLogger(__name__)
+
+
+def _load_spec(source_id: uuid.UUID) -> _Spec | None:
+    with service.db.get_session() as session:
+        row = (
+            session.execute(
+                select(schema.orm.DataSource).where(
+                    schema.orm.DataSource.id == source_id
+                )
+            )
+            .scalars()
+            .first()
+        )
+        if row is None:
+            return None
+        return _Spec(
+            id=row.id,
+            event_id=row.event_id,
+            name=row.name,
+            url=row.url,
+            headers=[schema.rest.DataSourceHeader(**header) for header in row.headers],
+            sheet_name=row.sheet_name,
+            tracking=schema.enum.DataSourceTracking(row.tracking),
+            strategy=(
+                schema.enum.DuplicateStrategy(row.strategy)
+                if row.strategy is not None
+                else None
+            ),
+            name_match_mode=(
+                schema.enum.NameMatchMode(row.name_match_mode)
+                if row.name_match_mode is not None
+                else None
+            ),
+            activate_new=row.activate_new,
+            title_column=row.title_column,
+            name_column=row.name_column,
+            raw_phone_column=row.raw_phone_column,
+            email_column=row.email_column,
+        )
+
+
+def _set_attempt(source_id: uuid.UUID) -> None:
+    with service.db.get_session() as session:
+        session.execute(
+            update(schema.orm.DataSource)
+            .where(schema.orm.DataSource.id == source_id)
+            .values(last_attempt_at=_now())
+        )
+
+
+def _record_failure(source_id: uuid.UUID, message: str) -> None:
+    with service.db.get_session() as session:
+        session.execute(
+            update(schema.orm.DataSource)
+            .where(schema.orm.DataSource.id == source_id)
+            .values(last_error=message)
+        )
+
+
+def _record_success(
+    source_id: uuid.UUID, summary: schema.rest.DataSourceSummary
+) -> None:
+    with service.db.get_session() as session:
+        session.execute(
+            update(schema.orm.DataSource)
+            .where(schema.orm.DataSource.id == source_id)
+            .values(
+                last_error=None,
+                last_success_at=_now(),
+                last_summary=summary.model_dump(by_alias=True),
+            )
+        )
+
+
+def _send_sync_event(
+    event_id: uuid.UUID,
+    source_id: uuid.UUID,
+    source_name: str,
+    in_progress: bool,
+    summary: schema.rest.DataSourceSummary | None = None,
+    detail: str | None = None,
+) -> None:
+    """Tell the UI a sync started (kept for browsers that connect mid-sync) or ended."""
+    service.event_stream.event_stream_manager.send(
+        event_id,
+        schema.sse.SseEvent[schema.sse.DataSourceSyncData](
+            event_type=schema.sse.SseEventType.DATA_SOURCE_SYNC,
+            type=schema.sse.SseType.PROGRESS,
+            data=schema.sse.DataSourceSyncData(
+                source_id=str(source_id),
+                source_name=source_name,
+                in_progress=in_progress,
+                added=summary.added if summary else 0,
+                updated=summary.updated if summary else 0,
+                skipped=summary.skipped if summary else 0,
+                errors=summary.errors if summary else 0,
+                error_samples=summary.error_samples if summary else [],
+                detail=detail,
+            ),
+        ),
+        sticky=in_progress,
+    )
+
+
+def _error_text(error: Exception) -> str:
+    text = str(error).strip()
+    return text if text else error.__class__.__name__
+
+
+def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
+    """Fetch one source and apply it. The caller holds the event's import lock."""
+    spec = _load_spec(source_id)
+    if spec is None:
+        # Deleted before the job ran. Clear the sticky progress without a toast.
+        _send_sync_event(event_id, source_id, "", in_progress=False)
+        return
+    _set_attempt(spec.id)
+    _send_sync_event(spec.event_id, spec.id, spec.name, in_progress=True)
+    try:
+        data, content_type = fetch_bytes(spec.url, spec.headers)
+        workbook = parse_fetched_file(data, content_type, spec.url)
+        fresh = _load_spec(source_id)
+        if fresh is None:
+            # Deleted while downloading. Do not apply its rows; just end the job
+            # so the "Syncing..." chip clears.
+            _send_sync_event(event_id, source_id, "", in_progress=False)
+            return
+        rows = map_numbered_rows(workbook, fresh)
+        if fresh.tracking is schema.enum.DataSourceTracking.ROW:
+            summary, created_ids = _apply_row_tracking(fresh, rows)
+        else:
+            summary, created_ids = _apply_match(
+                fresh, rows, sheet_columns(workbook, fresh.sheet_name)
+            )
+    except Exception as e:
+        logger.warning("Data source '%s' sync failed: %s", spec.name, e)
+        if _load_spec(spec.id) is None:
+            _send_sync_event(event_id, source_id, "", in_progress=False)
+            return
+        detail = _error_text(e)
+        _record_failure(spec.id, detail)
+        _send_sync_event(
+            spec.event_id, spec.id, spec.name, in_progress=False, detail=detail
+        )
+        return
+
+    _record_success(spec.id, summary)
+    _send_sync_event(
+        spec.event_id, spec.id, spec.name, in_progress=False, summary=summary
+    )
+    if summary.added or summary.updated or summary.skipped or summary.errors:
+        logger.info(
+            "Data source '%s' synced: %d added, %d updated, %d skipped, %d with errors",
+            spec.name,
+            summary.added,
+            summary.updated,
+            summary.skipped,
+            summary.errors,
+        )
+    if created_ids and service.job_registry.job_registry.mark_job_active(
+        spec.event_id, "ticket_qr"
+    ):
+        try:
+            service.ticket.generate_qrs_task(spec.event_id, created_ids, notify=False)
+        except Exception:
+            logger.exception(
+                "Ticket image generation failed for data source '%s'", spec.name
+            )
+        finally:
+            service.job_registry.job_registry.mark_job_done(spec.event_id, "ticket_qr")
+        for pid in created_ids:
+            service.participants.notify_participant_changed(
+                spec.event_id, pid, is_ticket_ready=True
+            )
+
+
+def run_sync_task(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
+    """Save and Sync now call this. They have taken the event's import lock."""
+    try:
+        sync_source(source_id, event_id)
+    finally:
+        service.job_registry.job_registry.mark_job_done(event_id, "import")
