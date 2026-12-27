@@ -33,3 +33,5 @@ Scanner SSE stream gets a lastSeen watchdog that reconnects a half-open socket.
 - Watchdog is disabled while unpaired (`enabled = !unpaired`), replacing the kiosk's manual interval-clear on unpair.
 - The hook syncs `connect`/`onLost` into refs in a no-deps effect so the 5s interval always calls the latest closure without re-arming; `lastSeen` baseline is set inside the interval effect (`useRef(0)` + `Date.now()` when enabled) to avoid an impure `Date.now()` during render (`react-hooks/refs`).
 - `markSeen` is a stable callback resetting `lastSeen` on connect-start, open, and message. The scanner gains the watchdog the kiosk already had; both share one hook.
+
+PR: #92
