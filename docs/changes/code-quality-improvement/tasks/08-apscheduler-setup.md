@@ -28,3 +28,5 @@ Add one shared APScheduler 3.x background scheduler, started and stopped by the 
 - SIGTERM: a throwaway uvicorn on port 8001 in the container started, then `kill -TERM` exited in **0.215s** (rc -15); log shows `Scheduler has been shut down` → `Background scheduler stopped` → `Application shutdown complete`. No executor threads block exit (no jobs scheduled yet).
 
 Ruling: `remove_job` swallows `JobLookupError` so unschedule/shutdown is idempotent when a job is absent. APScheduler 3.x ships no `py.typed`, so its imports carry `# type: ignore[import-untyped]` per the codebase convention (ticket.py). `add_job` passes `args`/`kwargs`/`**trigger_args` through for the interval (09) and date (10) jobs.
+
+PR: #84
