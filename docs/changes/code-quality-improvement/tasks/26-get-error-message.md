@@ -31,3 +31,5 @@ One error-message helper renders readable text for string, 422 array, and object
 ## Ruling
 
 Task 22 removed EventSettings' per-call update `onError`; its update mutation keeps the fixed message in `useEventDetail.ts`. Only the export `onError` remains in EventSettings and now uses `getErrorMessage(err)`. The QueryClientProvider cache `onError`s use `getErrorMessage(_error)`, so their old "Request failed" / "Failed to load data" fallbacks become the helper's "Something went wrong".
+
+PR: #102
