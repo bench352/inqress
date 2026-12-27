@@ -26,3 +26,5 @@ Deduplicate `checkin_by_phone` and `checkin_by_email` with shared helper functio
 ## Ruling
 - The module-level `refuse(reason, title=None, name=None)` accepts optional title/name so scan refusals delegate with their existing participant fields; `scan_ticket`'s local closure was renamed `scan_refuse` to avoid shadowing it.
 - `_checkin_participant` opens its own session for the duplicate-attendance check and is called from inside the lookup session, so the participant's title/name remain readable.
+
+PR: #114
