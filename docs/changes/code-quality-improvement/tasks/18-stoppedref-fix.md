@@ -20,3 +20,5 @@ Per-effect stopped flag so a stale `onerror` reconnect cannot revive an old even
 
 - Frontend `npm run format`, `format:check`, `lint`, `npx tsc -b` pass; container rebuilt healthy.
 - Browser: dispatched an SSE `error` on event A while delaying `/api/auth/session` (1500ms), then switched to event B before `sessionStatus()` resolved. Swept 8s past the 3s reconnect window; EventSource log showed 1 A stream (initial) + 1 B stream, no second A construction (`aCount=1, bCount=1, total=2`). Stale A reconnect blocked by the effect-local `stopped` flag.
+
+PR: #94
