@@ -105,7 +105,9 @@ export default function EventDetail() {
     ? (participants.find((a) => a.id === search.participant) ?? null)
     : null;
   const walkInGuest = walkInAdmit
-    ? (participants.find((a) => a.id === walkInAdmit.participantId) ?? null)
+    ? (participants.find(
+        (a) => a.id === walkInAdmit.participantId && a.walkInWaiting,
+      ) ?? null)
     : null;
   const waitingWalkInId =
     participants.find((p) => p.walkInCode != null && p.walkInWaiting)?.id ??

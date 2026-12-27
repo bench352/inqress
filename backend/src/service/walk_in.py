@@ -27,6 +27,7 @@ _CODE_PAUSE_SECONDS = 30.0
 # event_id -> (misses since last success, pause end on the monotonic clock)
 _code_guard: dict[uuid.UUID, tuple[int, float | None]] = {}
 _code_guard_lock = threading.Lock()
+_accept_lock = threading.Lock()
 
 
 def _text(value: str | None) -> str | None:
@@ -230,7 +231,9 @@ def accept_code(event_id: uuid.UUID, code: str) -> schema.rest.WalkInAcceptRespo
         )
 
     guest: schema.rest.WalkInGuest | None = None
-    with service.db.get_session() as session:
+    # shortcut: in-process lock fits the single uvicorn process (main.py); use an
+    # atomic conditional UPDATE or a DB constraint if workers ever > 1.
+    with _accept_lock, service.db.get_session() as session:
         event = session.execute(
             select(
                 schema.orm.Event.walk_in_enabled,
@@ -277,7 +280,7 @@ def accept_code(event_id: uuid.UUID, code: str) -> schema.rest.WalkInAcceptRespo
                 if busy is not None:
                     _reject(
                         fastapi.status.HTTP_409_CONFLICT,
-                        "Reception is busy. Please wait a moment.",
+                        "Reception is busy. Please wait.",
                     )
                 session.execute(
                     update(schema.orm.Participant)
@@ -391,15 +394,15 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             )
             .values(activated=True, walk_in_waiting=False)
         )
-
-    checked_in_at = service.checkin._insert_attendance(
-        event_id, participant_id, "walk-in", is_test
-    )
-    if checked_in_at is None:
-        _reject(
-            fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "Participant is already checked in",
+        checked_in_at = service.checkin._insert_attendance(
+            event_id, participant_id, "walk-in", is_test, session=session
         )
+        if checked_in_at is None:
+            _reject(
+                fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "Participant is already checked in",
+            )
+
     service.checkin._emit_attendance(
         event_id, participant_id, title, name, "walk-in", checked_in_at
     )
@@ -413,7 +416,10 @@ def dismiss(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
 def remove(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
     with service.db.get_session() as session:
         row = session.execute(
-            select(schema.orm.Participant.walk_in_waiting).where(
+            select(
+                schema.orm.Participant.walk_in_waiting,
+                schema.orm.Participant.managed_by_data_source_id,
+            ).where(
                 schema.orm.Participant.event_id == event_id,
                 schema.orm.Participant.id == participant_id,
                 schema.orm.Participant.walk_in_code.is_not(None),
@@ -421,11 +427,17 @@ def remove(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
         ).first()
         if row is None:
             _reject(fastapi.status.HTTP_404_NOT_FOUND, "Walk-in guest not found")
+        was_waiting, managed_by = row
+        if managed_by is not None:
+            _reject(
+                fastapi.status.HTTP_409_CONFLICT,
+                "Some participants are managed by a data source and cannot be deleted.",
+            )
         session.execute(
             delete(schema.orm.Participant).where(
                 schema.orm.Participant.event_id == event_id,
                 schema.orm.Participant.id == participant_id,
             )
         )
-    if row[0]:
+    if was_waiting:
         _send_clear_walk_in(event_id, participant_id)

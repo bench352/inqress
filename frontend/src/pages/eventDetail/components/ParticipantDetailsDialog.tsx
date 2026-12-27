@@ -312,18 +312,20 @@ export default function ParticipantDetailsDialog({
           </Typography>
         }
         titleEnd={
-          <IconButton
-            aria-label={
-              participant.isTicketReady
-                ? "Preview ticket"
-                : "Ticket image is not ready yet"
-            }
-            disabled={!participant.isTicketReady}
-            onClick={() => setPreviewOpen(true)}
-            size="small"
-          >
-            <QrCodeIcon fontSize="inherit" />
-          </IconButton>
+          !isWalkIn && (
+            <IconButton
+              aria-label={
+                participant.isTicketReady
+                  ? "Preview ticket"
+                  : "Ticket image is not ready yet"
+              }
+              disabled={!participant.isTicketReady}
+              onClick={() => setPreviewOpen(true)}
+              size="small"
+            >
+              <QrCodeIcon fontSize="inherit" />
+            </IconButton>
+          )
         }
       >
         <Stack spacing={2}>

@@ -31,6 +31,7 @@ export default function WalkInAdmitDialog({
       onClose();
     },
     onError: (err: unknown) => {
+      queryClient.invalidateQueries({ queryKey: ["participants", eventId] });
       enqueueSnackbar(
         err instanceof ApiError && typeof err.detail === "string"
           ? err.detail
@@ -65,7 +66,9 @@ export default function WalkInAdmitDialog({
             >
               {displayName}
             </Typography>
-            <Chip label="Waiting" color="warning" size="small" />
+            {participant.walkInWaiting && (
+              <Chip label="Waiting" color="warning" size="small" />
+            )}
           </Stack>
           <Stack spacing={0.5} sx={{ mt: 1 }}>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>

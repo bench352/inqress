@@ -5,6 +5,7 @@ import uuid
 import fastapi
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 import schema.enum
 import schema.orm
@@ -39,22 +40,27 @@ def _insert_attendance(
     participant_id: uuid.UUID,
     method: str,
     is_test: int,
+    session: Session | None = None,
 ) -> str | None:
     """Insert a check-in. None means that participant is already checked in."""
     checked_in_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    values = {
+        "id": uuid.uuid4(),
+        "event_id": event_id,
+        "participant_id": participant_id,
+        "checked_in_at": checked_in_at,
+        "method": method,
+        "device_info": None,
+        "is_test": is_test,
+    }
     try:
-        with service.db.get_session() as session:
-            session.execute(
-                insert(schema.orm.AttendanceLog).values(
-                    id=uuid.uuid4(),
-                    event_id=event_id,
-                    participant_id=participant_id,
-                    checked_in_at=checked_in_at,
-                    method=method,
-                    device_info=None,
-                    is_test=is_test,
-                )
-            )
+        if session is None:
+            with service.db.get_session() as own:
+                own.execute(insert(schema.orm.AttendanceLog).values(**values))
+        else:
+            # Savepoint: a duplicate rolls back only the insert, not the caller's tx.
+            with session.begin_nested():
+                session.execute(insert(schema.orm.AttendanceLog).values(**values))
     except IntegrityError as exc:
         if _is_duplicate_checkin(exc):
             return None

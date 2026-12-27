@@ -461,11 +461,9 @@ export function useEventStream(
         }
       } else if (ev.eventType === "WALK_IN_WAITING") {
         if (ev.type === "NOTIFICATION") {
-          const data = ev.data as SseWalkInWaitingData;
           queryClientRef.current.invalidateQueries({
             queryKey: ["participants", eventId],
           });
-          setWalkInAdmit({ participantId: data.participantId });
         }
       } else if (ev.eventType === "WALK_IN_SIGNUP") {
         if (ev.type === "NOTIFICATION") {
