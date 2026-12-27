@@ -87,7 +87,12 @@ class Participant(Base):
     country_code: Mapped[str | None] = mapped_column(sqlalchemy.String, nullable=True)
     phone: Mapped[str | None] = mapped_column(sqlalchemy.String, nullable=True)
     ticket_token: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
-    ticket_img: Mapped[bytes | None] = mapped_column(sqlalchemy.LargeBinary)
+    # Deferred: the PNG blob is only needed by get_ticket_image's explicit column
+    # select. Loading it on every full-row fetch (list, poll, SSE refetch) drags
+    # megabytes out of SQLite and stalls the admin list under load.
+    ticket_img: Mapped[bytes | None] = mapped_column(
+        sqlalchemy.LargeBinary, deferred=True
+    )
     is_ticket_delivered: Mapped[bool] = mapped_column(
         sqlalchemy.Boolean, nullable=False, default=False
     )

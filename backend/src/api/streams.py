@@ -29,7 +29,9 @@ def stream_events(
                 event = q.get(timeout=15)
                 yield fastapi.sse.ServerSentEvent(data=event.model_dump(by_alias=True))
             except queue.Empty:
-                yield fastapi.sse.ServerSentEvent(comment="")
+                # Heartbeat as a data frame: a comment dispatches nothing, so the
+                # client watchdog saw silence and cut a healthy idle stream.
+                yield fastapi.sse.ServerSentEvent(data={})
     except GeneratorExit:
         pass
     finally:

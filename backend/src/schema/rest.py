@@ -137,6 +137,9 @@ class ParticipantResponse(RestModel):
     is_ticket_ready: bool
     checked_in_at: str | None = None
     activated: bool | None
+    # None when the participant is not a walk-in.
+    walk_in_code: str | None = None
+    walk_in_waiting: bool = False
     # None when the participant is not managed by a data source.
     detached: bool | None = None
     managed_by: ManagedBy | None = None

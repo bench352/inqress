@@ -161,7 +161,7 @@ export default function WalkInPanel({
       }
       setError(
         e instanceof ApiError &&
-          (e.status === 403 || e.status === 429) &&
+          (e.status === 403 || e.status === 429 || e.status === 409) &&
           typeof e.detail === "string"
           ? e.detail
           : "Sorry, please try again",

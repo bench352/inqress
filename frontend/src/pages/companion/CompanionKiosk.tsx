@@ -205,6 +205,7 @@ export default function CompanionKiosk() {
   const pendingConfirmRef = useRef<typeof pendingConfirm>(null);
   const waitingGuestRef = useRef<WalkInGuest | null>(null);
   const walkInOpenRef = useRef(false);
+  const waitGenRef = useRef(0);
   const ownCheckinRef = useRef<{ name: string; ts: number } | null>(null);
   // A phone/email request is out, so the stream's copy of its attendance is
   // not yet known to be ours.
@@ -220,6 +221,13 @@ export default function CompanionKiosk() {
     setPendingConfirm(null);
   }, []);
   const closeWalkIn = useCallback(() => {
+    setWalkInOpen(false);
+  }, []);
+  const clearWaitingGuest = useCallback(() => {
+    waitGenRef.current += 1;
+    waitingGuestRef.current = null;
+    setWaitingGuest(null);
+    walkInOpenRef.current = false;
     setWalkInOpen(false);
   }, []);
   const handleUnpaired = useCallback(() => {
@@ -575,6 +583,29 @@ export default function CompanionKiosk() {
       next.onopen = () => {
         lastSeen = Date.now();
         setStreamStatus("connected");
+        // Reconcile against the server: a refresh or reconnect mid-wait restores
+        // the wait screen instead of orphaning the guest's waiting flag.
+        const gen = ++waitGenRef.current;
+        void api
+          .get<{ guest: WalkInGuest | null }>(
+            `/api/events/${eventId}/companion/walkIn/waiting`,
+          )
+          .then((res) => {
+            if (stopped || gen !== waitGenRef.current) return;
+            if (!res.guest) {
+              // Approved or dismissed while offline: drop the wait screen, but
+              // never close an open code pad (no guest was being shown).
+              if (waitingGuestRef.current) clearWaitingGuest();
+              return;
+            }
+            waitingGuestRef.current = res.guest;
+            setWaitingGuest(res.guest);
+            walkInOpenRef.current = true;
+            setWalkInOpen(true);
+          })
+          .catch((e: unknown) => {
+            console.warn("Walk-in reconcile failed", e);
+          });
       };
       next.onerror = () => {
         lastSeen = Date.now();
@@ -613,10 +644,7 @@ export default function CompanionKiosk() {
             if (parsed.data.value === "disabled") {
               setScanResult(null);
               setNotice(null);
-              waitingGuestRef.current = null;
-              setWaitingGuest(null);
-              walkInOpenRef.current = false;
-              setWalkInOpen(false);
+              clearWaitingGuest();
             }
           }
           if (
@@ -624,12 +652,12 @@ export default function CompanionKiosk() {
             parsed.type === "NOTIFICATION"
           ) {
             const data = parsed.data;
+            // A walk-in attendance means the waiting guest was approved: drop
+            // in-flight reconciles so a stale GET cannot resurrect the wait screen.
+            if (data.checkInMethod === "walk-in") waitGenRef.current += 1;
             const waiting = waitingGuestRef.current;
             if (waiting && waiting.participantId === data.participantId) {
-              waitingGuestRef.current = null;
-              setWaitingGuest(null);
-              walkInOpenRef.current = false;
-              setWalkInOpen(false);
+              clearWaitingGuest();
             }
             const result: CheckinResponse = {
               success: true,
@@ -709,6 +737,19 @@ export default function CompanionKiosk() {
                 email: p.email ?? null,
               });
             }
+            if (parsed.data?.command === "CLEAR_WALK_IN") {
+              // Admin dismissed or removed this guest: drop the wait screen and
+              // return to the kiosk main screen, not the code input pad.
+              waitGenRef.current += 1;
+              const waiting = waitingGuestRef.current;
+              if (
+                waiting &&
+                String(parsed.data.params?.participantId ?? "") ===
+                  waiting.participantId
+              ) {
+                clearWaitingGuest();
+              }
+            }
             if (
               parsed.data?.command === "CLOSE" ||
               parsed.data?.command === "REFRESH"
@@ -739,7 +780,7 @@ export default function CompanionKiosk() {
         window.clearInterval(watchdogRef.current);
       }
     };
-  }, [eventId, api, presentAttendance]);
+  }, [eventId, api, presentAttendance, clearWaitingGuest]);
 
   const renderScreen = () => {
     if (unpaired) {
@@ -827,6 +868,7 @@ export default function CompanionKiosk() {
             eventId={eventId}
             accentColor={accentColor ?? "#000000"}
             onAccepted={(guest) => {
+              waitGenRef.current += 1;
               waitingGuestRef.current = guest;
               setWaitingGuest(guest);
             }}

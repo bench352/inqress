@@ -14,6 +14,7 @@ import service.filenames
 import service.settings
 import service.ticket
 import service.uploads
+import service.walk_in
 
 router = fastapi.APIRouter(prefix="/events", tags=["Events"])
 
@@ -314,6 +315,39 @@ def clear_waiting_image(event_id: uuid.UUID) -> fastapi.responses.Response:
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
     _notify_kiosk_refresh(event_id)
+    return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{event_id}/walkIn/{participant_id}/admit",
+    status_code=fastapi.status.HTTP_204_NO_CONTENT,
+)
+def admit_walk_in(
+    event_id: uuid.UUID, participant_id: uuid.UUID
+) -> fastapi.responses.Response:
+    service.walk_in.admit(event_id, participant_id)
+    return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{event_id}/walkIn/{participant_id}/dismiss",
+    status_code=fastapi.status.HTTP_204_NO_CONTENT,
+)
+def dismiss_walk_in(
+    event_id: uuid.UUID, participant_id: uuid.UUID
+) -> fastapi.responses.Response:
+    service.walk_in.dismiss(event_id, participant_id)
+    return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/{event_id}/walkIn/{participant_id}",
+    status_code=fastapi.status.HTTP_204_NO_CONTENT,
+)
+def remove_walk_in(
+    event_id: uuid.UUID, participant_id: uuid.UUID
+) -> fastapi.responses.Response:
+    service.walk_in.remove(event_id, participant_id)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 

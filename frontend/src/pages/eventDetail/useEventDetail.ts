@@ -16,6 +16,8 @@ export interface ParticipantItem {
   isTicketReady: boolean;
   checkedInAt: string | null;
   activated: boolean | null;
+  walkInCode: string | null;
+  walkInWaiting: boolean;
   detached: boolean | null;
   managedBy: {
     id: string;
