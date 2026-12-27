@@ -24,3 +24,5 @@ Icon-only buttons get accessible names.
 
 - Frontend `npm run format`, `format:check`, `lint`, `npx tsc -b` pass; container rebuilt healthy.
 - Browser (live bundle, `[aria-label]` query per route): `Open navigation` (AppShell on all admin pages), `Delete participant row` (addParticipantsManually), `Previous participant` + `Next participant` (bulkTicketDelivery), `Delete digit` (PhoneDialPad in the kiosk phone check-in preview on customizeKiosk).
+
+PR: #99
