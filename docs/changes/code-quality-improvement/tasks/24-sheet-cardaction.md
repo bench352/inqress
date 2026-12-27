@@ -23,3 +23,5 @@ Sheet pickers are keyboard-selectable instead of click-and-hover-only Papers.
 
 - Frontend `npm run format` / `format:check` / `lint` / `npx tsc -b` pass; container rebuilt healthy.
 - Browser: both sheet pickers render native `CardActionArea` buttons. In Add participants by spreadsheet, focusing the First Sheet card + Enter, the Second Sheet card + Space, and clicking a card all select the sheet. In the data source editor sheet step, focusing the Alpha Sheet card + Enter selects it.
+
+PR: #100
