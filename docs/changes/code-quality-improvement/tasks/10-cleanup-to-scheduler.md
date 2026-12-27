@@ -29,3 +29,5 @@ Replace the three 30-minute `threading.Timer` cleanup sites with one-shot schedu
 
 ## Ruling
 Reused the existing `expiry` variable for `run_date` in event_stream/spreadsheet; ticket.py computes `now + timedelta(minutes=_ZIP_TTL_MINUTES)`. Job ids `result-{id}`/`workbook-{id}`/`zip-{id}`; `replace_existing` left at default False since ids are fresh uuids. Kept `threading`/`time` imports (still used for Locks and monotonic). Left the api/events.py:413 "until its timer expires" comment as-is (out of spec scope, harmless).
+
+PR: #86
