@@ -191,6 +191,8 @@ export const KIOSK_SHADOW = `0 3px 0 0 ${KIOSK_EDGE}`;
 // One shadow and one shape for every variant, so filled and outlined controls
 // read as the same family. This is the kiosk theme's MuiButton override.
 const KIOSK_BUTTON_BASE = {
+  minWidth: 48,
+  minHeight: 48,
   borderRadius: KIOSK_RADIUS,
   border: "2px solid",
   borderColor: KIOSK_EDGE,

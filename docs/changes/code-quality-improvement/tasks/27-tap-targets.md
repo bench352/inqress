@@ -21,3 +21,8 @@ Interactive admin controls meet the 44 px floor and kiosk controls the 48 px flo
 - `cd frontend && npx tsc -b`
 - Measure the dialog close, mode toggles and bulk prev/next → at least 44×44 px.
 - Measure kiosk conflict buttons → at least 48×48 px.
+
+## Verified
+
+- Frontend `npm run format` / `format:check` / `lint` / `npx tsc -b` pass; container rebuilt healthy.
+- Browser measured: dialog close `[aria-label="Close"]` 44×44; EventDetail mode toggles 92×49 / 59×49 / 54×49; BulkTicketDelivery prev/next 44×44; kiosk dial pad digits 115×68 and Check In 237×68 (layout sizes via `offsetWidth`/`offsetHeight` in the `customizeKiosk` preview, since `ScaledKioskPreview` transform scales `getBoundingClientRect`).

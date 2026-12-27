@@ -246,7 +246,6 @@ export default function BulkTicketDelivery() {
                 aria-label="Previous participant"
                 onClick={handlePrev}
                 disabled={clampedIndex <= 0}
-                size="small"
               >
                 <NavigateBeforeIcon />
               </IconButton>
@@ -262,7 +261,6 @@ export default function BulkTicketDelivery() {
                 aria-label="Next participant"
                 onClick={handleNext}
                 disabled={clampedIndex >= undeliveredReady.length - 1}
-                size="small"
               >
                 <NavigateNextIcon />
               </IconButton>
