@@ -32,3 +32,5 @@ One sticky-policy-parameterized stream bus and a separate `JobRegistry`.
 
 ## Ruling
 Updated all 20 job/result caller sites, not only the seven named in the spec, so no bus retains job/result state. `StreamBus` tags admin subscribers with `mode=None` so `send(modes=None)` reaches them. `StickyPolicy` enum parameterizes the two retention rules (admin until-terminal, companion until-last-unsubscribe). Replaced the now-unused `service.event_stream` imports in `api/events.py`, `api/participants.py`, `api/data_source.py`, `api/spreadsheet.py` with `service.job_registry`.
+
+PR: #87
