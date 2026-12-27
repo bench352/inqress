@@ -35,6 +35,16 @@ def _inactive_reason(activated: bool | None) -> str | None:
     return "Participant is not yet admitted."
 
 
+def refuse(
+    reason: str, title: str | None = None, name: str | None = None
+) -> schema.rest.CheckinResponse:
+    """Build a failed check-in response; only scan refusals carry title and name."""
+    return schema.rest.CheckinResponse(
+        success=False,
+        detail=schema.rest.CheckinErrorDetail(reason=reason, title=title, name=name),
+    )
+
+
 def insert_attendance(
     event_id: uuid.UUID,
     participant_id: uuid.UUID,
@@ -129,17 +139,65 @@ def _emit_scan_refusal(
     )
 
 
+def _checkin_participant(
+    event_id: uuid.UUID,
+    event: schema.orm.Event,
+    participant: schema.orm.Participant,
+    method: str,
+) -> schema.rest.CheckinResponse:
+    """Check a resolved participant in; shared by the phone and email lookups."""
+    with service.db.get_session() as session:
+        already_checked_in = (
+            session.execute(
+                select(schema.orm.AttendanceLog).where(
+                    schema.orm.AttendanceLog.event_id == event_id,
+                    schema.orm.AttendanceLog.participant_id == participant.id,
+                )
+            )
+            .scalars()
+            .first()
+            is not None
+        )
+        if already_checked_in:
+            return refuse("Already checked in")
+
+        inactive = _inactive_reason(participant.activated)
+        if inactive is not None:
+            return refuse(inactive)
+
+        is_test = 1 if event.mode == schema.enum.EventMode.TEST else 0
+        participant_title = participant.title
+        participant_name = participant.name
+        participant_id = participant.id
+
+    checked_in_at = insert_attendance(event_id, participant_id, method, is_test)
+    if checked_in_at is None:
+        return refuse("Already checked in")
+
+    emit_attendance(
+        event_id,
+        participant_id,
+        participant_title,
+        participant_name,
+        method,
+        checked_in_at,
+    )
+
+    return schema.rest.CheckinResponse(
+        success=True,
+        detail=schema.rest.CheckinSuccessDetail(
+            title=participant_title,
+            name=participant_name,
+        ),
+    )
+
+
 def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinResponse:
-    def refuse(
+    def scan_refuse(
         reason: str, title: str | None = None, name: str | None = None
     ) -> schema.rest.CheckinResponse:
         _emit_scan_refusal(event_id, reason, title, name)
-        return schema.rest.CheckinResponse(
-            success=False,
-            detail=schema.rest.CheckinErrorDetail(
-                reason=reason, title=title, name=name
-            ),
-        )
+        return refuse(reason, title, name)
 
     with service.db.get_session() as session:
         event = (
@@ -150,20 +208,20 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
             .first()
         )
         if event is None:
-            return refuse("Event not found")
+            return scan_refuse("Event not found")
 
         try:
             payload = service.ticket.verify_ticket(
                 event.paseto_public_key, ticket_token
             )
         except ValueError as e:
-            return refuse(str(e))
+            return scan_refuse(str(e))
 
         if payload.event_id != event_id:
-            return refuse("Ticket is not for this event.")
+            return scan_refuse("Ticket is not for this event.")
 
         if event.mode == schema.enum.EventMode.DISABLED:
-            return refuse("Event check-in is not active")
+            return scan_refuse("Event check-in is not active")
 
         participant = (
             session.execute(
@@ -176,7 +234,7 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
             .first()
         )
         if participant is None:
-            return refuse("You are not registered for this event.")
+            return scan_refuse("You are not registered for this event.")
 
         already_checked_in = (
             session.execute(
@@ -190,11 +248,13 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
             is not None
         )
         if already_checked_in:
-            return refuse("Already checked in.", participant.title, participant.name)
+            return scan_refuse(
+                "Already checked in.", participant.title, participant.name
+            )
 
         inactive = _inactive_reason(participant.activated)
         if inactive is not None:
-            return refuse(inactive, participant.title, participant.name)
+            return scan_refuse(inactive, participant.title, participant.name)
 
         is_test = 1 if event.mode == schema.enum.EventMode.TEST else 0
         participant_title = participant.title
@@ -203,7 +263,7 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
 
     checked_in_at = insert_attendance(event_id, participant_id, "scan", is_test)
     if checked_in_at is None:
-        return refuse("Already checked in.", participant_title, participant_name)
+        return scan_refuse("Already checked in.", participant_title, participant_name)
 
     emit_attendance(
         event_id,
@@ -227,12 +287,7 @@ def checkin_by_phone(
     event_id: uuid.UUID, country_code: str, phone_no: str
 ) -> schema.rest.CheckinResponse:
     if not country_code or not phone_no:
-        return schema.rest.CheckinResponse(
-            success=False,
-            detail=schema.rest.CheckinErrorDetail(
-                reason="No participant found with this phone number"
-            ),
-        )
+        return refuse("No participant found with this phone number")
 
     with service.db.get_session() as session:
         event = (
@@ -243,18 +298,10 @@ def checkin_by_phone(
             .first()
         )
         if event is None:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(reason="Event not found"),
-            )
+            return refuse("Event not found")
 
         if event.mode == schema.enum.EventMode.DISABLED:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(
-                    reason="Event check-in is not active"
-                ),
-            )
+            return refuse("Event check-in is not active")
 
         participants = (
             session.execute(
@@ -268,12 +315,7 @@ def checkin_by_phone(
             .all()
         )
         if not participants:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(
-                    reason="No participant found with this phone number"
-                ),
-            )
+            return refuse("No participant found with this phone number")
 
         if len(participants) > 1:
             conflicting = [
@@ -287,71 +329,13 @@ def checkin_by_phone(
                 ),
             )
 
-        participant = participants[0]
-
-        already_checked_in = (
-            session.execute(
-                select(schema.orm.AttendanceLog).where(
-                    schema.orm.AttendanceLog.event_id == event_id,
-                    schema.orm.AttendanceLog.participant_id == participant.id,
-                )
-            )
-            .scalars()
-            .first()
-            is not None
-        )
-        if already_checked_in:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(reason="Already checked in"),
-            )
-
-        inactive = _inactive_reason(participant.activated)
-        if inactive is not None:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(reason=inactive),
-            )
-
-        is_test = 1 if event.mode == schema.enum.EventMode.TEST else 0
-        participant_title = participant.title
-        participant_name = participant.name
-        participant_id = participant.id
-
-    checked_in_at = insert_attendance(event_id, participant_id, "phone", is_test)
-    if checked_in_at is None:
-        return schema.rest.CheckinResponse(
-            success=False,
-            detail=schema.rest.CheckinErrorDetail(reason="Already checked in"),
-        )
-
-    emit_attendance(
-        event_id,
-        participant_id,
-        participant_title,
-        participant_name,
-        "phone",
-        checked_in_at,
-    )
-
-    return schema.rest.CheckinResponse(
-        success=True,
-        detail=schema.rest.CheckinSuccessDetail(
-            title=participant_title,
-            name=participant_name,
-        ),
-    )
+        return _checkin_participant(event_id, event, participants[0], "phone")
 
 
 def checkin_by_email(event_id: uuid.UUID, email: str) -> schema.rest.CheckinResponse:
     email = (email or "").strip().lower()
     if not email:
-        return schema.rest.CheckinResponse(
-            success=False,
-            detail=schema.rest.CheckinErrorDetail(
-                reason="No participant found with this email address"
-            ),
-        )
+        return refuse("No participant found with this email address")
 
     with service.db.get_session() as session:
         event = (
@@ -362,18 +346,10 @@ def checkin_by_email(event_id: uuid.UUID, email: str) -> schema.rest.CheckinResp
             .first()
         )
         if event is None:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(reason="Event not found"),
-            )
+            return refuse("Event not found")
 
         if event.mode == schema.enum.EventMode.DISABLED:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(
-                    reason="Event check-in is not active"
-                ),
-            )
+            return refuse("Event check-in is not active")
 
         participants = (
             session.execute(
@@ -386,12 +362,7 @@ def checkin_by_email(event_id: uuid.UUID, email: str) -> schema.rest.CheckinResp
             .all()
         )
         if not participants:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(
-                    reason="No participant found with this email address"
-                ),
-            )
+            return refuse("No participant found with this email address")
 
         if len(participants) > 1:
             conflicting = [
@@ -405,60 +376,7 @@ def checkin_by_email(event_id: uuid.UUID, email: str) -> schema.rest.CheckinResp
                 ),
             )
 
-        participant = participants[0]
-
-        already_checked_in = (
-            session.execute(
-                select(schema.orm.AttendanceLog).where(
-                    schema.orm.AttendanceLog.event_id == event_id,
-                    schema.orm.AttendanceLog.participant_id == participant.id,
-                )
-            )
-            .scalars()
-            .first()
-            is not None
-        )
-        if already_checked_in:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(reason="Already checked in"),
-            )
-
-        inactive = _inactive_reason(participant.activated)
-        if inactive is not None:
-            return schema.rest.CheckinResponse(
-                success=False,
-                detail=schema.rest.CheckinErrorDetail(reason=inactive),
-            )
-
-        is_test = 1 if event.mode == schema.enum.EventMode.TEST else 0
-        participant_title = participant.title
-        participant_name = participant.name
-        participant_id = participant.id
-
-    checked_in_at = insert_attendance(event_id, participant_id, "email", is_test)
-    if checked_in_at is None:
-        return schema.rest.CheckinResponse(
-            success=False,
-            detail=schema.rest.CheckinErrorDetail(reason="Already checked in"),
-        )
-
-    emit_attendance(
-        event_id,
-        participant_id,
-        participant_title,
-        participant_name,
-        "email",
-        checked_in_at,
-    )
-
-    return schema.rest.CheckinResponse(
-        success=True,
-        detail=schema.rest.CheckinSuccessDetail(
-            title=participant_title,
-            name=participant_name,
-        ),
-    )
+        return _checkin_participant(event_id, event, participants[0], "email")
 
 
 def checkin_manual(
@@ -467,19 +385,12 @@ def checkin_manual(
     try:
         info = _lookup_participant_for_checkin(event_id, participant_id)
     except service.errors.DomainError as e:
-        return schema.rest.CheckinResponse(
-            success=False, detail=schema.rest.CheckinErrorDetail(reason=e.detail)
-        )
+        return refuse(e.detail)
 
     is_test = 1 if info.event_mode == schema.enum.EventMode.TEST else 0
     checked_in_at = insert_attendance(event_id, participant_id, "manual", is_test)
     if checked_in_at is None:
-        return schema.rest.CheckinResponse(
-            success=False,
-            detail=schema.rest.CheckinErrorDetail(
-                reason="Participant is already checked in"
-            ),
-        )
+        return refuse("Participant is already checked in")
 
     emit_attendance(
         event_id,
