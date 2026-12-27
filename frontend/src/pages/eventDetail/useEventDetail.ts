@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSnackbar } from "notistack";
 import { useApi } from "@/api.ts";
 import type { EventItem } from ".././eventsList/useEvents";
 
@@ -35,6 +36,7 @@ export interface EventPutPayload {
 export function useEventDetail(eventId: string) {
   const api = useApi();
   const queryClient = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
   const enabled = !!eventId;
 
   const eventQuery = useQuery<EventItem>({
@@ -54,6 +56,11 @@ export function useEventDetail(eventId: string) {
       api.put<EventItem>(`/api/events/${eventId}`, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["event", eventId] });
+    },
+    onError: () => {
+      enqueueSnackbar("Could not save this event. Try again.", {
+        variant: "error",
+      });
     },
   });
 

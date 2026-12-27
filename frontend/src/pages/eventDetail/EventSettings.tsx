@@ -123,11 +123,6 @@ export default function EventSettings() {
           updateEvent(payload, {
             onSuccess: () =>
               enqueueSnackbar("Event details saved.", { variant: "success" }),
-            onError: (err: Error) =>
-              enqueueSnackbar(
-                err instanceof ApiError ? String(err.detail) : err.message,
-                { variant: "error" },
-              ),
           })
         }
       />
