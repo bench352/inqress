@@ -27,3 +27,5 @@ Camera permission errors after the 4 s window show the error UI instead of a bla
 ## Ruling
 
 `onError` matches the library `IScannerError.kind` values `permission-denied`/`no-camera` rather than raw `DOMException` names, so those bypass the 4 s start window while other errors keep it.
+
+PR: #95
