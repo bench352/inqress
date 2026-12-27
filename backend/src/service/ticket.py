@@ -1,4 +1,5 @@
 import config
+import datetime
 import io
 import json
 import logging
@@ -28,6 +29,7 @@ import service.db
 import service.event_stream
 import service.filenames
 import service.markup
+import service.scheduler
 
 # For bulk QR ticket export
 _TICKET_TEMPLATE_PATH = (
@@ -464,9 +466,14 @@ def _store_ticket_zip(event_id: uuid.UUID, path: Path) -> uuid.UUID:
         _zips[download_id] = path
     if previous is not None:
         _discard_ticket_zip(previous)
-    threading.Timer(
-        _ZIP_TTL_MINUTES * 60, _discard_ticket_zip, args=(download_id,)
-    ).start()
+    service.scheduler.add_job(
+        _discard_ticket_zip,
+        "date",
+        run_date=datetime.datetime.now(datetime.timezone.utc)
+        + datetime.timedelta(minutes=_ZIP_TTL_MINUTES),
+        args=(download_id,),
+        id=f"zip-{download_id}",
+    )
     return download_id
 
 
