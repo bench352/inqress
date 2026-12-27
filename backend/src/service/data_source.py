@@ -708,12 +708,18 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
             summary.skipped,
             summary.errors,
         )
-    if created_ids:
+    if created_ids and service.event_stream.event_stream_manager.mark_job_active(
+        spec.event_id, "ticket_qr"
+    ):
         try:
             service.ticket.generate_qrs_task(spec.event_id, created_ids, notify=False)
         except Exception:
             logger.exception(
                 "Ticket image generation failed for data source '%s'", spec.name
+            )
+        finally:
+            service.event_stream.event_stream_manager.mark_job_done(
+                spec.event_id, "ticket_qr"
             )
 
 

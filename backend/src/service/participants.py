@@ -797,13 +797,15 @@ def bulk_create_and_notify(
             ),
         )
 
-        if result.created:
+        if result.created and manager.mark_job_active(event_id, "ticket_qr"):
             try:
                 service.ticket.generate_qrs_task(
                     event_id, [a.id for a in result.created]
                 )
             except Exception:
                 logger.exception("Ticket generation failed for event %s", event_id)
+            finally:
+                manager.mark_job_done(event_id, "ticket_qr")
 
     except Exception:
         logger.exception("Bulk create participants task failed for event %s", event_id)
