@@ -1,18 +1,30 @@
+import math
 import secrets
+import threading
+import time
 import uuid
 from typing import NoReturn
 
 import fastapi
-from sqlalchemy import and_, func, insert, or_, select
+from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.orm import Session
 
 import config
 import schema.enum
 import schema.orm
 import schema.rest
+import schema.sse
 import service.db
+import service.event_stream
 import service.participants
 import service.ticket
+
+_CODE_MAX_MISSES = 5
+_CODE_PAUSE_SECONDS = 30.0
+
+# event_id -> (misses since last success, pause end on the monotonic clock)
+_code_guard: dict[uuid.UUID, tuple[int, float | None]] = {}
+_code_guard_lock = threading.Lock()
 
 
 def _text(value: str | None) -> str | None:
@@ -160,3 +172,106 @@ def create_signup(
             )
         )
         return schema.rest.WalkInCodeResponse(event_name=event_name, code=code)
+
+
+def _pause_remaining(event_id: uuid.UUID) -> int | None:
+    now = time.monotonic()
+    with _code_guard_lock:
+        state = _code_guard.get(event_id)
+        if state is None:
+            return None
+        _misses, pause_until = state
+        if pause_until is None:
+            return None
+        if now >= pause_until:
+            _code_guard.pop(event_id, None)
+            return None
+        return max(math.ceil(pause_until - now), 1)
+
+
+def _record_miss(event_id: uuid.UUID) -> None:
+    now = time.monotonic()
+    with _code_guard_lock:
+        misses, pause_until = _code_guard.get(event_id, (0, None))
+        if pause_until is not None and now < pause_until:
+            return
+        if pause_until is not None:
+            misses, pause_until = 0, None
+        misses += 1
+        if misses >= _CODE_MAX_MISSES:
+            _code_guard[event_id] = (0, now + _CODE_PAUSE_SECONDS)
+        else:
+            _code_guard[event_id] = (misses, None)
+
+
+def _clear_misses(event_id: uuid.UUID) -> None:
+    with _code_guard_lock:
+        _code_guard.pop(event_id, None)
+
+
+def accept_code(event_id: uuid.UUID, code: str) -> schema.rest.WalkInAcceptResponse:
+    retry_after = _pause_remaining(event_id)
+    if retry_after is not None:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    with service.db.get_session() as session:
+        event = session.execute(
+            select(
+                schema.orm.Event.walk_in_enabled,
+                schema.orm.Event.mode,
+            ).where(schema.orm.Event.id == event_id)
+        ).first()
+        if event is None:
+            _reject(fastapi.status.HTTP_404_NOT_FOUND, "Event not found")
+        enabled, mode = event
+        if not enabled or mode != schema.enum.EventMode.LIVE:
+            _reject(fastapi.status.HTTP_403_FORBIDDEN, "Walk-in is closed.")
+        row = session.execute(
+            update(schema.orm.Participant)
+            .where(
+                schema.orm.Participant.event_id == event_id,
+                schema.orm.Participant.walk_in_code == code.strip(),
+            )
+            .values(walk_in_waiting=True)
+            .returning(
+                schema.orm.Participant.id,
+                schema.orm.Participant.title,
+                schema.orm.Participant.name,
+            )
+        ).first()
+
+    if row is None:
+        _record_miss(event_id)
+        return schema.rest.WalkInAcceptResponse(guest=None)
+
+    _clear_misses(event_id)
+    participant_id, title, name = row
+    service.event_stream.event_stream_manager.send(
+        event_id,
+        schema.sse.SseEvent[schema.sse.WalkInWaitingData](
+            event_type=schema.sse.SseEventType.WALK_IN_WAITING,
+            type=schema.sse.SseType.NOTIFICATION,
+            data=schema.sse.WalkInWaitingData(participant_id=str(participant_id)),
+        ),
+    )
+    return schema.rest.WalkInAcceptResponse(
+        guest=schema.rest.WalkInGuest(
+            participant_id=participant_id, title=title, name=name
+        )
+    )
+
+
+def cancel_wait(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
+    with service.db.get_session() as session:
+        session.execute(
+            update(schema.orm.Participant)
+            .where(
+                schema.orm.Participant.event_id == event_id,
+                schema.orm.Participant.id == participant_id,
+            )
+            .values(walk_in_waiting=False)
+        )

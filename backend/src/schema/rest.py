@@ -359,3 +359,21 @@ class WalkInFormResponse(RestModel):
 class WalkInCodeResponse(RestModel):
     event_name: str
     code: str
+
+
+class WalkInAcceptRequest(RestModel):
+    code: str = pydantic.Field(max_length=6)
+
+
+class WalkInGuest(RestModel):
+    participant_id: uuid.UUID
+    title: str | None = None
+    name: str
+
+
+class WalkInAcceptResponse(RestModel):
+    guest: WalkInGuest | None = None
+
+
+class WalkInCancelRequest(RestModel):
+    participant_id: uuid.UUID

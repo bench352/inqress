@@ -21,7 +21,13 @@ import KioskPhoneDialog from "./kiosk/KioskPhoneDialog";
 import KioskEmailDialog from "./kiosk/KioskEmailDialog";
 import AssistedConfirmationDialog from "./kiosk/AssistedConfirmationDialog";
 import CheckinResultDisplay from "./kiosk/CheckinResultDisplay";
-import { isSuccessDetail, type CheckinResponse } from "./kiosk/types";
+import WalkInPanel from "./kiosk/WalkInPanel";
+import WalkInWait from "./kiosk/WalkInWait";
+import {
+  isSuccessDetail,
+  type CheckinResponse,
+  type WalkInGuest,
+} from "./kiosk/types";
 import CompanionAdminSessionAlert from "./CompanionAdminSessionAlert";
 import useClearAdminSession from "./useClearAdminSession";
 import BatteryIndicator, { LowBatteryAlert } from "./BatteryIndicator";
@@ -32,6 +38,8 @@ interface Display {
   eventName: string;
   kioskMessage: string;
   mode: string;
+  walkInEnabled: boolean;
+  hasWaitingImage: boolean;
 }
 
 type DialogKind = "phone" | "email" | null;
@@ -133,6 +141,8 @@ export default function CompanionKiosk() {
   const [unpaired, setUnpaired] = useState(false);
   const [accentColor, setAccentColor] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogKind>(null);
+  const [walkInOpen, setWalkInOpen] = useState(false);
+  const [waitingGuest, setWaitingGuest] = useState<WalkInGuest | null>(null);
   const [scanResult, setScanResult] = useState<{
     key: number;
     phase: ResultPhase;
@@ -145,6 +155,8 @@ export default function CompanionKiosk() {
   } | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [coverReady, setCoverReady] = useState(false);
+  const [waitingImageUrl, setWaitingImageUrl] = useState<string | null>(null);
+  const [waitingImageReady, setWaitingImageReady] = useState(false);
   const [accentReady, setAccentReady] = useState(false);
   const [displayReady, setDisplayReady] = useState(false);
   const [streamStatus, setStreamStatus] = useState<StreamStatus>("connecting");
@@ -192,6 +204,7 @@ export default function CompanionKiosk() {
   const dialogRef = useRef<DialogKind>(null);
   const displayRef = useRef<Display | null>(null);
   const pendingConfirmRef = useRef<typeof pendingConfirm>(null);
+  const waitingGuestRef = useRef<WalkInGuest | null>(null);
   const ownCheckinRef = useRef<{ name: string; ts: number } | null>(null);
   // A phone/email request is out, so the stream's copy of its attendance is
   // not yet known to be ours.
@@ -205,6 +218,12 @@ export default function CompanionKiosk() {
   }, []);
   const closeConfirm = useCallback(() => {
     setPendingConfirm(null);
+  }, []);
+  const closeWalkIn = useCallback(() => {
+    setWalkInOpen(false);
+  }, []);
+  const handleUnpaired = useCallback(() => {
+    setUnpaired(true);
   }, []);
   const markOwnCheckin = useCallback((name: string) => {
     ownCheckinRef.current = { name, ts: Date.now() };
@@ -271,7 +290,8 @@ export default function CompanionKiosk() {
     dialogRef.current = dialog;
     displayRef.current = display;
     pendingConfirmRef.current = pendingConfirm;
-  }, [dialog, display, pendingConfirm]);
+    waitingGuestRef.current = waitingGuest;
+  }, [dialog, display, pendingConfirm, waitingGuest]);
 
   // A kiosk shares the browser with the admin pages; leaving the admin signed
   // in would expose the admin section to whoever walks up to the device.
@@ -299,6 +319,7 @@ export default function CompanionKiosk() {
     displayReady &&
     accentReady &&
     coverReady &&
+    waitingImageReady &&
     soundsReady &&
     fontsReady &&
     codesReady;
@@ -403,6 +424,58 @@ export default function CompanionKiosk() {
       objectUrl = url;
       setCoverUrl(url);
       setCoverReady(true);
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+      if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
+    };
+  }, [eventId, api]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: number | null = null;
+    let objectUrl: string | null = null;
+
+    const load = async () => {
+      let blob: Blob;
+      try {
+        blob = await api.getBlob(
+          `/api/events/${eventId}/companion/waitingImage`,
+        );
+      } catch (e: unknown) {
+        if (cancelled) return;
+        if (e instanceof ApiError && e.status === 404) {
+          setWaitingImageReady(true);
+          return;
+        }
+        if (e instanceof ApiError && e.status === 401) {
+          setUnpaired(true);
+          return;
+        }
+        timer = window.setTimeout(() => void load(), RETRY_MS);
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+      } catch {
+        URL.revokeObjectURL(url);
+        if (!cancelled) setWaitingImageReady(true);
+        return;
+      }
+      if (cancelled) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      objectUrl = url;
+      setWaitingImageUrl(url);
+      setWaitingImageReady(true);
     };
 
     void load();
@@ -534,6 +607,9 @@ export default function CompanionKiosk() {
             if (parsed.data.value === "disabled") {
               setScanResult(null);
               setNotice(null);
+              waitingGuestRef.current = null;
+              setWaitingGuest(null);
+              setWalkInOpen(false);
             }
           }
           if (
@@ -541,6 +617,12 @@ export default function CompanionKiosk() {
             parsed.type === "NOTIFICATION"
           ) {
             const data = parsed.data;
+            const waiting = waitingGuestRef.current;
+            if (waiting && waiting.participantId === data.participantId) {
+              waitingGuestRef.current = null;
+              setWaitingGuest(null);
+              setWalkInOpen(false);
+            }
             const result: CheckinResponse = {
               success: true,
               detail: { title: data.title ?? null, name: data.name },
@@ -713,6 +795,34 @@ export default function CompanionKiosk() {
       );
     }
 
+    if (waitingGuest) {
+      return (
+        <>
+          <WalkInWait guest={waitingGuest} imageUrl={waitingImageUrl} />
+          <CompanionAdminSessionAlert show={adminCleared} />
+        </>
+      );
+    }
+
+    if (walkInOpen) {
+      return (
+        <>
+          <WalkInPanel
+            eventId={eventId}
+            accentColor={accentColor ?? "#000000"}
+            onAccepted={(guest) => {
+              waitingGuestRef.current = guest;
+              setWaitingGuest(guest);
+            }}
+            onClose={closeWalkIn}
+            onUnpaired={handleUnpaired}
+            paused={batteryOpen}
+          />
+          <CompanionAdminSessionAlert show={adminCleared} />
+        </>
+      );
+    }
+
     return (
       <Box sx={{ display: "flex", height: "100dvh" }}>
         <CoverScreen
@@ -724,6 +834,11 @@ export default function CompanionKiosk() {
             phoneCountryCodes.length > 0 ? () => setDialog("phone") : undefined
           }
           onEmail={() => setDialog("email")}
+          onWalkIn={
+            display?.walkInEnabled && display.mode === "live"
+              ? () => setWalkInOpen(true)
+              : undefined
+          }
           footer={
             <KioskStatusLine
               status={streamStatus}

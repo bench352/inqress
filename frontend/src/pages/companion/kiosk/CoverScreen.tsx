@@ -7,6 +7,7 @@ import {
   kioskContainedSx,
 } from "./kioskStyles";
 import EmailIcon from "@mui/icons-material/Email";
+import MeetingRoomOutlinedIcon from "@mui/icons-material/MeetingRoomOutlined";
 import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
 import TouchAppOutlinedIcon from "@mui/icons-material/TouchAppOutlined";
 
@@ -20,6 +21,7 @@ interface Props {
   coverUrl: string | null;
   onPhone?: () => void;
   onEmail?: () => void;
+  onWalkIn?: () => void;
   footer?: ReactNode;
 }
 
@@ -35,6 +37,7 @@ export default function CoverScreen({
   coverUrl,
   onPhone,
   onEmail,
+  onWalkIn,
   footer,
 }: Props) {
   return (
@@ -140,6 +143,21 @@ export default function CoverScreen({
           >
             Check in with email
           </Button>
+          {onWalkIn && (
+            <Button
+              variant="outlined"
+              size="large"
+              startIcon={<MeetingRoomOutlinedIcon fontSize="inherit" />}
+              onClick={onWalkIn}
+              sx={{
+                height: "70px",
+                py: 1,
+                fontSize: "1.5rem",
+              }}
+            >
+              I'm a walk-in guest
+            </Button>
+          )}
           <Stack
             direction="row"
             spacing={1}
