@@ -101,7 +101,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [30 — kiosk-snackbar](tasks/30-kiosk-snackbar.md)
 - [x] [31 — walkin-message](tasks/31-walkin-message.md)
 - [x] [32 — error-contract](tasks/32-error-contract.md)
-- [ ] [33 — normalize-module](tasks/33-normalize-module.md)
+- [x] [33 — normalize-module](tasks/33-normalize-module.md)
 - [ ] [34 — refresh-helper](tasks/34-refresh-helper.md)
 - [ ] [35 — data-source-split](tasks/35-data-source-split.md)
 - [ ] [36 — events-router-split](tasks/36-events-router-split.md)

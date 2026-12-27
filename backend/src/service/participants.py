@@ -1,5 +1,4 @@
 import datetime
-import functools
 import logging
 import math
 import time
@@ -7,7 +6,6 @@ import typing
 import uuid
 from dataclasses import dataclass
 
-import phonenumbers
 import rapidfuzz
 from sqlalchemy import delete, insert, select, update
 
@@ -20,26 +18,12 @@ import service.db
 import service.errors
 import service.event_stream
 import service.job_registry
+import service.normalize
 import service.ticket
 
 logger = logging.getLogger(__name__)
 
 _FUZZY_THRESHOLD = 85
-
-
-@functools.lru_cache(maxsize=4096)
-def _parse_phone(raw_phone: str | None, default_region: str) -> tuple[str, str] | None:
-    if not raw_phone:
-        return None
-    try:
-        parsed = phonenumbers.parse(raw_phone, default_region)
-    except phonenumbers.NumberParseException:
-        return None
-    if not phonenumbers.is_valid_number(parsed):
-        return None
-    phone = str(parsed.national_number)
-    country_code = f"+{parsed.country_code}"
-    return country_code, phone
 
 
 def _text(value: str | None) -> str | None:
@@ -68,8 +52,8 @@ def _contact_keys(
 ) -> tuple[str | None, str | None, str | None, str | None]:
     new_email = _text(new_p.email)
     existing_email = _text(existing.email)
-    new_phone = _parse_phone(new_p.raw_phone, default_region)
-    existing_phone = _parse_phone(existing.raw_phone, default_region)
+    new_phone = service.normalize.parse_phone(new_p.raw_phone, default_region)
+    existing_phone = service.normalize.parse_phone(existing.raw_phone, default_region)
     return (
         new_email.lower() if new_email else None,
         existing_email.lower() if existing_email else None,
@@ -228,7 +212,7 @@ def _apply_smart_merge(
     if _text(new_p.raw_phone) is None:
         raw_phone = existing.raw_phone
 
-    phone_info = _parse_phone(raw_phone, default_region)
+    phone_info = service.normalize.parse_phone(raw_phone, default_region)
     if phone_info:
         country_code, phone = phone_info
     else:
@@ -255,7 +239,7 @@ def _apply_overwrite(
     email = new_p.email
     raw_phone = new_p.raw_phone
 
-    phone_info = _parse_phone(raw_phone, default_region)
+    phone_info = service.normalize.parse_phone(raw_phone, default_region)
     if phone_info:
         country_code, phone = phone_info
     else:
@@ -276,7 +260,7 @@ def _apply_overwrite(
 
 
 def _compute_phone_values(raw_phone: str | None, default_region: str) -> dict:
-    phone_info = _parse_phone(raw_phone, default_region)
+    phone_info = service.normalize.parse_phone(raw_phone, default_region)
     if phone_info:
         country_code, phone = phone_info
     else:
@@ -410,7 +394,10 @@ def update_participant(
     cfg = config.get_config()
     default_region = cfg.app.default_country_code
 
-    if payload.raw_phone and _parse_phone(payload.raw_phone, default_region) is None:
+    if (
+        payload.raw_phone
+        and service.normalize.parse_phone(payload.raw_phone, default_region) is None
+    ):
         raise service.errors.Validation("Invalid phone number")
 
     phone_values = _compute_phone_values(payload.raw_phone, default_region)
@@ -670,7 +657,8 @@ def apply_participant_rows(
                     if (
                         strategy is not schema.enum.DuplicateStrategy.SKIP
                         and p.raw_phone
-                        and _parse_phone(p.raw_phone, default_region) is None
+                        and service.normalize.parse_phone(p.raw_phone, default_region)
+                        is None
                     ):
                         errors.append(
                             schema.rest.BulkCreateError(
@@ -728,7 +716,7 @@ def apply_participant_rows(
                             _report("skipped")
                         continue
 
-                phone_info = _parse_phone(p.raw_phone, default_region)
+                phone_info = service.normalize.parse_phone(p.raw_phone, default_region)
                 if p.raw_phone and phone_info is None:
                     err = schema.rest.BulkCreateError(
                         participant=p, reason="Invalid phone number"

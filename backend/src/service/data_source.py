@@ -18,6 +18,7 @@ import schema.sse
 import service.db
 import service.event_stream
 import service.job_registry
+import service.normalize
 import service.participants
 import service.scheduler
 import service.spreadsheet
@@ -336,7 +337,7 @@ def plan_row_tracking(
         if not name:
             skipped.append(row.row_number)
             continue
-        phone_info = service.participants._parse_phone(row.raw_phone, default_region)
+        phone_info = service.normalize.parse_phone(row.raw_phone, default_region)
         if row.raw_phone and phone_info is None:
             errors.append(f"Row {row.row_number}: Invalid phone number")
             continue
