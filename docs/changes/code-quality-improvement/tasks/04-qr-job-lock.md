@@ -23,3 +23,5 @@ Take the `ticket_qr` job lock around internal QR generation triggered by imports
 - Browser (authenticated admin page, event a3ca17f7): imported 300 new participants via `POST /participants` (202). Watched `/streams` SSE; on a live `GENERATE_TICKET_QR PROGRESS inProgress:true (2/300)` frame (internal import QR job holds the lock), `POST /ticketQRs` returned **409** `{"detail":"Ticket QR generation is already in progress for this event"}`. After the 300-QR job finished, `POST /ticketQRs` returned **202** (lock released). Mutual exclusion + clean release confirmed.
 
 Ruling: the internal import/sync paths run as background tasks (no HTTP), so "already active" skips QR generation (`result.created and mark_job_active(...)`) rather than raising; the admin API keeps its existing 409. The reverse direction (internal skips while an admin QR job holds the lock) uses the same atomic `mark_job_active` gate. `finally` releases the lock on every path, including exceptions.
+
+PR: #80
