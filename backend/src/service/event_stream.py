@@ -151,6 +151,17 @@ class StreamBus:
             for q, _mode, loop in self._connections.get(event_id, []):
                 self._deliver(q, loop, None)
 
+    def shutdown(self) -> None:
+        """End every subscriber stream and drop all bus state."""
+        with self._lock:
+            for conns in self._connections.values():
+                for q, _mode, loop in conns:
+                    self._deliver(q, loop, None)
+            self._connections.clear()
+            self._sticky.clear()
+            self._pending.clear()
+            self._last_flush.clear()
+
     def count(self, event_id: uuid.UUID, mode: str | None = None) -> int:
         with self._lock:
             conns = self._connections.get(event_id, [])

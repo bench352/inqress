@@ -21,6 +21,11 @@ def _set_sqlite_pragma(dbapi_connection, connection_record):
     cursor.close()
 
 
+def dispose_engine() -> None:
+    """Close the engine's pooled connections on shutdown."""
+    ENGINE.dispose()
+
+
 @contextlib.contextmanager
 def get_session() -> typing.Generator[Session, None, None]:
     session = Session(ENGINE)

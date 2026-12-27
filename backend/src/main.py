@@ -1,12 +1,9 @@
 import contextlib
 import logging
 import os
-import pathlib
 
 import fastapi.staticfiles
 import uvicorn
-from alembic.config import Config
-from alembic import command
 
 import api.admin
 import api.auth
@@ -23,9 +20,7 @@ import api.spreadsheet
 import api.streams
 import api.walk_in
 import config
-import service.data_source
-import service.db
-import service.scheduler
+import service.runtime
 
 # force= because an imported library may call bare basicConfig() first, which
 # would otherwise make this a no-op and drop every INFO log the app writes.
@@ -35,42 +30,26 @@ logging.basicConfig(level=logging.INFO, force=True)
 logging.getLogger("weasyprint").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
-cfg = config.get_config()
-
 
 @contextlib.asynccontextmanager
 async def lifespan(app: fastapi.FastAPI):
-    rate_limit = cfg.auth.login_rate_limit
-    if rate_limit.enabled and not rate_limit.trusted_proxies:
-        logger.warning(
-            "Login rate limiting is enabled but trusted_proxies is empty; "
-            "behind a reverse proxy all clients share one bucket and a few "
-            "failed logins can lock everyone out. Set "
-            "auth.login_rate_limit.trusted_proxies to your proxy's address."
-        )
-    logger.info("Running DB migrations")
-    _alembic_cfg = Config(str(pathlib.Path(__file__).resolve().parent / "alembic.ini"))
-    command.upgrade(_alembic_cfg, "head")
-    logger.info("DB migrations completed!")
-    service.scheduler.start()
-    service.data_source.schedule_poller()
+    service.runtime.start()
     try:
         yield
     finally:
-        service.data_source.unschedule_poller()
-        service.scheduler.shutdown(wait=False)
+        service.runtime.stop()
 
 
 app_version = os.getenv("APP_VERSION", "0.0.0")
 
-cfg_for_docs = config.get_config()
+cfg = config.get_config()
 app = fastapi.FastAPI(
     title="InQRess",
     version=app_version,
     lifespan=lifespan,
-    docs_url="/docs" if cfg_for_docs.server.api_docs else None,
-    redoc_url="/redoc" if cfg_for_docs.server.api_docs else None,
-    openapi_url="/openapi.json" if cfg_for_docs.server.api_docs else None,
+    docs_url="/docs" if cfg.server.api_docs else None,
+    redoc_url="/redoc" if cfg.server.api_docs else None,
+    openapi_url="/openapi.json" if cfg.server.api_docs else None,
 )
 
 
@@ -91,73 +70,33 @@ async def _csp(request, call_next):
     return response
 
 
-app.include_router(api.health.router, prefix="/api")
-app.include_router(api.companion.router, prefix="/api")
-app.include_router(api.auth.router, prefix="/api")
+public_router = fastapi.APIRouter(prefix="/api")
+public_router.include_router(api.health.router)
+public_router.include_router(api.companion.router)
+public_router.include_router(api.auth.router)
 # Door link. No session cookie.
-app.include_router(api.walk_in.router, prefix="/api")
+public_router.include_router(api.walk_in.router)
 
 # All authenticated routes now use the session cookie
-app.include_router(
-    api.events.router,
+admin_router = fastapi.APIRouter(
     prefix="/api",
     dependencies=[fastapi.Depends(api.auth.require_session)],
 )
-app.include_router(
-    api.email_settings.router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.event_images.router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.walk_in.admin_router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.participants.router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.participants.bulk_email_router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.checkin.router_authed,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.spreadsheet.router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.data_source.router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.streams.router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.admin.router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
-app.include_router(
-    api.info.router,
-    prefix="/api",
-    dependencies=[fastapi.Depends(api.auth.require_session)],
-)
+admin_router.include_router(api.events.router)
+admin_router.include_router(api.email_settings.router)
+admin_router.include_router(api.event_images.router)
+admin_router.include_router(api.walk_in.admin_router)
+admin_router.include_router(api.participants.router)
+admin_router.include_router(api.participants.bulk_email_router)
+admin_router.include_router(api.checkin.router_authed)
+admin_router.include_router(api.spreadsheet.router)
+admin_router.include_router(api.data_source.router)
+admin_router.include_router(api.streams.router)
+admin_router.include_router(api.admin.router)
+admin_router.include_router(api.info.router)
+
+app.include_router(public_router)
+app.include_router(admin_router)
 
 frontend_dir = os.environ.get("FRONTEND_DIR")
 if frontend_dir:
