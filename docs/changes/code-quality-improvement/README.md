@@ -86,7 +86,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [15 — drop-poll](tasks/15-drop-poll.md)
 - [x] [16 — scanner-watchdog](tasks/16-scanner-watchdog.md)
 - [x] [17 — sse-catch-log](tasks/17-sse-catch-log.md)
-- [ ] [18 — stoppedref-fix](tasks/18-stoppedref-fix.md)
+- [x] [18 — stoppedref-fix](tasks/18-stoppedref-fix.md)
 - [ ] [19 — camera-gate](tasks/19-camera-gate.md)
 - [ ] [20 — event-error-branch](tasks/20-event-error-branch.md)
 - [ ] [21 — logout-boolean](tasks/21-logout-boolean.md)

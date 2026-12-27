@@ -104,7 +104,6 @@ export function useEventStream(
   const { enqueueSnackbar, closeSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const api = useApi();
-  const stoppedRef = useRef(false);
   const eventSourceRef = useRef<EventSource | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const watchdogRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -207,11 +206,15 @@ export function useEventStream(
   useEffect(() => {
     if (!eventId || !isAuthenticated) return;
 
-    stoppedRef.current = false;
+    let stopped = false;
     let lastSeen = Date.now();
 
     const connect = () => {
-      if (stoppedRef.current) return;
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      if (stopped) return;
       eventSourceRef.current?.close();
       const url = `${apiUrl}/api/events/${eventId}/streams`;
       const es = new EventSource(url, { withCredentials: true });
@@ -239,16 +242,16 @@ export function useEventStream(
       es.onerror = () => {
         lastSeen = Date.now();
         es.close();
-        if (stoppedRef.current) return;
+        if (stopped) return;
         void (async () => {
           const status = await sessionStatus();
           if (status === 401) {
-            stoppedRef.current = true;
+            stopped = true;
             redirectToLogin();
             return;
           }
           console.log("[SSE] error, reconnecting in 3s");
-          if (!stoppedRef.current) {
+          if (!stopped) {
             reconnectTimerRef.current = setTimeout(connect, 3000);
           }
         })();
@@ -526,7 +529,7 @@ export function useEventStream(
     }, 5000);
 
     return () => {
-      stoppedRef.current = true;
+      stopped = true;
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;
