@@ -36,3 +36,5 @@ Split `useEventStream` into shared SSE transport, table-driven event dispatch, a
 ## Ruling
 
 `useEventStream` now lives in `pages/eventDetail/`; after task 41 the `useEventStream` import sites are `EventLayout.tsx` and `useEventLayout.ts` (EventDetail reads the stream through layout context). `useSseStream` parses frames and logs malformed ones as before and stores its callbacks in a ref so changing handlers never reconnects. `useTicketZipDownload` owns the download id, error count and `offerTicketZip(downloadId, numErrors)` used by the ready notification. The four job progress/notification branches share one table; the remaining event types keep their own branches.
+
+PR: #118
