@@ -31,3 +31,5 @@ Add an `EventLayout` route owning event-scoped hooks; delete the `childPage` rou
 ## Ruling
 
 `EventLayout` passes its hook results to `EventDetail` through a React context (`useEventLayout`) because TanStack Router's `Outlet` takes no props. `EventLayout` owns `useEventDetail`, `useEventStream`, `useRedirectIfEventMissing`, `DataSourceSyncProvider` and `ImportResultDialog`; `EventDetail` keeps its own error Alert and loading guards. Child pages that call `useEventDetail` themselves (EventSettings) are unchanged and share the query cache.
+
+PR: #117
