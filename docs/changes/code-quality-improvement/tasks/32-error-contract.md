@@ -39,3 +39,5 @@ Move every `HTTPException` raise out of services into the API layer; preserve st
 - Base `DomainError` maps to 500 so "Could not assign a code." keeps its status; `Validation` maps to 422 by default, and the public walk-in form routes pass `validation_status=400` to keep their original 400s.
 - Companion `accept_walk_in_code_companion`, `get_companion_display` and stream verify/re-verify also translate domain errors even though the spec table only named `_companion_dep`, stream verify and display.
 - One shared `api.utils.http_error(exc)` helper performs the mapping for every route.
+
+PR: #108
