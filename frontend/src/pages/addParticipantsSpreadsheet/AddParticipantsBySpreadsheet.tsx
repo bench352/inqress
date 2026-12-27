@@ -4,6 +4,7 @@ import {
   Alert,
   Box,
   Button,
+  CardActionArea,
   MenuItem,
   Paper,
   Select,
@@ -237,61 +238,54 @@ export default function AddParticipantsBySpreadsheet() {
           {Object.keys(preview.sheets).map((name) => {
             const sheet = preview.sheets[name];
             return (
-              <Paper
-                key={name}
-                variant="outlined"
-                sx={{
-                  p: 2,
-                  cursor: "pointer",
-                  "&:hover": {
-                    borderColor: "primary.main",
-                    bgcolor: "action.hover",
-                  },
-                }}
-                onClick={() => handleSheetSelect(name)}
-              >
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  sx={{
-                    justifyContent: "flex-start",
-                    alignItems: "center",
-                  }}
+              <Paper key={name} variant="outlined">
+                <CardActionArea
+                  onClick={() => handleSheetSelect(name)}
+                  sx={{ p: 2 }}
                 >
-                  <TabIcon />
-                  <Typography variant="h6" sx={{ mb: 1 }}>
-                    {name}
-                  </Typography>
-                </Stack>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{
+                      justifyContent: "flex-start",
+                      alignItems: "center",
+                    }}
+                  >
+                    <TabIcon />
+                    <Typography variant="h6" sx={{ mb: 1 }}>
+                      {name}
+                    </Typography>
+                  </Stack>
 
-                {sheet.columns.length > 0 ? (
-                  <TableContainer>
-                    <Table size="small">
-                      <TableHead>
-                        <TableRow>
-                          {sheet.columns.map((col) => (
-                            <TableCell key={col} sx={{ fontWeight: 600 }}>
-                              {col}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {sheet.heads.map((row, ri) => (
-                          <TableRow key={ri}>
-                            {sheet.columns.map((_, ci) => (
-                              <TableCell key={ci}>{row[ci] ?? ""}</TableCell>
+                  {sheet.columns.length > 0 ? (
+                    <TableContainer>
+                      <Table size="small">
+                        <TableHead>
+                          <TableRow>
+                            {sheet.columns.map((col) => (
+                              <TableCell key={col} sx={{ fontWeight: 600 }}>
+                                {col}
+                              </TableCell>
                             ))}
                           </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                ) : (
-                  <Typography variant="body1" color="textSecondary">
-                    (empty sheet)
-                  </Typography>
-                )}
+                        </TableHead>
+                        <TableBody>
+                          {sheet.heads.map((row, ri) => (
+                            <TableRow key={ri}>
+                              {sheet.columns.map((_, ci) => (
+                                <TableCell key={ci}>{row[ci] ?? ""}</TableCell>
+                              ))}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  ) : (
+                    <Typography variant="body1" color="textSecondary">
+                      (empty sheet)
+                    </Typography>
+                  )}
+                </CardActionArea>
               </Paper>
             );
           })}

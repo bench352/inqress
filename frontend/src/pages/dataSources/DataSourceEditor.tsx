@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  CardActionArea,
   Dialog,
   DialogActions,
   DialogContent,
@@ -426,61 +427,54 @@ function DataSourceEditorForm({
           {Object.keys(sheets).map((sheetName) => {
             const sheet = sheets[sheetName];
             return (
-              <Paper
-                key={sheetName}
-                variant="outlined"
-                sx={{
-                  p: 2,
-                  cursor: "pointer",
-                  "&:hover": {
-                    borderColor: "primary.main",
-                    bgcolor: "action.hover",
-                  },
-                }}
-                onClick={() => {
-                  setSelectedSheet(sheetName);
-                  if (sheets) keepSheetColumns(sheetName, sheets);
-                  setActiveStep(2);
-                }}
-              >
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: "center" }}
+              <Paper key={sheetName} variant="outlined">
+                <CardActionArea
+                  onClick={() => {
+                    setSelectedSheet(sheetName);
+                    if (sheets) keepSheetColumns(sheetName, sheets);
+                    setActiveStep(2);
+                  }}
+                  sx={{ p: 2 }}
                 >
-                  <TabIcon />
-                  <Typography variant="h6" sx={{ mb: 1 }}>
-                    {sheetName}
-                  </Typography>
-                </Stack>
-                {sheet.columns.length > 0 ? (
-                  <TableContainer>
-                    <Table size="small">
-                      <TableHead>
-                        <TableRow>
-                          {sheet.columns.map((col) => (
-                            <TableCell key={col} sx={{ fontWeight: 600 }}>
-                              {col}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {sheet.heads.map((row, ri) => (
-                          <TableRow key={ri}>
-                            {sheet.columns.map((_, ci) => (
-                              <TableCell key={ci}>{row[ci] ?? ""}</TableCell>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: "center" }}
+                  >
+                    <TabIcon />
+                    <Typography variant="h6" sx={{ mb: 1 }}>
+                      {sheetName}
+                    </Typography>
+                  </Stack>
+                  {sheet.columns.length > 0 ? (
+                    <TableContainer>
+                      <Table size="small">
+                        <TableHead>
+                          <TableRow>
+                            {sheet.columns.map((col) => (
+                              <TableCell key={col} sx={{ fontWeight: 600 }}>
+                                {col}
+                              </TableCell>
                             ))}
                           </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                ) : (
-                  <Typography variant="body1" color="textSecondary">
-                    (empty sheet)
-                  </Typography>
-                )}
+                        </TableHead>
+                        <TableBody>
+                          {sheet.heads.map((row, ri) => (
+                            <TableRow key={ri}>
+                              {sheet.columns.map((_, ci) => (
+                                <TableCell key={ci}>{row[ci] ?? ""}</TableCell>
+                              ))}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  ) : (
+                    <Typography variant="body1" color="textSecondary">
+                      (empty sheet)
+                    </Typography>
+                  )}
+                </CardActionArea>
               </Paper>
             );
           })}
