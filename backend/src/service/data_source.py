@@ -3,8 +3,6 @@ import datetime
 import ipaddress
 import logging
 import socket
-import threading
-import time
 import urllib.parse
 import uuid
 
@@ -20,6 +18,7 @@ import schema.sse
 import service.db
 import service.event_stream
 import service.participants
+import service.scheduler
 import service.spreadsheet
 import service.ticket
 import service.uploads
@@ -29,8 +28,6 @@ logger = logging.getLogger(__name__)
 _FORBIDDEN_HEADERS = {"host", "content-length", "transfer-encoding"}
 _TIMEOUT_SECONDS = 60.0
 _MAX_REDIRECTS = 5
-# The poll loop wakes this often at most, so an edited interval applies promptly.
-_WAIT_SLICE_SECONDS = 10.0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -784,42 +781,41 @@ def _poll_interval_seconds() -> float:
     return float(minutes * 60)
 
 
-def _poll_loop(stop: threading.Event) -> None:
-    interval = _poll_interval_seconds()
-    logger.info(
-        "Data source poller started, checking every %d minute(s)", interval // 60
+def _poll_job() -> None:
+    """One scheduler tick: sync due sources, then re-arm at the fresh interval."""
+    try:
+        _poll_once()
+    except Exception:
+        logger.exception("Data source poll cycle failed")
+    # Re-arm with the freshly read interval so an edited config applies on the
+    # next tick without a restart.
+    service.scheduler.add_job(
+        _poll_job,
+        trigger="interval",
+        seconds=_poll_interval_seconds(),
+        id="data_source_poller",
+        replace_existing=True,
     )
-    last_run: float | None = None
-    while not stop.is_set():
-        if last_run is None or time.monotonic() >= last_run + interval:
-            try:
-                _poll_once()
-            except Exception:
-                logger.exception("Data source poll cycle failed")
-            last_run = time.monotonic()
-        remaining = last_run + interval - time.monotonic()
-        # Short waits keep the stop event and a config edit responsive.
-        if stop.wait(min(_WAIT_SLICE_SECONDS, max(remaining, 0.0))):
-            return
-        try:
-            refreshed = _poll_interval_seconds()
-        except Exception:
-            logger.exception("Could not re-read the config; keeping the last interval")
-            continue
-        if refreshed != interval:
-            logger.info(
-                "Data source poll interval changed to %d minute(s)", refreshed // 60
-            )
-            interval = refreshed
 
 
-def start_poller() -> threading.Event:
-    """Start the polling thread. Setting the returned event stops it."""
-    stop = threading.Event()
-    threading.Thread(
-        target=_poll_loop, args=(stop,), name="data-source-poller", daemon=True
-    ).start()
-    return stop
+def schedule_poller() -> None:
+    """Register the single interval poll job on the shared scheduler."""
+    service.scheduler.add_job(
+        _poll_job,
+        trigger="interval",
+        seconds=_poll_interval_seconds(),
+        id="data_source_poller",
+        replace_existing=True,
+    )
+    logger.info(
+        "Data source poller scheduled every %d minute(s)",
+        int(_poll_interval_seconds() // 60),
+    )
+
+
+def unschedule_poller() -> None:
+    """Remove the poll job; a missing job is a no-op."""
+    service.scheduler.remove_job("data_source_poller")
 
 
 def _to_response(row: schema.orm.DataSource) -> schema.rest.DataSourceResponse:
