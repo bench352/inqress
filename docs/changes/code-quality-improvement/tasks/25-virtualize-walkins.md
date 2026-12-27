@@ -22,3 +22,5 @@ Walk-in cards render through window virtualization so hundreds of walk-ins stay 
 
 - Frontend `npm run format` / `format:check` / `lint` / `npx tsc -b` pass; container rebuilt healthy.
 - Seeded 400 walk-ins (403 total) in event a3ca17f7; browser at event detail: "Walk-in guests" heading present, only a few virtual bands (4-6 walk-in cards) in the DOM at once rather than 403; scrolling to the bottom renders VirtWalk 399; clicking its card opens the Participant details dialog for VirtWalk 399.
+
+PR: #101
