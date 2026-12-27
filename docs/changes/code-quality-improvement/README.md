@@ -94,7 +94,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [23 — aria-labels](tasks/23-aria-labels.md)
 - [x] [24 — sheet-cardaction](tasks/24-sheet-cardaction.md)
 - [x] [25 — virtualize-walkins](tasks/25-virtualize-walkins.md)
-- [ ] [26 — get-error-message](tasks/26-get-error-message.md)
+- [x] [26 — get-error-message](tasks/26-get-error-message.md)
 - [ ] [27 — tap-targets](tasks/27-tap-targets.md)
 - [ ] [28 — emptystate-gate](tasks/28-emptystate-gate.md)
 - [ ] [29 — masking](tasks/29-masking.md)

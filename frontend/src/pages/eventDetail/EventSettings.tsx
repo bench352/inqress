@@ -30,7 +30,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
 import dayjs from "dayjs";
-import { ApiError, useApi } from "@/api";
+import { getErrorMessage, useApi } from "@/api";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
 import { useEventDetail } from "./useEventDetail";
@@ -66,10 +66,7 @@ export default function EventSettings() {
         },
       ),
     onError: (err: Error) =>
-      enqueueSnackbar(
-        err instanceof ApiError ? String(err.detail) : err.message,
-        { variant: "error" },
-      ),
+      enqueueSnackbar(getErrorMessage(err), { variant: "error" }),
   });
 
   if (eventError) {

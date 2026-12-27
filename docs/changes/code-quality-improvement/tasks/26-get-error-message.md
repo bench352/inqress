@@ -22,3 +22,12 @@ One error-message helper renders readable text for string, 422 array, and object
 - `cd frontend && npx tsc -b`
 - A 422 response shows a readable validation message, not `[object Object]`.
 - A string 409 detail shows verbatim.
+
+## Verified
+
+- Frontend `npm run format`, `format:check`, `lint`, `npx tsc -b` pass; container rebuilt healthy.
+- Browser (`AddEventDialog`, mocked `POST /api/events`): 422 `{detail:[{msg:"Event name is required"}]}` → inline Alert "Event name is required" (not `[object Object]`); 409 `{detail:"Duplicate event name"}` → inline Alert "Duplicate event name" verbatim.
+
+## Ruling
+
+Task 22 removed EventSettings' per-call update `onError`; its update mutation keeps the fixed message in `useEventDetail.ts`. Only the export `onError` remains in EventSettings and now uses `getErrorMessage(err)`. The QueryClientProvider cache `onError`s use `getErrorMessage(_error)`, so their old "Request failed" / "Failed to load data" fallbacks become the helper's "Something went wrong".

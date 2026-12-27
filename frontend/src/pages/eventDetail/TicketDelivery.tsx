@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import OutgoingMailIcon from "@mui/icons-material/OutgoingMail";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
-import { ApiError, useApi } from "@/api";
+import { getErrorMessage, useApi } from "@/api";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
 import { useAppInfo } from "@/providers/useAppInfo";
@@ -27,11 +27,7 @@ interface EmailSettings {
 }
 
 function errorDetail(error: unknown): string {
-  const detail =
-    error instanceof ApiError
-      ? String(error.detail)
-      : "Could not reach the server";
-  return detail.replace(/\.$/, "") + ".";
+  return getErrorMessage(error).replace(/\.$/, "") + ".";
 }
 
 export default function TicketDelivery() {
