@@ -25,3 +25,5 @@ Each failed mutation shows one error UI: no global toast when a widget or inline
 - `cd frontend && npm run format`, `format:check`, `lint`, `npx tsc -b` pass; container rebuilt healthy.
 - Browser: event edit with PUT `/api/events/{id}` returning 500 → the mutation's own snackbar "Could not save this event. Try again." shows and the global MutationCache toast is absent (no "boom" / "Request failed").
 - Browser: event create with POST `/api/events` returning 500 → inline Alert "boom" shows in AddEventDialog and no snackbar appears.
+
+PR: #98
