@@ -34,3 +34,5 @@ Fill the 7 participant mutation gaps with admin SSE events so the frontend inval
 - One shared `notify_participant_changed` helper in `participants.py` (root cause once); `walk_in` and `data_source` call it. `dismiss` emits via its `cancel_wait` delegation — no duplicate emit.
 - Emits fire after the session commits so a refetch sees committed state.
 - `PARTICIPANT_CHANGED` carries no `.type`, so the task-13 coalescing gate passes it through immediately (never coalesced away).
+
+PR: #90
