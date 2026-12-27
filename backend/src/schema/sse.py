@@ -20,6 +20,7 @@ class SseEventType(enum.StrEnum):
     CHANGE_MODE = "CHANGE_MODE"
     DATA_SOURCE_SYNC = "DATA_SOURCE_SYNC"
     CONTROL = "CONTROL"
+    PARTICIPANT_CHANGED = "PARTICIPANT_CHANGED"
 
 
 class SseType(enum.StrEnum):
@@ -84,6 +85,15 @@ class AttendanceClearedData(schema.rest.RestModel):
 
 class WalkInWaitingData(schema.rest.RestModel):
     participant_id: str
+
+
+class ParticipantChangedData(schema.rest.RestModel):
+    participant_id: str
+    # Only the fields a mutation changed are set; the frontend refetches the list.
+    is_ticket_ready: bool | None = None
+    is_ticket_delivered: bool | None = None
+    activated: bool | None = None
+    walk_in_waiting: bool | None = None
 
 
 class ScanRefusalData(schema.rest.RestModel):

@@ -341,6 +341,9 @@ def cancel_wait(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             )
             .values(walk_in_waiting=False)
         )
+    service.participants.notify_participant_changed(
+        event_id, participant_id, walk_in_waiting=False
+    )
 
 
 def _send_clear_walk_in(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
@@ -406,6 +409,9 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
     service.checkin._emit_attendance(
         event_id, participant_id, title, name, "walk-in", checked_in_at
     )
+    service.participants.notify_participant_changed(
+        event_id, participant_id, activated=True, walk_in_waiting=False
+    )
 
 
 def dismiss(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
@@ -439,5 +445,6 @@ def remove(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
                 schema.orm.Participant.id == participant_id,
             )
         )
+    service.participants.notify_participant_changed(event_id, participant_id)
     if was_waiting:
         _send_clear_walk_in(event_id, participant_id)

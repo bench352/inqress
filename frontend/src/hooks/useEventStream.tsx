@@ -471,6 +471,12 @@ export function useEventStream(
             queryKey: ["participants", eventId],
           });
         }
+      } else if (ev.eventType === "PARTICIPANT_CHANGED") {
+        if (ev.type === "NOTIFICATION") {
+          queryClientRef.current.invalidateQueries({
+            queryKey: ["participants", eventId],
+          });
+        }
       } else if (ev.eventType === "ATTENDANCE") {
         if (ev.type === "NOTIFICATION") {
           const data = ev.data as SseAttendanceData;
