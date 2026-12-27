@@ -203,29 +203,23 @@ def _apply_smart_merge(
 ) -> dict:
     title = new_p.title if new_p.title is not None else existing.title
     name = new_p.name if replace_name else existing.name
-    email = new_p.email if _text(existing.email) is None else existing.email
-    if _text(new_p.email) is None:
-        email = existing.email
-    raw_phone = (
-        new_p.raw_phone if _text(existing.raw_phone) is None else existing.raw_phone
+    email = (
+        new_p.email
+        if _text(existing.email) is None and _text(new_p.email) is not None
+        else existing.email
     )
-    if _text(new_p.raw_phone) is None:
-        raw_phone = existing.raw_phone
-
-    phone_info = service.normalize.parse_phone(raw_phone, default_region)
-    if phone_info:
-        country_code, phone = phone_info
-    else:
-        country_code = None
-        phone = None
+    raw_phone = (
+        new_p.raw_phone
+        if _text(existing.raw_phone) is None and _text(new_p.raw_phone) is not None
+        else existing.raw_phone
+    )
 
     return {
         "title": title,
         "name": name,
         "email": email,
         "raw_phone": raw_phone,
-        "country_code": country_code,
-        "phone": phone,
+        **_compute_phone_values(raw_phone, default_region),
     }
 
 
