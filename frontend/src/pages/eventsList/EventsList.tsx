@@ -109,7 +109,7 @@ export default function EventsList() {
 
         {isLoading && <LinearProgress aria-label="Loading events" />}
 
-        {!isLoading && events.length === 0 && (
+        {!isLoading && !isError && events.length === 0 && (
           <EmptyState icon={<EventIcon />}>
             No events yet. Create one to start adding people.
           </EmptyState>
