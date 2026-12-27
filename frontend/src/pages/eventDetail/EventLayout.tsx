@@ -3,7 +3,7 @@ import { Outlet, useParams } from "@tanstack/react-router";
 
 import ImportResultDialog from "./components/ImportResultDialog";
 import { useEventDetail } from "./useEventDetail";
-import { useEventStream } from "../../hooks/useEventStream";
+import { useEventStream } from "./useEventStream";
 import { useRedirectIfEventMissing } from "../../hooks/useRedirectIfEventMissing";
 import DataSourceSyncProvider from "../../providers/DataSourceSyncProvider";
 import { EventLayoutContext } from "./useEventLayout";

@@ -10,14 +10,7 @@ import ProgressCard from "@/components/ProgressCard";
 import PlayCircleFilledWhiteOutlinedIcon from "@mui/icons-material/PlayCircleFilledWhiteOutlined";
 import type { DataSourceResponse } from "@/domain/dataSources";
 import EmojiPeopleIcon from "@mui/icons-material/EmojiPeople";
-
-interface ProgressState {
-  inProgress: boolean;
-  numCompleted: number;
-  numTotal: number;
-  estRemainMin: number | null;
-  numErrors: number;
-}
+import type { ProgressState } from "../useEventStream";
 
 interface Props {
   eventId: string;

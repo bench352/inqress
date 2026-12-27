@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 
 import type { useEventDetail } from "./useEventDetail";
-import type { useEventStream } from "../../hooks/useEventStream";
+import type { useEventStream } from "./useEventStream";
 
 export interface EventLayoutValue {
   detail: ReturnType<typeof useEventDetail>;
