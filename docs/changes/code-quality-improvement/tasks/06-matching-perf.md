@@ -24,3 +24,5 @@ Speed up participant matching while preserving match results exactly.
 - Browser (event a3ca17f7): created 5 new names → 5 created; re-import identical → 5 skipped; same email + fill blank phone → 1 merged (phone populated, email kept); same email + new title with overwrite → 1 overwritten (title "Dr"). Match results preserved end-to-end.
 
 Ruling: used `rapidfuzz.process.extract(..., score_cutoff=85, limit=None)` rather than `extractOne`. `extractOne` returns only the single best name match and would drop additional above-threshold names that join `sure`/ambiguity, changing results; `process.extract` keeps the full candidate set, preserving semantics. Match outcome is order-independent (only ever picks `sure[0]`/`exact_holders[0]` when count==1). An exact-name row with a differing email and no shared contact still CREATEs (original `_find_match` rejects it via `emails_differ`); this is preserved, not a regression.
+
+PR: #82
