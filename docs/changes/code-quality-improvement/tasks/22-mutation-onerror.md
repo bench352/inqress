@@ -27,3 +27,5 @@ Each failed mutation shows one error UI: no global toast when a widget or inline
 - Browser: event create with POST `/api/events` returning 500 → inline Alert "boom" shows in AddEventDialog and no snackbar appears.
 
 PR: #98
+
+PR: #98
