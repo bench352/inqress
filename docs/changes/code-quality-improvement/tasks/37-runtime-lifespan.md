@@ -32,3 +32,5 @@ Lifespan-driven runtime init/teardown and one aggregate include per router group
 - `main.py` keeps one module-level config read for the FastAPI docs flags and the `__main__` uvicorn call; the lifespan reads config fresh inside `service.runtime.start()` for the login rate-limit warning, so the duplicate read is gone.
 - `StreamBus.shutdown()` ends open subscriber streams with the `None` sentinel and drops connections, sticky, pending and last-flush state for both managers.
 - `stop()` order: unschedule poller → `scheduler.shutdown(wait=True)` (joins worker threads) → `db.dispose_engine()` → shut down the event and companion stream buses.
+
+PR: #113
