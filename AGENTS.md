@@ -145,6 +145,12 @@ These relationships must be kept in sync. Breaking any of them causes runtime or
 - Use native MUI components to achieve UI functionalities if it is already supported, following the conventional usage and layout illustrated in official MUI documentation (use `mui-mcp` to read it)
 - Rely on native components props for styling. Only use inline `sx` if certain functionalities is not already natively supported.
 
+### Backend runtime & scheduling
+- Routes and services are **sync by convention** (the async ecosystem behaves inconsistently). The only async exception is the two SSE generators in `api/streams.py` and `api/companion.py`: async generators over an `asyncio.Queue` that touch no DB; auth stays in sync `Depends`. Do not make other routes async.
+- **APScheduler 3.x** (`service/scheduler.py`) is the project-wide scheduler for periodic sync and delayed cleanup. No raw `threading.Timer` and no custom poller thread loops. Use a small executor, `coalesce=True`, `misfire_grace_time`, `max_instances=1`, and lifespan `shutdown(wait=False)`.
+- No hard-coded capacity limits (queue caps, row caps) without a capacity audit. Prefer coalescing or config-driven bounds tied to existing config (e.g. spreadsheet caps tied to `max_upload_bytes`).
+- Do not change existing data or transaction logic without a significant measured performance issue (e.g. prefer WAL + `timeout` over chunking batch writes).
+
 ## Never
 
 - Do not put real secrets, passwords, or API keys in any committed file. (Exception being `NeverGonnaGiveYouUp` and `NeverGonnaLetYouDown`, which are admin credentials used for the reusable local dev server)
