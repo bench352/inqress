@@ -7,7 +7,7 @@ import api.utils
 import schema.enum
 import schema.rest
 import service.data_source
-import service.event_stream
+import service.job_registry
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +39,8 @@ def _start_sync(
     background_tasks: fastapi.BackgroundTasks,
 ) -> schema.rest.DataSourceResponse:
     """A save stores the source even when an import already holds the lock."""
-    manager = service.event_stream.event_stream_manager
-    started = manager.mark_job_active(event_id, "import")
+    registry = service.job_registry.job_registry
+    started = registry.mark_job_active(event_id, "import")
     if started:
         background_tasks.add_task(
             service.data_source.run_sync_task, source.id, event_id
@@ -177,8 +177,8 @@ def sync_data_source(
     api.utils.check_event_exists(event_id)
     if service.data_source.get_source(event_id, source_id) is None:
         raise _not_found()
-    manager = service.event_stream.event_stream_manager
-    if not manager.mark_job_active(event_id, "import"):
+    registry = service.job_registry.job_registry
+    if not registry.mark_job_active(event_id, "import"):
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_409_CONFLICT,
             detail="Another sync or import is already running for this event",

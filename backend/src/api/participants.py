@@ -14,7 +14,7 @@ import service.settings
 import service.ticket
 import service.participants
 import schema.rest
-import service.event_stream
+import service.job_registry
 
 logger = logging.getLogger(__name__)
 
@@ -59,9 +59,7 @@ def bulk_create_participants(
 ) -> dict:
     api.utils.check_event_exists(event_id)
 
-    if not service.event_stream.event_stream_manager.mark_job_active(
-        event_id, "import"
-    ):
+    if not service.job_registry.job_registry.mark_job_active(event_id, "import"):
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_409_CONFLICT,
             detail="An import is already in progress for this event",
@@ -364,9 +362,7 @@ def bulk_send_email(
     for participant_id in payload:
         check_participant_exists(event_id, participant_id)
 
-    if not service.event_stream.event_stream_manager.mark_job_active(
-        event_id, "bulk_email"
-    ):
+    if not service.job_registry.job_registry.mark_job_active(event_id, "bulk_email"):
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_409_CONFLICT,
             detail="Bulk email sending is already in progress for this event",
@@ -395,9 +391,7 @@ def bulk_generate_ticket_qrs(
     for participant_id in payload:
         check_participant_exists(event_id, participant_id)
 
-    if not service.event_stream.event_stream_manager.mark_job_active(
-        event_id, "ticket_qr"
-    ):
+    if not service.job_registry.job_registry.mark_job_active(event_id, "ticket_qr"):
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_409_CONFLICT,
             detail="Ticket QR generation is already in progress for this event",

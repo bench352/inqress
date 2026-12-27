@@ -8,9 +8,9 @@ import schema.rest
 import schema.sse
 import service.companion_stream
 import service.email
-import service.event_stream
 import service.events
 import service.filenames
+import service.job_registry
 import service.settings
 import service.ticket
 import service.uploads
@@ -388,9 +388,7 @@ def set_accent_color(
 def start_ticket_images_export(
     event_id: uuid.UUID, background_tasks: fastapi.BackgroundTasks
 ) -> fastapi.responses.Response:
-    if not service.event_stream.event_stream_manager.mark_job_active(
-        event_id, "ticket_zip"
-    ):
+    if not service.job_registry.job_registry.mark_job_active(event_id, "ticket_zip"):
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_409_CONFLICT,
             detail="A ticket export is already running for this event",

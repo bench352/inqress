@@ -9,7 +9,7 @@ import schema.rest
 import service.participants
 import service.spreadsheet
 import service.uploads
-import service.event_stream
+import service.job_registry
 
 logger = logging.getLogger(__name__)
 
@@ -88,8 +88,8 @@ def spreadsheet_import(
         payload.row_mapping.email_column,
     )
 
-    manager = service.event_stream.event_stream_manager
-    if not manager.mark_job_active(event_id, "import"):
+    registry = service.job_registry.job_registry
+    if not registry.mark_job_active(event_id, "import"):
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_409_CONFLICT,
             detail="An import is already in progress for this event",

@@ -28,6 +28,7 @@ import schema.sse
 import service.db
 import service.event_stream
 import service.filenames
+import service.job_registry
 import service.markup
 import service.scheduler
 
@@ -301,11 +302,11 @@ def generate_qrs_and_notify(
     event_id: uuid.UUID,
     participant_ids: list[uuid.UUID],
 ) -> None:
-    manager = service.event_stream.event_stream_manager
+    registry = service.job_registry.job_registry
     try:
         generate_qrs_task(event_id, participant_ids)
     finally:
-        manager.mark_job_done(event_id, "ticket_qr")
+        registry.mark_job_done(event_id, "ticket_qr")
 
 
 def _load_ticket_template() -> str:
@@ -651,6 +652,7 @@ def _export_zip_task(event_id: uuid.UUID) -> None:
 
 def export_zip_and_notify(event_id: uuid.UUID) -> None:
     manager = service.event_stream.event_stream_manager
+    registry = service.job_registry.job_registry
     try:
         _export_zip_task(event_id)
     except Exception as e:
@@ -665,4 +667,4 @@ def export_zip_and_notify(event_id: uuid.UUID) -> None:
             ),
         )
     finally:
-        manager.mark_job_done(event_id, "ticket_zip")
+        registry.mark_job_done(event_id, "ticket_zip")
