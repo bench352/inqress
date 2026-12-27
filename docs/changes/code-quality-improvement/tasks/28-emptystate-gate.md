@@ -22,3 +22,5 @@ The events list shows either the error Alert or the empty state, never both.
 
 - Frontend `npm run format` / `format:check` / `lint` / `npx tsc -b` pass; container rebuilt healthy.
 - Browser: events GET returning 500 → only the "Cannot load events" Alert shows, no empty state; events GET returning `[]` → only the "No events yet" empty state shows, no error alert.
+
+PR: #104
