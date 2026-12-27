@@ -83,7 +83,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [12 — async-sse](tasks/12-async-sse.md)
 - [x] [13 — progress-coalescing](tasks/13-progress-coalescing.md)
 - [x] [14 — broadcast-gaps](tasks/14-broadcast-gaps.md)
-- [ ] [15 — drop-poll](tasks/15-drop-poll.md)
+- [x] [15 — drop-poll](tasks/15-drop-poll.md)
 - [ ] [16 — scanner-watchdog](tasks/16-scanner-watchdog.md)
 - [ ] [17 — sse-catch-log](tasks/17-sse-catch-log.md)
 - [ ] [18 — stoppedref-fix](tasks/18-stoppedref-fix.md)

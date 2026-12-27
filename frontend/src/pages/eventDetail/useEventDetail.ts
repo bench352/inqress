@@ -46,7 +46,6 @@ export function useEventDetail(eventId: string) {
   const participantsQuery = useQuery<ParticipantItem[]>({
     queryKey: ["participants", eventId],
     queryFn: () => api.get(`/api/events/${eventId}/participants`),
-    refetchInterval: 30_000,
     enabled,
   });
 
