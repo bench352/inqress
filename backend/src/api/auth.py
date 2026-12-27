@@ -5,10 +5,19 @@ from ipaddress import ip_address, ip_network
 import fastapi
 import pydantic
 
+import api.utils
 import config
 import service.auth
+import service.errors
 
 router = fastapi.APIRouter(prefix="/auth", tags=["Auth"])
+
+
+def require_session(request: fastapi.Request, response: fastapi.Response) -> str:
+    try:
+        return service.auth.verify_session_cookie(request, response)
+    except service.errors.Unauthorized as exc:
+        raise api.utils.http_error(exc)
 
 
 # In-memory rate limit state: client_key -> (failure_count, window_start)
@@ -116,7 +125,7 @@ def login(
     _clear_login_failures(key)
 
     token, max_age = service.auth.create_session()
-    service.auth._set_session_cookie(response, token, max_age)
+    service.auth.set_session_cookie(response, token, max_age)
     service.auth.clear_legacy_session_cookie(response)
 
     return {"username": body.username}
@@ -126,16 +135,16 @@ def login(
 def logout(
     request: fastapi.Request,
     response: fastapi.Response,
-    _: str = fastapi.Depends(service.auth.verify_session_cookie),
+    _: str = fastapi.Depends(require_session),
 ) -> None:
     cookie = request.cookies.get(service.auth.get_session_cookie_name())
     service.auth.delete_session(cookie)
-    service.auth._clear_session_cookie(response)
+    service.auth.clear_session_cookie(response)
 
 
 @router.get("/session")
 def get_session(
-    _: str = fastapi.Depends(service.auth.verify_session_cookie),
+    _: str = fastapi.Depends(require_session),
 ) -> dict:
     cfg = config.get_config()
     return {"username": cfg.auth.admin_username}

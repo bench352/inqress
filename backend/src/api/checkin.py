@@ -2,8 +2,10 @@ import uuid
 
 import fastapi
 
+import api.utils
 import schema.rest
 import service.checkin
+import service.errors
 import service.events
 
 router_authed = fastapi.APIRouter(tags=["Check-in"])
@@ -36,14 +38,20 @@ def checkin_by_email(
 def checkin_manual(
     event_id: uuid.UUID, payload: schema.rest.ManualCheckinRequest
 ) -> schema.rest.CheckinResponse:
-    return service.checkin.checkin_manual(event_id, payload.participant_id)
+    try:
+        return service.checkin.checkin_manual(event_id, payload.participant_id)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
 
 
 @router_authed.post("/events/{event_id}/checkin/assisted")
 def checkin_assisted(
     event_id: uuid.UUID, payload: schema.rest.AssistedCheckinRequest
 ) -> schema.rest.AssistedCheckinResponse:
-    return service.checkin.checkin_assisted(event_id, payload.participant_id)
+    try:
+        return service.checkin.checkin_assisted(event_id, payload.participant_id)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
 
 
 @router_authed.get("/events/{event_id}/phones/countryCodes")

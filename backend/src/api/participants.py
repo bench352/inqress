@@ -8,6 +8,7 @@ import api.utils
 import config
 import service.checkin
 import service.email
+import service.errors
 import service.events
 import service.markup
 import service.settings
@@ -98,7 +99,12 @@ def update_participant(
 ) -> schema.rest.ParticipantResponse:
     api.utils.check_event_exists(event_id)
     check_participant_exists(event_id, participant_id)
-    result = service.participants.update_participant(event_id, participant_id, payload)
+    try:
+        result = service.participants.update_participant(
+            event_id, participant_id, payload
+        )
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
     if result is None:
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND,
@@ -159,7 +165,10 @@ def bulk_delete_participants(
     event_id: uuid.UUID, payload: list[uuid.UUID]
 ) -> schema.rest.BulkDeleteResponse:
     api.utils.check_event_exists(event_id)
-    return service.participants.bulk_delete(event_id, payload)
+    try:
+        return service.participants.bulk_delete(event_id, payload)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
 
 
 @router.get("/{participant_id}/ticket/preview")

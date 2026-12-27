@@ -3,9 +3,7 @@ import secrets
 import threading
 import time
 import uuid
-from typing import NoReturn
 
-import fastapi
 from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.orm import Session
 
@@ -17,6 +15,7 @@ import schema.sse
 import service.checkin
 import service.companion_stream
 import service.db
+import service.errors
 import service.event_stream
 import service.participants
 import service.ticket
@@ -36,10 +35,6 @@ def _text(value: str | None) -> str | None:
     return value.strip()
 
 
-def _reject(status_code: int, detail: str) -> NoReturn:
-    raise fastapi.HTTPException(status_code=status_code, detail=detail)
-
-
 def get_form(event_id: uuid.UUID) -> schema.rest.WalkInFormResponse:
     with service.db.get_session() as session:
         row = session.execute(
@@ -50,7 +45,7 @@ def get_form(event_id: uuid.UUID) -> schema.rest.WalkInFormResponse:
             ).where(schema.orm.Event.id == event_id)
         ).first()
         if row is None:
-            _reject(fastapi.status.HTTP_404_NOT_FOUND, "Event not found")
+            raise service.errors.NotFound("Event not found")
         name, enabled, mode = row
         return schema.rest.WalkInFormResponse(
             event_name=name,
@@ -101,10 +96,7 @@ def _new_code(session: Session, event_id: uuid.UUID) -> str:
         ).first()
         if taken is None:
             return code
-    _reject(
-        fastapi.status.HTTP_500_INTERNAL_SERVER_ERROR,
-        "Could not assign a code.",
-    )
+    raise service.errors.DomainError("Could not assign a code.")
 
 
 def create_signup(
@@ -112,22 +104,21 @@ def create_signup(
 ) -> schema.rest.WalkInCodeResponse:
     name = _text(payload.name)
     if name is None:
-        _reject(fastapi.status.HTTP_400_BAD_REQUEST, "Enter a name.")
+        raise service.errors.Validation("Enter a name.")
     title = _text(payload.title)
     email = _text(payload.email)
     raw_phone = _text(payload.phone)
     if email is None:
-        _reject(fastapi.status.HTTP_400_BAD_REQUEST, "Enter an email.")
+        raise service.errors.Validation("Enter an email.")
     local, _, domain = email.partition("@")
     if not local or not domain or "@" in domain:
-        _reject(fastapi.status.HTTP_400_BAD_REQUEST, "Enter an email.")
+        raise service.errors.Validation("Enter an email.")
 
     default_region = config.get_config().app.default_country_code
     phone_info = service.participants._parse_phone(raw_phone, default_region)
     if raw_phone is not None and phone_info is None:
-        _reject(
-            fastapi.status.HTTP_400_BAD_REQUEST,
-            "Make sure you put in the correct phone number.",
+        raise service.errors.Validation(
+            "Make sure you put in the correct phone number."
         )
 
     with service.db.get_session() as session:
@@ -140,13 +131,13 @@ def create_signup(
             ).where(schema.orm.Event.id == event_id)
         ).first()
         if row is None:
-            _reject(fastapi.status.HTTP_404_NOT_FOUND, "Event not found")
+            raise service.errors.NotFound("Event not found")
         event_name, enabled, mode, private_pem = row
         if not enabled or mode != schema.enum.EventMode.LIVE:
-            _reject(fastapi.status.HTTP_403_FORBIDDEN, "This form is closed.")
+            raise service.errors.Forbidden("This form is closed.")
         # shortcut: two submits of the same email in one moment can both insert, upgrade with a unique index if that shows up
         if _duplicate(session, event_id, email, raw_phone, phone_info):
-            _reject(fastapi.status.HTTP_409_CONFLICT, "Please ask reception for help.")
+            raise service.errors.Conflict("Please ask reception for help.")
 
         country_code, phone = phone_info if phone_info else (None, None)
         participant_id = uuid.uuid4()
@@ -224,11 +215,7 @@ def _clear_misses(event_id: uuid.UUID) -> None:
 def accept_code(event_id: uuid.UUID, code: str) -> schema.rest.WalkInAcceptResponse:
     retry_after = _pause_remaining(event_id)
     if retry_after is not None:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many attempts",
-            headers={"Retry-After": str(retry_after)},
-        )
+        raise service.errors.TooManyAttempts("Too many attempts", retry_after)
 
     guest: schema.rest.WalkInGuest | None = None
     # shortcut: in-process lock fits the single uvicorn process (main.py); use an
@@ -241,10 +228,10 @@ def accept_code(event_id: uuid.UUID, code: str) -> schema.rest.WalkInAcceptRespo
             ).where(schema.orm.Event.id == event_id)
         ).first()
         if event is None:
-            _reject(fastapi.status.HTTP_404_NOT_FOUND, "Event not found")
+            raise service.errors.NotFound("Event not found")
         enabled, mode = event
         if not enabled or mode != schema.enum.EventMode.LIVE:
-            _reject(fastapi.status.HTTP_403_FORBIDDEN, "Walk-in is closed.")
+            raise service.errors.Forbidden("Walk-in is closed.")
         row = session.execute(
             select(
                 schema.orm.Participant.id,
@@ -278,10 +265,7 @@ def accept_code(event_id: uuid.UUID, code: str) -> schema.rest.WalkInAcceptRespo
                     .limit(1)
                 ).first()
                 if busy is not None:
-                    _reject(
-                        fastapi.status.HTTP_409_CONFLICT,
-                        "Reception is busy. Please wait.",
-                    )
+                    raise service.errors.Conflict("Reception is busy. Please wait.")
                 session.execute(
                     update(schema.orm.Participant)
                     .where(schema.orm.Participant.id == participant_id)
@@ -375,18 +359,12 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             )
         ).first()
         if row is None:
-            _reject(fastapi.status.HTTP_404_NOT_FOUND, "Participant not found")
+            raise service.errors.NotFound("Participant not found")
         participant, mode = row
         if not participant.walk_in_waiting:
-            _reject(
-                fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "This guest is not waiting at a kiosk.",
-            )
+            raise service.errors.Validation("This guest is not waiting at a kiosk.")
         if mode == schema.enum.EventMode.DISABLED:
-            _reject(
-                fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "Event check-in is not active",
-            )
+            raise service.errors.Validation("Event check-in is not active")
         is_test = 1 if mode == schema.enum.EventMode.TEST else 0
         title, name = participant.title, participant.name
         session.execute(
@@ -401,10 +379,7 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             event_id, participant_id, "walk-in", is_test, session=session
         )
         if checked_in_at is None:
-            _reject(
-                fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "Participant is already checked in",
-            )
+            raise service.errors.Validation("Participant is already checked in")
 
     service.checkin._emit_attendance(
         event_id, participant_id, title, name, "walk-in", checked_in_at
@@ -432,12 +407,11 @@ def remove(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             )
         ).first()
         if row is None:
-            _reject(fastapi.status.HTTP_404_NOT_FOUND, "Walk-in guest not found")
+            raise service.errors.NotFound("Walk-in guest not found")
         was_waiting, managed_by = row
         if managed_by is not None:
-            _reject(
-                fastapi.status.HTTP_409_CONFLICT,
-                "Some participants are managed by a data source and cannot be deleted.",
+            raise service.errors.Conflict(
+                "Some participants are managed by a data source and cannot be deleted."
             )
         session.execute(
             delete(schema.orm.Participant).where(

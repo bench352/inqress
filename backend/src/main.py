@@ -21,7 +21,6 @@ import api.spreadsheet
 import api.streams
 import api.walk_in
 import config
-import service.auth
 import service.data_source
 import service.db
 import service.scheduler
@@ -100,47 +99,47 @@ app.include_router(api.walk_in.router, prefix="/api")
 app.include_router(
     api.events.router,
     prefix="/api",
-    dependencies=[fastapi.Depends(service.auth.verify_session_cookie)],
+    dependencies=[fastapi.Depends(api.auth.require_session)],
 )
 app.include_router(
     api.participants.router,
     prefix="/api",
-    dependencies=[fastapi.Depends(service.auth.verify_session_cookie)],
+    dependencies=[fastapi.Depends(api.auth.require_session)],
 )
 app.include_router(
     api.participants.bulk_email_router,
     prefix="/api",
-    dependencies=[fastapi.Depends(service.auth.verify_session_cookie)],
+    dependencies=[fastapi.Depends(api.auth.require_session)],
 )
 app.include_router(
     api.checkin.router_authed,
     prefix="/api",
-    dependencies=[fastapi.Depends(service.auth.verify_session_cookie)],
+    dependencies=[fastapi.Depends(api.auth.require_session)],
 )
 app.include_router(
     api.spreadsheet.router,
     prefix="/api",
-    dependencies=[fastapi.Depends(service.auth.verify_session_cookie)],
+    dependencies=[fastapi.Depends(api.auth.require_session)],
 )
 app.include_router(
     api.data_source.router,
     prefix="/api",
-    dependencies=[fastapi.Depends(service.auth.verify_session_cookie)],
+    dependencies=[fastapi.Depends(api.auth.require_session)],
 )
 app.include_router(
     api.streams.router,
     prefix="/api",
-    dependencies=[fastapi.Depends(service.auth.verify_session_cookie)],
+    dependencies=[fastapi.Depends(api.auth.require_session)],
 )
 app.include_router(
     api.admin.router,
     prefix="/api",
-    dependencies=[fastapi.Depends(service.auth.verify_session_cookie)],
+    dependencies=[fastapi.Depends(api.auth.require_session)],
 )
 app.include_router(
     api.info.router,
     prefix="/api",
-    dependencies=[fastapi.Depends(service.auth.verify_session_cookie)],
+    dependencies=[fastapi.Depends(api.auth.require_session)],
 )
 
 frontend_dir = os.environ.get("FRONTEND_DIR")

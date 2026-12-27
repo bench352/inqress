@@ -7,7 +7,6 @@ import typing
 import uuid
 from dataclasses import dataclass
 
-import fastapi
 import phonenumbers
 import rapidfuzz
 from sqlalchemy import delete, insert, select, update
@@ -18,6 +17,7 @@ import schema.orm
 import schema.rest
 import schema.sse
 import service.db
+import service.errors
 import service.event_stream
 import service.job_registry
 import service.ticket
@@ -411,10 +411,7 @@ def update_participant(
     default_region = cfg.app.default_country_code
 
     if payload.raw_phone and _parse_phone(payload.raw_phone, default_region) is None:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Invalid phone number",
-        )
+        raise service.errors.Validation("Invalid phone number")
 
     phone_values = _compute_phone_values(payload.raw_phone, default_region)
 
@@ -433,12 +430,9 @@ def update_participant(
             and _managed_by(source).overwrites_details
             and not current.detached
         ):
-            raise fastapi.HTTPException(
-                status_code=fastapi.status.HTTP_409_CONFLICT,
-                detail=(
-                    f"Managed by data source {source.name}. "
-                    "Detach the participant to edit it."
-                ),
+            raise service.errors.Conflict(
+                f"Managed by data source {source.name}. "
+                "Detach the participant to edit it."
             )
         result = session.execute(
             update(schema.orm.Participant)
@@ -566,12 +560,8 @@ def bulk_delete(
             )
         ).first()
         if managed is not None:
-            raise fastapi.HTTPException(
-                status_code=fastapi.status.HTTP_409_CONFLICT,
-                detail=(
-                    "Some participants are managed by a data source and cannot "
-                    "be deleted."
-                ),
+            raise service.errors.Conflict(
+                "Some participants are managed by a data source and cannot be deleted."
             )
         result = session.execute(
             delete(schema.orm.Participant).where(

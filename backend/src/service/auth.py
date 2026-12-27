@@ -9,6 +9,7 @@ import fastapi
 import config
 import schema.orm
 import service.db
+import service.errors
 
 
 _EPOCH_FILE_NAME = ".admin_session_epoch"
@@ -117,10 +118,7 @@ def verify_session_cookie(
     """
     session_token = request.cookies.get(get_session_cookie_name())
     if not session_token:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials",
-        )
+        raise service.errors.Unauthorized("Invalid credentials")
 
     token_hash = _hash_token(session_token)
     now = _now()
@@ -135,10 +133,7 @@ def verify_session_cookie(
         )
 
         if not row:
-            raise fastapi.HTTPException(
-                status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid credentials",
-            )
+            raise service.errors.Unauthorized("Invalid credentials")
 
         expires_at = _ensure_utc(row.expires_at)
         last_seen_at = _ensure_utc(row.last_seen_at)
@@ -148,32 +143,23 @@ def verify_session_cookie(
         if expires_at < now or absolute_end < now:
             db_session.delete(row)
             db_session.commit()
-            raise fastapi.HTTPException(
-                status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid credentials",
-            )
+            raise service.errors.Unauthorized("Invalid credentials")
 
         if row.password_tag != tag:
             db_session.delete(row)
             db_session.commit()
-            raise fastapi.HTTPException(
-                status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid credentials",
-            )
+            raise service.errors.Unauthorized("Invalid credentials")
 
         # Sliding: extend if last_seen older than 1 hour, and send refreshed cookie.
         if last_seen_at < now - timedelta(hours=1):
             new_expires = _session_deadline(now, created_at)
             if new_expires <= now:
                 db_session.delete(row)
-                raise fastapi.HTTPException(
-                    status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
-                    detail="Invalid credentials",
-                )
+                raise service.errors.Unauthorized("Invalid credentials")
             row.last_seen_at = now
             row.expires_at = new_expires
             max_age = int((new_expires - now).total_seconds())
-            _set_session_cookie(response, session_token, max_age)
+            set_session_cookie(response, session_token, max_age)
 
     return config.get_config().auth.admin_username
 
@@ -204,7 +190,7 @@ def validate_basic_credentials(username: str, password: str) -> bool:
     return correct_username and correct_password
 
 
-def _set_session_cookie(response: fastapi.Response, token: str, max_age: int) -> None:
+def set_session_cookie(response: fastapi.Response, token: str, max_age: int) -> None:
     """Set the session cookie with correct name and flags based on config."""
     name = get_session_cookie_name()
     cfg = config.get_config()
@@ -241,7 +227,7 @@ def clear_legacy_session_cookie(response: fastapi.Response) -> None:
         _expire_cookie(response, "__Host-inqress_session", secure=True)
 
 
-def _clear_session_cookie(response: fastapi.Response) -> None:
+def clear_session_cookie(response: fastapi.Response) -> None:
     """Clear every session cookie name this app has issued."""
     cfg = config.get_config()
     _expire_cookie(response, "inqress_session", secure=cfg.auth.cookie_secure)
@@ -256,7 +242,7 @@ def get_companion_cookie_name() -> str:
     return "__Host-inqress_companion" if cfg.auth.cookie_secure else "inqress_companion"
 
 
-def _set_companion_cookie(response: fastapi.Response, token: str) -> None:
+def set_companion_cookie(response: fastapi.Response, token: str) -> None:
     """Set companion cookie (no max-age sliding; long lived until rotate)."""
     name = get_companion_cookie_name()
     cfg = config.get_config()
@@ -273,7 +259,7 @@ def _set_companion_cookie(response: fastapi.Response, token: str) -> None:
     )
 
 
-def _clear_companion_cookie(response: fastapi.Response) -> None:
+def clear_companion_cookie(response: fastapi.Response) -> None:
     cfg = config.get_config()
     _expire_cookie(response, get_companion_cookie_name(), secure=cfg.auth.cookie_secure)
 
@@ -285,10 +271,7 @@ def verify_companion_for_event(event_id: uuid.UUID, request: fastapi.Request) ->
     """
     cookie_token = request.cookies.get(get_companion_cookie_name())
     if not cookie_token:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid pairing token",
-        )
+        raise service.errors.Unauthorized("Invalid pairing token")
 
     with service.db.get_session() as db:
         row = (
@@ -297,14 +280,8 @@ def verify_companion_for_event(event_id: uuid.UUID, request: fastapi.Request) ->
             .first()
         )
         if row is None or row[0] is None:
-            raise fastapi.HTTPException(
-                status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid pairing token",
-            )
+            raise service.errors.Unauthorized("Invalid pairing token")
         current = row[0]
 
     if not secrets.compare_digest(cookie_token, current):
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid pairing token",
-        )
+        raise service.errors.Unauthorized("Invalid pairing token")

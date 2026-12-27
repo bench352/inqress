@@ -2,7 +2,6 @@ import datetime
 import logging
 import uuid
 
-import fastapi
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,6 +14,7 @@ import schema.sse
 
 import service.companion_stream
 import service.db
+import service.errors
 import service.event_stream
 import service.ticket
 
@@ -466,9 +466,9 @@ def checkin_manual(
 ) -> schema.rest.CheckinResponse:
     try:
         info = _lookup_participant_for_checkin(event_id, participant_id)
-    except fastapi.HTTPException as e:
+    except service.errors.DomainError as e:
         return schema.rest.CheckinResponse(
-            success=False, detail=schema.rest.CheckinErrorDetail(reason=str(e.detail))
+            success=False, detail=schema.rest.CheckinErrorDetail(reason=e.detail)
         )
 
     is_test = 1 if info.event_mode == schema.enum.EventMode.TEST else 0
@@ -522,12 +522,10 @@ def _lookup_participant_for_checkin(
             .first()
         )
         if event is None:
-            raise fastapi.HTTPException(status_code=404, detail="Event not found")
+            raise service.errors.NotFound("Event not found")
 
         if event.mode == schema.enum.EventMode.DISABLED:
-            raise fastapi.HTTPException(
-                status_code=422, detail="Event check-in is not active"
-            )
+            raise service.errors.Validation("Event check-in is not active")
 
         participant = (
             session.execute(
@@ -540,7 +538,7 @@ def _lookup_participant_for_checkin(
             .first()
         )
         if participant is None:
-            raise fastapi.HTTPException(status_code=404, detail="Participant not found")
+            raise service.errors.NotFound("Participant not found")
 
         already_checked_in = (
             session.execute(
@@ -554,13 +552,11 @@ def _lookup_participant_for_checkin(
             is not None
         )
         if already_checked_in:
-            raise fastapi.HTTPException(
-                status_code=422, detail="Participant is already checked in"
-            )
+            raise service.errors.Validation("Participant is already checked in")
 
         inactive = _inactive_reason(participant.activated)
         if inactive is not None:
-            raise fastapi.HTTPException(status_code=422, detail=inactive)
+            raise service.errors.Validation(inactive)
 
         return schema.service.CheckinInfo(
             event_mode=schema.enum.EventMode(event.mode),
@@ -600,9 +596,8 @@ def checkin_assisted(
     )
 
     if sent == 0:
-        raise fastapi.HTTPException(
-            status_code=422,
-            detail="No kiosk is currently connected for this event",
+        raise service.errors.Validation(
+            "No kiosk is currently connected for this event"
         )
 
     return schema.rest.AssistedCheckinResponse(success=True)

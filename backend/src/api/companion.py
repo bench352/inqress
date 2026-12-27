@@ -6,13 +6,16 @@ from collections.abc import AsyncIterator
 
 import fastapi
 import fastapi.sse
+from sqlalchemy import select
 
+import api.utils
 import schema.orm
 import schema.rest
 import service.auth
 import service.checkin
 import service.companion_stream
 import service.db
+import service.errors
 import service.events
 import service.uploads
 import service.walk_in
@@ -24,7 +27,10 @@ router = fastapi.APIRouter(tags=["Companion"])
 
 
 def _companion_dep(event_id: uuid.UUID, request: fastapi.Request) -> None:
-    service.auth.verify_companion_for_event(event_id, request)
+    try:
+        service.auth.verify_companion_for_event(event_id, request)
+    except service.errors.Unauthorized as exc:
+        raise api.utils.http_error(exc)
 
 
 @router.post("/companion/session", status_code=fastapi.status.HTTP_200_OK)
@@ -34,15 +40,13 @@ def create_companion_session(
 ) -> schema.rest.CompanionSessionResponse:
     """Public exchange: given eventId + token, set HttpOnly companion cookie if valid."""
     with service.db.get_session() as db:
-        row = (
-            db.query(
+        row = db.execute(
+            select(
                 schema.orm.Event.id,
                 schema.orm.Event.name,
                 schema.orm.Event.companion_token,
-            )
-            .filter(schema.orm.Event.id == payload.event_id)
-            .first()
-        )
+            ).where(schema.orm.Event.id == payload.event_id)
+        ).first()
         if row is None:
             raise fastapi.HTTPException(status_code=404, detail="Event not found")
 
@@ -53,7 +57,7 @@ def create_companion_session(
             raise fastapi.HTTPException(status_code=401, detail="Invalid pairing token")
 
     # Valid: set cookie (raw token value)
-    service.auth._set_companion_cookie(response, payload.token)
+    service.auth.set_companion_cookie(response, payload.token)
     return schema.rest.CompanionSessionResponse(event_id=event_id, name=name)
 
 
@@ -67,11 +71,11 @@ def get_companion_session(
         raise fastapi.HTTPException(status_code=401, detail="Invalid pairing token")
 
     with service.db.get_session() as db:
-        row = (
-            db.query(schema.orm.Event.id, schema.orm.Event.name)
-            .filter(schema.orm.Event.companion_token == token)
-            .first()
-        )
+        row = db.execute(
+            select(schema.orm.Event.id, schema.orm.Event.name).where(
+                schema.orm.Event.companion_token == token
+            )
+        ).first()
     if row is None:
         raise fastapi.HTTPException(status_code=401, detail="Invalid pairing token")
     return schema.rest.CompanionSessionResponse(event_id=row[0], name=row[1])
@@ -80,7 +84,7 @@ def get_companion_session(
 @router.delete("/companion/session", status_code=fastapi.status.HTTP_204_NO_CONTENT)
 def delete_companion_session(response: fastapi.Response) -> None:
     """Public: drop the companion cookie. Idempotent — no error when absent."""
-    service.auth._clear_companion_cookie(response)
+    service.auth.clear_companion_cookie(response)
 
 
 @router.get(
@@ -93,7 +97,12 @@ async def companion_streams(
     mode: str = fastapi.Query(..., pattern="^(kiosk|scanner)$"),
 ) -> AsyncIterator[fastapi.sse.ServerSentEvent]:
     # Verify companion auth (raises 401, no login redirect)
-    await asyncio.to_thread(service.auth.verify_companion_for_event, event_id, request)
+    try:
+        await asyncio.to_thread(
+            service.auth.verify_companion_for_event, event_id, request
+        )
+    except service.errors.Unauthorized as exc:
+        raise api.utils.http_error(exc)
 
     q: asyncio.Queue = manager.subscribe(event_id, mode)
     try:
@@ -108,7 +117,7 @@ async def companion_streams(
                     await asyncio.to_thread(
                         service.auth.verify_companion_for_event, event_id, request
                     )
-                except fastapi.HTTPException:
+                except service.errors.Unauthorized:
                     break
                 continue
             if event is None:
@@ -187,7 +196,10 @@ def get_country_codes_companion(
 
 @router.get("/events/{event_id}/companion/display")
 def get_companion_display(event_id: uuid.UUID, request: fastapi.Request) -> dict:
-    service.auth.verify_companion_for_event(event_id, request)
+    try:
+        service.auth.verify_companion_for_event(event_id, request)
+    except service.errors.Unauthorized as exc:
+        raise api.utils.http_error(exc)
     ev = service.events.get_event(event_id)
     if ev is None:
         raise fastapi.HTTPException(404, "Event not found")
@@ -218,7 +230,10 @@ def accept_walk_in_code_companion(
     payload: schema.rest.WalkInAcceptRequest,
     _auth: None = fastapi.Depends(_companion_dep),
 ) -> schema.rest.WalkInAcceptResponse:
-    return service.walk_in.accept_code(event_id, payload.code)
+    try:
+        return service.walk_in.accept_code(event_id, payload.code)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
 
 
 @router.get("/events/{event_id}/companion/walkIn/waiting")

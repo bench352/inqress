@@ -3,11 +3,13 @@ import uuid
 import fastapi
 import fastapi.responses
 
+import api.utils
 import config
 import schema.rest
 import schema.sse
 import service.companion_stream
 import service.email
+import service.errors
 import service.events
 import service.filenames
 import service.job_registry
@@ -325,7 +327,10 @@ def clear_waiting_image(event_id: uuid.UUID) -> fastapi.responses.Response:
 def admit_walk_in(
     event_id: uuid.UUID, participant_id: uuid.UUID
 ) -> fastapi.responses.Response:
-    service.walk_in.admit(event_id, participant_id)
+    try:
+        service.walk_in.admit(event_id, participant_id)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
@@ -336,7 +341,10 @@ def admit_walk_in(
 def dismiss_walk_in(
     event_id: uuid.UUID, participant_id: uuid.UUID
 ) -> fastapi.responses.Response:
-    service.walk_in.dismiss(event_id, participant_id)
+    try:
+        service.walk_in.dismiss(event_id, participant_id)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
@@ -347,7 +355,10 @@ def dismiss_walk_in(
 def remove_walk_in(
     event_id: uuid.UUID, participant_id: uuid.UUID
 ) -> fastapi.responses.Response:
-    service.walk_in.remove(event_id, participant_id)
+    try:
+        service.walk_in.remove(event_id, participant_id)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
