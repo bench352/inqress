@@ -17,7 +17,7 @@ import pyseto
 import qrcode
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
-from sqlalchemy import select, update
+from sqlalchemy import select
 from weasyprint import HTML  # type: ignore[import-untyped]
 from weasyprint.text.fonts import FontConfiguration  # type: ignore[import-untyped]
 
@@ -103,6 +103,9 @@ class _QuietStreamManager:
         pass
 
 
+_QR_CHUNK = 200
+
+
 def generate_qrs_task(
     event_id: uuid.UUID,
     participant_ids: list[uuid.UUID],
@@ -126,6 +129,7 @@ def generate_qrs_task(
     num_completed = 0
     num_errors = 0
     start_time = time.monotonic()
+    last_progress = start_time
 
     def _notify_error(detail: str) -> None:
         manager.send(
@@ -137,11 +141,15 @@ def generate_qrs_task(
             ),
         )
 
-    def _send_progress():
+    def _send_progress(force: bool = False) -> None:
+        nonlocal last_progress
+        now = time.monotonic()
+        if not force and now - last_progress < 0.3:
+            return
+        last_progress = now
         est = None
         if num_completed > 0:
-            elapsed = time.monotonic() - start_time
-            est_sec = (elapsed / num_completed) * (total - num_completed)
+            est_sec = ((now - start_time) / num_completed) * (total - num_completed)
             est = max(1, math.ceil(est_sec / 60))
         manager.send(
             event_id,
@@ -160,22 +168,26 @@ def generate_qrs_task(
         )
 
     try:
-        for i, participant_id in enumerate(participant_ids):
-            _send_progress()
-
-            try:
-                with service.db.get_session() as session:
-                    participant = (
-                        session.execute(
-                            select(schema.orm.Participant).where(
-                                schema.orm.Participant.id == participant_id,
-                                schema.orm.Participant.event_id == event_id,
-                            )
+        # One session, committed per chunk: QR rendering is CPU-bound and runs
+        # outside the write lock, so check-ins are not blocked between commits.
+        with service.db.get_session() as session:
+            _send_progress(force=True)
+            for start in range(0, total, _QR_CHUNK):
+                chunk = participant_ids[start : start + _QR_CHUNK]
+                rows = (
+                    session.execute(
+                        select(schema.orm.Participant).where(
+                            schema.orm.Participant.id.in_(chunk),
+                            schema.orm.Participant.event_id == event_id,
                         )
-                        .scalars()
-                        .first()
                     )
-
+                    .scalars()
+                    .all()
+                )
+                by_id = {row.id: row for row in rows}
+                for offset, participant_id in enumerate(chunk):
+                    i = start + offset
+                    participant = by_id.get(participant_id)
                     if participant is None:
                         logger.warning(
                             "Participant %s not found, skipping (%d/%d)",
@@ -186,6 +198,7 @@ def generate_qrs_task(
                         num_errors += 1
                         _notify_error(f"Participant {participant_id} not found")
                         num_completed += 1
+                        _send_progress()
                         continue
 
                     if not participant.ticket_token:
@@ -200,35 +213,29 @@ def generate_qrs_task(
                             f"No ticket token for {participant.title} {participant.name}"
                         )
                         num_completed += 1
+                        _send_progress()
                         continue
 
-                    img = qrcode.make(participant.ticket_token)
-                    buf = io.BytesIO()
-                    img.save(buf, format="PNG")  # type: ignore[call-arg]
+                    try:
+                        img = qrcode.make(participant.ticket_token)
+                        buf = io.BytesIO()
+                        img.save(buf, format="PNG")  # type: ignore[call-arg]
+                        participant.ticket_img = buf.getvalue()
+                    except Exception:
+                        logger.exception(
+                            "Failed to generate ticket QR for participant %s (%d/%d)",
+                            participant_id,
+                            i + 1,
+                            total,
+                        )
+                        num_errors += 1
+                        _notify_error(
+                            f"Failed to generate QR for participant {participant_id}"
+                        )
 
-                    session.execute(
-                        update(schema.orm.Participant)
-                        .where(schema.orm.Participant.id == participant_id)
-                        .values(ticket_img=buf.getvalue())
-                    )
-
-                    logger.info(
-                        "Generated ticket QR for %s (%d/%d)",
-                        participant.email or participant.name,
-                        i + 1,
-                        total,
-                    )
-            except Exception:
-                logger.exception(
-                    "Failed to generate ticket QR for participant %s (%d/%d)",
-                    participant_id,
-                    i + 1,
-                    total,
-                )
-                num_errors += 1
-                _notify_error(f"Failed to generate QR for participant {participant_id}")
-
-            num_completed += 1
+                    num_completed += 1
+                    _send_progress()
+                session.commit()
 
         manager.send(
             event_id,
