@@ -31,3 +31,5 @@ Both SSE generators become async over per-subscription `asyncio.Queue`s; sync pu
 ## Ruling
 
 Auth is offloaded with `asyncio.to_thread` so the async generators never run sync DB on the event-loop thread; the auth functions stay sync and a pool thread is borrowed only for the brief query, not pinned for the stream's lifetime. This preserves the lazy initial auth and the periodic heartbeat re-verify exactly. Progress coalescing is task 13, not added here.
+
+PR: #88
