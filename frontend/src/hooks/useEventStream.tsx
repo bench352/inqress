@@ -51,6 +51,10 @@ interface SseAttendanceClearedData {
   participantId: string;
 }
 
+interface SseWalkInWaitingData {
+  participantId: string;
+}
+
 interface SseDataSourceSyncData {
   sourceId: string;
   sourceName: string;
@@ -72,6 +76,7 @@ interface SseRawEvent {
     | SseErrorData
     | SseAttendanceData
     | SseAttendanceClearedData
+    | SseWalkInWaitingData
     | SseDataSourceSyncData;
 }
 
@@ -85,6 +90,9 @@ export interface UseEventStreamReturn {
   downloadTicketZip: () => Promise<void>;
   resultDialog: { resultId: string } | null;
   dismissResultDialog: () => void;
+  walkInAdmit: { participantId: string } | null;
+  dismissWalkInAdmit: () => void;
+  openWalkInAdmit: (participantId: string) => void;
   dataSourceSync: DataSourceSyncState | null;
 }
 
@@ -99,6 +107,7 @@ export function useEventStream(
   const stoppedRef = useRef(false);
   const eventSourceRef = useRef<EventSource | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const watchdogRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const queryClientRef = useRef(queryClient);
   const enqueueSnackbarRef = useRef(enqueueSnackbar);
@@ -143,11 +152,22 @@ export function useEventStream(
   const [resultDialog, setResultDialog] = useState<{
     resultId: string;
   } | null>(null);
+  const [walkInAdmit, setWalkInAdmit] = useState<{
+    participantId: string;
+  } | null>(null);
   const [dataSourceSync, setDataSourceSync] =
     useState<DataSourceSyncState | null>(null);
 
   const dismissResultDialog = useCallback(() => {
     setResultDialog(null);
+  }, []);
+
+  const dismissWalkInAdmit = useCallback(() => {
+    setWalkInAdmit(null);
+  }, []);
+
+  const openWalkInAdmit = useCallback((participantId: string) => {
+    setWalkInAdmit({ participantId });
   }, []);
 
   /** The zip stays on the server until it expires, so the card stays after a download and a failed one can be retried. */
@@ -188,14 +208,18 @@ export function useEventStream(
     if (!eventId || !isAuthenticated) return;
 
     stoppedRef.current = false;
+    let lastSeen = Date.now();
 
     const connect = () => {
       if (stoppedRef.current) return;
+      eventSourceRef.current?.close();
       const url = `${apiUrl}/api/events/${eventId}/streams`;
       const es = new EventSource(url, { withCredentials: true });
       eventSourceRef.current = es;
+      lastSeen = Date.now();
 
       es.onopen = () => {
+        lastSeen = Date.now();
         console.log("[SSE] connection opened");
         // Missed events during the drop left the list stale; refetch it.
         queryClientRef.current.invalidateQueries({
@@ -203,6 +227,7 @@ export function useEventStream(
         });
       };
       es.onmessage = (e) => {
+        lastSeen = Date.now();
         try {
           const parsed = JSON.parse(e.data) as SseRawEvent;
           handleMessage(parsed);
@@ -212,6 +237,7 @@ export function useEventStream(
       };
 
       es.onerror = () => {
+        lastSeen = Date.now();
         es.close();
         if (stoppedRef.current) return;
         void (async () => {
@@ -433,6 +459,20 @@ export function useEventStream(
             }
           }
         }
+      } else if (ev.eventType === "WALK_IN_WAITING") {
+        if (ev.type === "NOTIFICATION") {
+          const data = ev.data as SseWalkInWaitingData;
+          queryClientRef.current.invalidateQueries({
+            queryKey: ["participants", eventId],
+          });
+          setWalkInAdmit({ participantId: data.participantId });
+        }
+      } else if (ev.eventType === "WALK_IN_SIGNUP") {
+        if (ev.type === "NOTIFICATION") {
+          queryClientRef.current.invalidateQueries({
+            queryKey: ["participants", eventId],
+          });
+        }
       } else if (ev.eventType === "ATTENDANCE") {
         if (ev.type === "NOTIFICATION") {
           const data = ev.data as SseAttendanceData;
@@ -473,12 +513,23 @@ export function useEventStream(
     }
 
     connect();
+    watchdogRef.current = setInterval(() => {
+      if (Date.now() - lastSeen > 35000) {
+        // A half-open socket never errors on its own (docker's userland proxy in
+        // dev), so force a fresh attempt instead of waiting for the browser.
+        connect();
+      }
+    }, 5000);
 
     return () => {
       stoppedRef.current = true;
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;
+      }
+      if (watchdogRef.current) {
+        clearInterval(watchdogRef.current);
+        watchdogRef.current = null;
       }
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
@@ -495,6 +546,9 @@ export function useEventStream(
     downloadTicketZip,
     resultDialog,
     dismissResultDialog,
+    walkInAdmit,
+    dismissWalkInAdmit,
+    openWalkInAdmit,
     dataSourceSync,
   };
 }

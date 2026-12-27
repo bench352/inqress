@@ -6,7 +6,7 @@ import uuid
 from typing import NoReturn
 
 import fastapi
-from sqlalchemy import and_, func, insert, or_, select, update
+from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.orm import Session
 
 import config
@@ -14,6 +14,8 @@ import schema.enum
 import schema.orm
 import schema.rest
 import schema.sse
+import service.checkin
+import service.companion_stream
 import service.db
 import service.event_stream
 import service.participants
@@ -171,7 +173,16 @@ def create_signup(
                 walk_in_waiting=False,
             )
         )
-        return schema.rest.WalkInCodeResponse(event_name=event_name, code=code)
+
+    service.event_stream.event_stream_manager.send(
+        event_id,
+        schema.sse.SseEvent[schema.sse.WalkInWaitingData](
+            event_type=schema.sse.SseEventType.WALK_IN_SIGNUP,
+            type=schema.sse.SseType.NOTIFICATION,
+            data=schema.sse.WalkInWaitingData(participant_id=str(participant_id)),
+        ),
+    )
+    return schema.rest.WalkInCodeResponse(event_name=event_name, code=code)
 
 
 def _pause_remaining(event_id: uuid.UUID) -> int | None:
@@ -218,6 +229,7 @@ def accept_code(event_id: uuid.UUID, code: str) -> schema.rest.WalkInAcceptRespo
             headers={"Retry-After": str(retry_after)},
         )
 
+    guest: schema.rest.WalkInGuest | None = None
     with service.db.get_session() as session:
         event = session.execute(
             select(
@@ -231,33 +243,84 @@ def accept_code(event_id: uuid.UUID, code: str) -> schema.rest.WalkInAcceptRespo
         if not enabled or mode != schema.enum.EventMode.LIVE:
             _reject(fastapi.status.HTTP_403_FORBIDDEN, "Walk-in is closed.")
         row = session.execute(
-            update(schema.orm.Participant)
-            .where(
-                schema.orm.Participant.event_id == event_id,
-                schema.orm.Participant.walk_in_code == code.strip(),
-            )
-            .values(walk_in_waiting=True)
-            .returning(
+            select(
                 schema.orm.Participant.id,
                 schema.orm.Participant.title,
                 schema.orm.Participant.name,
+                schema.orm.Participant.walk_in_waiting,
+            ).where(
+                schema.orm.Participant.event_id == event_id,
+                schema.orm.Participant.walk_in_code == code.strip(),
+                # An admitted guest's code is a miss: they cannot re-enter the wait.
+                ~select(schema.orm.AttendanceLog.id)
+                .where(
+                    schema.orm.AttendanceLog.event_id == event_id,
+                    schema.orm.AttendanceLog.participant_id
+                    == schema.orm.Participant.id,
+                )
+                .exists(),
             )
         ).first()
+        if row is not None:
+            participant_id, title, name, already_waiting = row
+            if not already_waiting:
+                # One active wait per event: a second guest must wait their turn.
+                busy = session.execute(
+                    select(schema.orm.Participant.id)
+                    .where(
+                        schema.orm.Participant.event_id == event_id,
+                        schema.orm.Participant.walk_in_waiting.is_(True),
+                        schema.orm.Participant.id != participant_id,
+                    )
+                    .limit(1)
+                ).first()
+                if busy is not None:
+                    _reject(
+                        fastapi.status.HTTP_409_CONFLICT,
+                        "Reception is busy. Please wait a moment.",
+                    )
+                session.execute(
+                    update(schema.orm.Participant)
+                    .where(schema.orm.Participant.id == participant_id)
+                    .values(walk_in_waiting=True)
+                )
+            guest = schema.rest.WalkInGuest(
+                participant_id=participant_id, title=title, name=name
+            )
 
-    if row is None:
+    if guest is None:
         _record_miss(event_id)
         return schema.rest.WalkInAcceptResponse(guest=None)
 
     _clear_misses(event_id)
-    participant_id, title, name = row
     service.event_stream.event_stream_manager.send(
         event_id,
         schema.sse.SseEvent[schema.sse.WalkInWaitingData](
             event_type=schema.sse.SseEventType.WALK_IN_WAITING,
             type=schema.sse.SseType.NOTIFICATION,
-            data=schema.sse.WalkInWaitingData(participant_id=str(participant_id)),
+            data=schema.sse.WalkInWaitingData(participant_id=str(guest.participant_id)),
         ),
     )
+    return schema.rest.WalkInAcceptResponse(guest=guest)
+
+
+def get_waiting_guest(event_id: uuid.UUID) -> schema.rest.WalkInAcceptResponse:
+    with service.db.get_session() as session:
+        row = session.execute(
+            select(
+                schema.orm.Participant.id,
+                schema.orm.Participant.title,
+                schema.orm.Participant.name,
+            )
+            .where(
+                schema.orm.Participant.event_id == event_id,
+                schema.orm.Participant.walk_in_waiting.is_(True),
+            )
+            .limit(1)
+        ).first()
+    if row is None:
+        return schema.rest.WalkInAcceptResponse(guest=None)
+    participant_id, title, name = row
     return schema.rest.WalkInAcceptResponse(
         guest=schema.rest.WalkInGuest(
             participant_id=participant_id, title=title, name=name
@@ -275,3 +338,94 @@ def cancel_wait(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             )
             .values(walk_in_waiting=False)
         )
+
+
+def _send_clear_walk_in(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
+    service.companion_stream.companion_stream_manager.send(
+        event_id,
+        schema.sse.SseEvent[schema.sse.ControlCommandData](
+            event_type=schema.sse.SseEventType.CONTROL,
+            type=schema.sse.SseType.COMMAND,
+            data=schema.sse.ControlCommandData(
+                command="CLEAR_WALK_IN",
+                params={"participantId": str(participant_id)},
+            ),
+        ),
+        modes={"kiosk"},
+    )
+
+
+def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
+    with service.db.get_session() as session:
+        row = session.execute(
+            select(schema.orm.Participant, schema.orm.Event.mode)
+            .join(
+                schema.orm.Event,
+                schema.orm.Event.id == schema.orm.Participant.event_id,
+            )
+            .where(
+                schema.orm.Participant.event_id == event_id,
+                schema.orm.Participant.id == participant_id,
+            )
+        ).first()
+        if row is None:
+            _reject(fastapi.status.HTTP_404_NOT_FOUND, "Participant not found")
+        participant, mode = row
+        if not participant.walk_in_waiting:
+            _reject(
+                fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "This guest is not waiting at a kiosk.",
+            )
+        if mode == schema.enum.EventMode.DISABLED:
+            _reject(
+                fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "Event check-in is not active",
+            )
+        is_test = 1 if mode == schema.enum.EventMode.TEST else 0
+        title, name = participant.title, participant.name
+        session.execute(
+            update(schema.orm.Participant)
+            .where(
+                schema.orm.Participant.event_id == event_id,
+                schema.orm.Participant.id == participant_id,
+            )
+            .values(activated=True, walk_in_waiting=False)
+        )
+
+    checked_in_at = service.checkin._insert_attendance(
+        event_id, participant_id, "walk-in", is_test
+    )
+    if checked_in_at is None:
+        _reject(
+            fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Participant is already checked in",
+        )
+    service.checkin._emit_attendance(
+        event_id, participant_id, title, name, "walk-in", checked_in_at
+    )
+
+
+def dismiss(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
+    cancel_wait(event_id, participant_id)
+    _send_clear_walk_in(event_id, participant_id)
+
+
+def remove(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
+    with service.db.get_session() as session:
+        row = session.execute(
+            select(schema.orm.Participant.walk_in_waiting).where(
+                schema.orm.Participant.event_id == event_id,
+                schema.orm.Participant.id == participant_id,
+                schema.orm.Participant.walk_in_code.is_not(None),
+            )
+        ).first()
+        if row is None:
+            _reject(fastapi.status.HTTP_404_NOT_FOUND, "Walk-in guest not found")
+        session.execute(
+            delete(schema.orm.Participant).where(
+                schema.orm.Participant.event_id == event_id,
+                schema.orm.Participant.id == participant_id,
+            )
+        )
+    if row[0]:
+        _send_clear_walk_in(event_id, participant_id)

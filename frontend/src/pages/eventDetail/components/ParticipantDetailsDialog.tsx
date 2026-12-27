@@ -70,6 +70,7 @@ interface Props {
   step: ParticipantStep | null;
   onStep: (step: ParticipantStep | null) => void;
   onClose: () => void;
+  onReviewWalkIn: () => void;
 }
 
 export default function ParticipantDetailsDialog({
@@ -80,6 +81,7 @@ export default function ParticipantDetailsDialog({
   step,
   onStep,
   onClose,
+  onReviewWalkIn,
 }: Props) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -90,6 +92,7 @@ export default function ParticipantDetailsDialog({
   const ticket = useTicketImage(eventId, participant.id, previewOpen);
 
   const name = `${participant.title ? `${participant.title} ` : ""}${participant.name}`;
+  const isWalkIn = participant.walkInCode != null;
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["participants", eventId] });
@@ -193,7 +196,11 @@ export default function ParticipantDetailsDialog({
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      await api.del(`/api/events/${eventId}/participants`, [participant.id]);
+      if (isWalkIn) {
+        await api.del(`/api/events/${eventId}/walkIn/${participant.id}`);
+      } else {
+        await api.del(`/api/events/${eventId}/participants`, [participant.id]);
+      }
     },
     onSuccess: () => {
       refresh();
@@ -279,7 +286,7 @@ export default function ParticipantDetailsDialog({
     {
       icon: <ConfirmationNumberIcon color="action" />,
       key: "Ticket status",
-      value: ticketStatus(participant),
+      value: isWalkIn ? "(Walk-in guest)" : ticketStatus(participant),
     },
     ...(participant.checkedInAt
       ? [
@@ -331,9 +338,17 @@ export default function ParticipantDetailsDialog({
               {participant.activated === false && (
                 <Chip label="Deactivated" color="error" size="small" />
               )}
-              {participant.activated == null && (
-                <Chip label="To be admitted" color="warning" size="small" />
-              )}
+              {isWalkIn
+                ? participant.checkedInAt == null && (
+                    <Chip
+                      label={participant.walkInWaiting ? "Waiting" : "Walk-in"}
+                      color="warning"
+                      size="small"
+                    />
+                  )
+                : participant.activated == null && (
+                    <Chip label="To be admitted" color="warning" size="small" />
+                  )}
             </Stack>
             <Stack spacing={0.5} sx={{ mt: 1 }}>
               {details.map((row, i) => (
@@ -392,7 +407,7 @@ export default function ParticipantDetailsDialog({
             </Alert>
           )}
 
-          {participant.activated !== true && (
+          {participant.activated !== true && !isWalkIn && (
             <Button
               variant="contained"
               color="success"
@@ -406,17 +421,31 @@ export default function ParticipantDetailsDialog({
             </Button>
           )}
 
-          {eventMode !== "disabled" && participant.activated === true && (
+          {eventMode !== "disabled" &&
+            participant.activated === true &&
+            !isWalkIn && (
+              <Button
+                variant="contained"
+                size="large"
+                startIcon={<HowToRegIcon />}
+                onClick={() => assistedMutation.mutate()}
+                loading={assistedMutation.isPending}
+                disabled={!!participant.checkedInAt}
+                fullWidth
+              >
+                Confirm at kiosk
+              </Button>
+            )}
+
+          {isWalkIn && participant.checkedInAt == null && (
             <Button
               variant="contained"
               size="large"
-              startIcon={<HowToRegIcon />}
-              onClick={() => assistedMutation.mutate()}
-              loading={assistedMutation.isPending}
-              disabled={!!participant.checkedInAt}
               fullWidth
+              disabled={!participant.walkInWaiting}
+              onClick={onReviewWalkIn}
             >
-              Confirm at kiosk
+              Review walk-in approvals
             </Button>
           )}
 
@@ -439,127 +468,136 @@ export default function ParticipantDetailsDialog({
                 secondary="Title, name, email, or phone."
               />
             </ListItemButton>
-            <ListItemButton
-              onClick={() => onStep("email")}
-              disabled={!participant.isTicketReady || !participant.email}
-              disableGutters
-            >
-              <ListItemIcon>
-                <EmailIcon />
-              </ListItemIcon>
-              <ListItemText
-                primary="Email ticket"
-                secondary={
-                  !participant.isTicketReady
-                    ? "The ticket is still being made."
-                    : !participant.email
-                      ? "No email address."
-                      : "Send the ticket email."
-                }
-              />
-            </ListItemButton>
-            <ListItemButton
-              onClick={() => onStep("share")}
-              disabled={!participant.isTicketReady}
-              disableGutters
-            >
-              <ListItemIcon>
-                <ShareIcon />
-              </ListItemIcon>
-              <ListItemText
-                primary="Share ticket"
-                secondary={
-                  !participant.isTicketReady
-                    ? "The ticket is still being made."
-                    : "Copy, download, or share the ticket."
-                }
-              />
-            </ListItemButton>
-            <ListItemButton
-              onClick={() =>
-                participant.isTicketDelivered
-                  ? unmarkDeliveredMutation.mutate()
-                  : setConfirm("deliver")
-              }
-              disabled={
-                !participant.isTicketReady ||
-                (participant.isTicketDelivered
-                  ? unmarkDeliveredMutation.isPending
-                  : deliverMutation.isPending)
-              }
-              disableGutters
-            >
-              <ListItemIcon>
-                <LocalOfferIcon />
-              </ListItemIcon>
-              <ListItemText
-                primary={
-                  participant.isTicketDelivered
-                    ? "Mark not delivered"
-                    : "Mark delivered"
-                }
-                secondary={
-                  !participant.isTicketReady
-                    ? "The ticket is still being made."
-                    : participant.isTicketDelivered
-                      ? "Undoes the delivered status."
-                      : "For when you handed the ticket over yourself."
-                }
-              />
-            </ListItemButton>
-            <ListItemButton
-              onClick={() =>
-                setConfirm(participant.checkedInAt ? "undo-attend" : "attend")
-              }
-              disabled={
-                participant.checkedInAt
-                  ? undoCheckinMutation.isPending
-                  : participant.activated !== true || checkinMutation.isPending
-              }
-              disableGutters
-            >
-              <ListItemIcon>
-                {participant.checkedInAt ? (
-                  <PersonRemoveIcon />
-                ) : (
-                  <CheckCircleIcon />
-                )}
-              </ListItemIcon>
-              <ListItemText
-                primary={
-                  participant.checkedInAt ? "Undo check-in" : "Mark attended"
-                }
-                secondary={
-                  participant.checkedInAt
-                    ? "Remove the check-in status of the participant."
-                    : participant.activated === false
-                      ? "This ticket is deactivated."
-                      : participant.activated == null
-                        ? "This participant is not admitted yet."
-                        : "Check in without anything from the participant."
-                }
-              />
-            </ListItemButton>
-            <ListItemButton
-              onClick={() => setConfirm("deactivate")}
-              disabled={
-                participant.activated === false ||
-                setActivatedMutation.isPending
-              }
-              disableGutters
-            >
-              <ListItemIcon>
-                <BlockIcon />
-              </ListItemIcon>
-              <ListItemText
-                primary="Deactivate ticket"
-                secondary={
-                  participant.activated === false
-                    ? "Already deactivated."
-                    : "Stops this ticket from checking in."
-                }
-              />
-            </ListItemButton>
+            {!isWalkIn && (
+              <>
+                <ListItemButton
+                  onClick={() => onStep("email")}
+                  disabled={!participant.isTicketReady || !participant.email}
+                  disableGutters
+                >
+                  <ListItemIcon>
+                    <EmailIcon />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="Email ticket"
+                    secondary={
+                      !participant.isTicketReady
+                        ? "The ticket is still being made."
+                        : !participant.email
+                          ? "No email address."
+                          : "Send the ticket email."
+                    }
+                  />
+                </ListItemButton>
+                <ListItemButton
+                  onClick={() => onStep("share")}
+                  disabled={!participant.isTicketReady}
+                  disableGutters
+                >
+                  <ListItemIcon>
+                    <ShareIcon />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="Share ticket"
+                    secondary={
+                      !participant.isTicketReady
+                        ? "The ticket is still being made."
+                        : "Copy, download, or share the ticket."
+                    }
+                  />
+                </ListItemButton>
+                <ListItemButton
+                  onClick={() =>
+                    participant.isTicketDelivered
+                      ? unmarkDeliveredMutation.mutate()
+                      : setConfirm("deliver")
+                  }
+                  disabled={
+                    !participant.isTicketReady ||
+                    (participant.isTicketDelivered
+                      ? unmarkDeliveredMutation.isPending
+                      : deliverMutation.isPending)
+                  }
+                  disableGutters
+                >
+                  <ListItemIcon>
+                    <LocalOfferIcon />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={
+                      participant.isTicketDelivered
+                        ? "Mark not delivered"
+                        : "Mark delivered"
+                    }
+                    secondary={
+                      !participant.isTicketReady
+                        ? "The ticket is still being made."
+                        : participant.isTicketDelivered
+                          ? "Undoes the delivered status."
+                          : "For when you handed the ticket over yourself."
+                    }
+                  />
+                </ListItemButton>
+                <ListItemButton
+                  onClick={() =>
+                    setConfirm(
+                      participant.checkedInAt ? "undo-attend" : "attend",
+                    )
+                  }
+                  disabled={
+                    participant.checkedInAt
+                      ? undoCheckinMutation.isPending
+                      : participant.activated !== true ||
+                        checkinMutation.isPending
+                  }
+                  disableGutters
+                >
+                  <ListItemIcon>
+                    {participant.checkedInAt ? (
+                      <PersonRemoveIcon />
+                    ) : (
+                      <CheckCircleIcon />
+                    )}
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={
+                      participant.checkedInAt
+                        ? "Undo check-in"
+                        : "Mark attended"
+                    }
+                    secondary={
+                      participant.checkedInAt
+                        ? "Remove the check-in status of the participant."
+                        : participant.activated === false
+                          ? "This ticket is deactivated."
+                          : participant.activated == null
+                            ? "This participant is not admitted yet."
+                            : "Check in without anything from the participant."
+                    }
+                  />
+                </ListItemButton>
+                <ListItemButton
+                  onClick={() => setConfirm("deactivate")}
+                  disabled={
+                    participant.activated === false ||
+                    setActivatedMutation.isPending
+                  }
+                  disableGutters
+                >
+                  <ListItemIcon>
+                    <BlockIcon />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="Deactivate ticket"
+                    secondary={
+                      participant.activated === false
+                        ? "Already deactivated."
+                        : "Stops this ticket from checking in."
+                    }
+                  />
+                </ListItemButton>
+              </>
+            )}
             <ListItemButton
               onClick={() => setConfirm("delete")}
               disabled={participant.managedBy != null}

@@ -220,6 +220,14 @@ def accept_walk_in_code_companion(
     return service.walk_in.accept_code(event_id, payload.code)
 
 
+@router.get("/events/{event_id}/companion/walkIn/waiting")
+def get_walk_in_waiting_companion(
+    event_id: uuid.UUID,
+    _auth: None = fastapi.Depends(_companion_dep),
+) -> schema.rest.WalkInAcceptResponse:
+    return service.walk_in.get_waiting_guest(event_id)
+
+
 @router.post(
     "/events/{event_id}/companion/walkIn/cancel",
     status_code=fastapi.status.HTTP_204_NO_CONTENT,

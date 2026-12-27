@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -40,6 +40,8 @@ import AttendanceSummary from "./components/AttendanceSummary";
 import ImportResultDialog from "./components/ImportResultDialog";
 import ModeDialog from "./components/ModeDialog";
 import PairCompanionDialog from "./components/PairCompanionDialog";
+import WalkInSection from "./components/WalkInSection";
+import WalkInAdmitDialog from "./components/WalkInAdmitDialog";
 import ParticipantGrid from "@/components/ParticipantGrid";
 import EmptyState from "@/components/EmptyState";
 import SectionHeading from "@/components/SectionHeading";
@@ -79,6 +81,9 @@ export default function EventDetail() {
     downloadTicketZip,
     resultDialog,
     dismissResultDialog,
+    walkInAdmit,
+    dismissWalkInAdmit,
+    openWalkInAdmit,
     dataSourceSync,
   } = useEventStream(eventId, queryClient);
 
@@ -99,6 +104,42 @@ export default function EventDetail() {
   const selectedParticipant = search.participant
     ? (participants.find((a) => a.id === search.participant) ?? null)
     : null;
+  const walkInGuest = walkInAdmit
+    ? (participants.find((a) => a.id === walkInAdmit.participantId) ?? null)
+    : null;
+  const waitingWalkInId =
+    participants.find((p) => p.walkInCode != null && p.walkInWaiting)?.id ??
+    null;
+  const dismissedWalkInIdRef = useRef<string | null>(null);
+
+  // Reconcile the approval dialog against the server's waiting flag, so a refresh
+  // or reconnect reopens it. A manual close is remembered until that guest leaves.
+  useEffect(() => {
+    if (waitingWalkInId == null) {
+      dismissedWalkInIdRef.current = null;
+      return;
+    }
+    if (
+      walkInAdmit?.participantId !== waitingWalkInId &&
+      dismissedWalkInIdRef.current !== waitingWalkInId
+    ) {
+      openWalkInAdmit(waitingWalkInId);
+    }
+  }, [waitingWalkInId, walkInAdmit, openWalkInAdmit]);
+
+  const closeWalkInDialog = useCallback(() => {
+    dismissedWalkInIdRef.current = walkInAdmit?.participantId ?? null;
+    dismissWalkInAdmit();
+  }, [walkInAdmit, dismissWalkInAdmit]);
+
+  const reviewWalkIn = useCallback(
+    (id: string) => {
+      dismissedWalkInIdRef.current = null;
+      openWalkInAdmit(id);
+    },
+    [openWalkInAdmit],
+  );
+
   const pairOpen = search.pair === true;
 
   const go = useCallback(
@@ -204,6 +245,7 @@ export default function EventDetail() {
 
   const {
     attended: filteredAttended,
+    walkIns: filteredWalkIns,
     pending: filteredPending,
     notAttended: filteredNotAttended,
     notDelivered: filteredNotDelivered,
@@ -214,6 +256,7 @@ export default function EventDetail() {
     const byName = (a: ParticipantItem, b: ParticipantItem) =>
       a.name.localeCompare(b.name);
     const attended: ParticipantItem[] = [];
+    const walkIns: ParticipantItem[] = [];
     const pending: ParticipantItem[] = [];
     const notAttended: ParticipantItem[] = [];
     const notDelivered: ParticipantItem[] = [];
@@ -222,6 +265,7 @@ export default function EventDetail() {
     for (const p of participants) {
       if (!p.name.toLowerCase().includes(query)) continue;
       if (p.checkedInAt != null) attended.push(p);
+      else if (p.walkInCode != null) walkIns.push(p);
       else if (p.activated == null) pending.push(p);
       else if (p.activated === false) deactivated.push(p);
       else if (!p.isTicketReady) ticketUndelivered.push(p);
@@ -231,6 +275,7 @@ export default function EventDetail() {
     attended.sort((a, b) =>
       (b.checkedInAt ?? "").localeCompare(a.checkedInAt ?? ""),
     );
+    walkIns.sort(byName);
     pending.sort(byName);
     notAttended.sort(byName);
     notDelivered.sort(byName);
@@ -238,6 +283,7 @@ export default function EventDetail() {
     deactivated.sort(byName);
     return {
       attended,
+      walkIns,
       pending,
       notAttended,
       notDelivered,
@@ -253,10 +299,16 @@ export default function EventDetail() {
       a.email &&
       a.activated === true,
   ).length;
-  const pendingCount = participants.filter((a) => a.activated == null).length;
-  const notReadyCount = participants.filter((a) => !a.isTicketReady).length;
+  const pendingCount = participants.filter(
+    (a) => a.activated == null && a.walkInCode == null,
+  ).length;
+  const notReadyCount = participants.filter(
+    (a) => !a.isTicketReady && a.walkInCode == null,
+  ).length;
   const notReadyIds = participants
-    .filter((a) => a.checkedInAt == null && !a.isTicketReady)
+    .filter(
+      (a) => a.checkedInAt == null && !a.isTicketReady && a.walkInCode == null,
+    )
     .map((a) => a.id);
 
   const hasActionsContent =
@@ -483,6 +535,13 @@ export default function EventDetail() {
         </Stack>
       )}
 
+      {filteredWalkIns.length > 0 && (
+        <WalkInSection
+          participants={filteredWalkIns}
+          onOpen={(id) => go({ participant: id })}
+        />
+      )}
+
       {filteredPending.length > 0 && (
         <ParticipantGrid
           id="pending-participants"
@@ -533,6 +592,7 @@ export default function EventDetail() {
       )}
 
       {totalCount > 0 &&
+        filteredWalkIns.length === 0 &&
         filteredPending.length === 0 &&
         filteredAttended.length === 0 &&
         filteredNotAttended.length === 0 &&
@@ -569,6 +629,14 @@ export default function EventDetail() {
         onClose={closePair}
       />
 
+      {walkInGuest && (
+        <WalkInAdmitDialog
+          eventId={eventId}
+          participant={walkInGuest}
+          onClose={closeWalkInDialog}
+        />
+      )}
+
       {selectedParticipant && (
         <ParticipantDetailsDialog
           participant={selectedParticipant}
@@ -585,6 +653,7 @@ export default function EventDetail() {
             )
           }
           onClose={() => go({}, true)}
+          onReviewWalkIn={() => reviewWalkIn(selectedParticipant.id)}
         />
       )}
     </Stack>

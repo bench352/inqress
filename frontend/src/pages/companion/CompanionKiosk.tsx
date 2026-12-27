@@ -575,6 +575,20 @@ export default function CompanionKiosk() {
       next.onopen = () => {
         lastSeen = Date.now();
         setStreamStatus("connected");
+        // Reconcile against the server: a refresh or reconnect mid-wait restores
+        // the wait screen instead of orphaning the guest's waiting flag.
+        void api
+          .get<{ guest: WalkInGuest | null }>(
+            `/api/events/${eventId}/companion/walkIn/waiting`,
+          )
+          .then((res) => {
+            if (stopped || !res.guest) return;
+            waitingGuestRef.current = res.guest;
+            setWaitingGuest(res.guest);
+            walkInOpenRef.current = true;
+            setWalkInOpen(true);
+          })
+          .catch(() => {});
       };
       next.onerror = () => {
         lastSeen = Date.now();
@@ -708,6 +722,21 @@ export default function CompanionKiosk() {
                 phone: p.phone ?? null,
                 email: p.email ?? null,
               });
+            }
+            if (parsed.data?.command === "CLEAR_WALK_IN") {
+              // Admin dismissed or removed this guest: drop the wait screen and
+              // return to the kiosk main screen, not the code input pad.
+              const waiting = waitingGuestRef.current;
+              if (
+                waiting &&
+                String(parsed.data.params?.participantId ?? "") ===
+                  waiting.participantId
+              ) {
+                waitingGuestRef.current = null;
+                setWaitingGuest(null);
+                walkInOpenRef.current = false;
+                setWalkInOpen(false);
+              }
             }
             if (
               parsed.data?.command === "CLOSE" ||
