@@ -23,16 +23,10 @@ import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import PhonelinkIcon from "@mui/icons-material/Phonelink";
 import SearchIcon from "@mui/icons-material/Search";
 import SettingsIcon from "@mui/icons-material/Settings";
-import { useQueryClient } from "@tanstack/react-query";
-import {
-  Outlet,
-  useMatches,
-  useNavigate,
-  useParams,
-  useSearch,
-} from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
-import { useEventDetail, type ParticipantItem } from "./useEventDetail";
+import type { ParticipantItem } from "./useEventDetail";
+import { useEventLayout } from "./useEventLayout";
 import type { EventSearch } from "./types";
 import AddParticipantsButton from "./components/AddParticipantsButton";
 import ActionsSection from "./components/ActionsSection";
@@ -47,52 +41,41 @@ import ParticipantGrid from "./components/ParticipantGrid";
 import EmptyState from "@/components/EmptyState";
 import SectionHeading from "@/components/SectionHeading";
 import { useApi } from "@/api.ts";
-import DataSourceSyncProvider from "../../providers/DataSourceSyncProvider";
 import { useDebounce } from "@/hooks/useDebounce.ts";
-import { useEventStream } from "../../hooks/useEventStream";
-import { useRedirectIfEventMissing } from "../../hooks/useRedirectIfEventMissing";
 
 export default function EventDetail() {
   const { eventId } = useParams({ from: "/app-shell/admin/events/$eventId" });
   const search = useSearch({ from: "/app-shell/admin/events/$eventId" });
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const api = useApi();
   const { enqueueSnackbar } = useSnackbar();
   const {
-    event,
-    isEventLoading,
-    eventError,
-    refetchEvent,
-    participants,
-    attended,
-    isParticipantsLoading,
-    updateMode,
-    isUpdatingMode,
-  } = useEventDetail(eventId);
-  // Covers every child route too: EventDetail stays mounted underneath them.
-  useRedirectIfEventMissing(eventError);
-
-  const {
-    createParticipantProgress,
-    sendEmailProgress,
-    generateTicketQrProgress,
-    exportTicketZipProgress,
-    ticketZipDownloadId,
-    ticketZipErrorCount,
-    downloadTicketZip,
-    resultDialog,
-    dismissResultDialog,
-    walkInAdmit,
-    dismissWalkInAdmit,
-    openWalkInAdmit,
-    dataSourceSync,
-  } = useEventStream(eventId, queryClient);
-
-  // Child pages replace the event detail view. They opt in from the router so that
-  // adding a route is enough to get the layout right.
-  const matches = useMatches();
-  const isChildRouteActive = matches.some((m) => m.staticData?.childPage);
+    detail: {
+      event,
+      isEventLoading,
+      eventError,
+      refetchEvent,
+      participants,
+      attended,
+      isParticipantsLoading,
+      updateMode,
+      isUpdatingMode,
+    },
+    stream: {
+      createParticipantProgress,
+      sendEmailProgress,
+      generateTicketQrProgress,
+      exportTicketZipProgress,
+      ticketZipDownloadId,
+      ticketZipErrorCount,
+      downloadTicketZip,
+      resultDialog,
+      dismissResultDialog,
+      walkInAdmit,
+      dismissWalkInAdmit,
+      openWalkInAdmit,
+    },
+  } = useEventLayout();
 
   const [modeDialogOpen, setModeDialogOpen] = useState(false);
   const [pendingMode, setPendingMode] = useState<string | null>(null);
@@ -324,21 +307,6 @@ export default function EventDetail() {
     !!generateTicketQrProgress?.inProgress ||
     !!exportTicketZipProgress?.inProgress ||
     !!ticketZipDownloadId;
-
-  if (isChildRouteActive) {
-    return (
-      <DataSourceSyncProvider value={dataSourceSync}>
-        <Outlet />
-        {resultDialog && (
-          <ImportResultDialog
-            eventId={eventId}
-            resultId={resultDialog.resultId}
-            onClose={dismissResultDialog}
-          />
-        )}
-      </DataSourceSyncProvider>
-    );
-  }
 
   if (eventError) {
     return (

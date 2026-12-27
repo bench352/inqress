@@ -15,6 +15,9 @@ const Login = lazyRouteComponent(() => import("./pages/login/Login"));
 const EventsList = lazyRouteComponent(
   () => import("./pages/eventsList/EventsList"),
 );
+const EventLayout = lazyRouteComponent(
+  () => import("./pages/eventDetail/EventLayout"),
+);
 const EventDetail = lazyRouteComponent(
   () => import("./pages/eventDetail/EventDetail"),
 );
@@ -134,46 +137,47 @@ const eventsRoute = createRoute({
   component: EventsList,
 });
 
-const eventDetailRoute = createRoute({
+const eventLayoutRoute = createRoute({
   getParentRoute: () => appShellLayout,
   path: "/admin/events/$eventId",
-  component: EventDetail,
+  component: EventLayout,
   validateSearch: validateEventSearch,
 });
 
+const eventDetailRoute = createRoute({
+  getParentRoute: () => eventLayoutRoute,
+  path: "/",
+  component: EventDetail,
+});
+
 const eventSettingsRoute = createRoute({
-  getParentRoute: () => eventDetailRoute,
+  getParentRoute: () => eventLayoutRoute,
   path: "/settings",
   component: EventSettings,
-  staticData: { childPage: true },
 });
 
 const ticketDeliveryRoute = createRoute({
-  getParentRoute: () => eventDetailRoute,
+  getParentRoute: () => eventLayoutRoute,
   path: "/ticketDelivery",
   component: TicketDelivery,
-  staticData: { childPage: true },
 });
 
 const addParticipantsManuallyRoute = createRoute({
-  getParentRoute: () => eventDetailRoute,
+  getParentRoute: () => eventLayoutRoute,
   path: "/addParticipantsManually",
   component: AddParticipantsManually,
-  staticData: { childPage: true },
 });
 
 const addParticipantsSpreadsheetRoute = createRoute({
-  getParentRoute: () => eventDetailRoute,
+  getParentRoute: () => eventLayoutRoute,
   path: "/addParticipantsBySpreadsheet",
   component: AddParticipantsBySpreadsheet,
-  staticData: { childPage: true },
 });
 
 const dataSourcesRoute = createRoute({
-  getParentRoute: () => eventDetailRoute,
+  getParentRoute: () => eventLayoutRoute,
   path: "/dataSources",
   component: DataSources,
-  staticData: { childPage: true },
   // Set by the sync error toast to open that source's error dialog directly.
   validateSearch: (
     search: Record<string, unknown>,
@@ -184,17 +188,15 @@ const dataSourcesRoute = createRoute({
 });
 
 const dataSourceNewRoute = createRoute({
-  getParentRoute: () => eventDetailRoute,
+  getParentRoute: () => eventLayoutRoute,
   path: "/dataSources/new",
   component: DataSourceEditor,
-  staticData: { childPage: true },
 });
 
 const dataSourceEditRoute = createRoute({
-  getParentRoute: () => eventDetailRoute,
+  getParentRoute: () => eventLayoutRoute,
   path: "/dataSources/$sourceId",
   component: DataSourceEditor,
-  staticData: { childPage: true },
 });
 
 const bulkTicketDeliveryRoute = createRoute({
@@ -238,7 +240,8 @@ const routeTree = rootRoute.addChildren([
     bulkTicketDeliveryRoute,
     customizeKioskRoute,
     walkInRoute,
-    eventDetailRoute.addChildren([
+    eventLayoutRoute.addChildren([
+      eventDetailRoute,
       addParticipantsSpreadsheetRoute,
       addParticipantsManuallyRoute,
       dataSourcesRoute,
@@ -263,7 +266,5 @@ declare module "@tanstack/react-router" {
 
   interface StaticDataRouteOption {
     fullWidth?: boolean;
-    /** Renders instead of the event detail view, as a child of the event route. */
-    childPage?: boolean;
   }
 }

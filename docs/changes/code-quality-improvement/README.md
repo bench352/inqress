@@ -109,7 +109,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [38 — checkin-dedup](tasks/38-checkin-dedup.md)
 - [x] [39 — merge-fix](tasks/39-merge-fix.md)
 - [x] [40 — domain-types](tasks/40-domain-types.md)
-- [ ] [41 — event-layout](tasks/41-event-layout.md)
+- [x] [41 — event-layout](tasks/41-event-layout.md)
 - [ ] [42 — use-event-stream-split](tasks/42-use-event-stream-split.md)
 - [ ] [43 — kiosk-hooks](tasks/43-kiosk-hooks.md)
 - [ ] [44 — api-layer](tasks/44-api-layer.md)
