@@ -36,3 +36,5 @@ Split `service/data_source.py` into a package by concern, preserving behavior an
 - Private module internals stay private: `_Spec`, `_differs`, `_now` live in `planning`, and `_is_due` / `_poll_interval_seconds` live in `scheduler`; the facade re-exports the public API only (dataclasses, fetch/preview/planning functions, sync, poller, CRUD).
 - Former block boundaries adjusted to the nearest function: `sheet_columns` and `run_sync_task` moved with `planning`/`sync`, and fetch constants moved to `fetch.py`.
 - Each module keeps its own `logger = logging.getLogger(__name__)`, so log logger names now carry the submodule suffix.
+
+PR: #111
