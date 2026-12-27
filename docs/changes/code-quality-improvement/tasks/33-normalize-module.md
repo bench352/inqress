@@ -29,3 +29,5 @@ Move phone parsing to a shared `service.normalize` module and make cross-module 
 - Container healthy; a temp walk-in participant admitted on event 70bfb993 → `activated=True`, `walk_in_waiting=False`, attendance row `method='walk-in'` with `checked_in_at`, SSE frames `ATTENDANCE` + `PARTICIPANT_CHANGED` notifications; temp rows removed and event mode restored.
 - No `checkin._` or `_parse_phone` references remain; `walk_in.py` calls `service.normalize.parse_phone`, `service.checkin.insert_attendance`, `service.checkin.emit_attendance`.
 - Browser: admin event detail for 70bfb993 renders (Cleanup Verify Event, 12 participants, walk-in guest codes); public walk-in form for the same event shows "Sign-up is currently closed." (walk-in `Forbidden` domain error translated to the closed state).
+
+PR: #109
