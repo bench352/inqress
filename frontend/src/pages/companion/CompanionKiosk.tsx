@@ -39,7 +39,6 @@ interface Display {
   kioskMessage: string;
   mode: string;
   walkInEnabled: boolean;
-  hasWaitingImage: boolean;
 }
 
 type DialogKind = "phone" | "email" | null;
@@ -205,6 +204,7 @@ export default function CompanionKiosk() {
   const displayRef = useRef<Display | null>(null);
   const pendingConfirmRef = useRef<typeof pendingConfirm>(null);
   const waitingGuestRef = useRef<WalkInGuest | null>(null);
+  const walkInOpenRef = useRef(false);
   const ownCheckinRef = useRef<{ name: string; ts: number } | null>(null);
   // A phone/email request is out, so the stream's copy of its attendance is
   // not yet known to be ours.
@@ -252,7 +252,12 @@ export default function CompanionKiosk() {
       });
       return;
     }
-    if (confirm || dialogRef.current) {
+    if (
+      confirm ||
+      dialogRef.current ||
+      walkInOpenRef.current ||
+      waitingGuestRef.current
+    ) {
       // Beside the dialog, not over it: the guest keeps their screen,
       // and its clock keeps running.
       playSound(successSound);
@@ -291,7 +296,8 @@ export default function CompanionKiosk() {
     displayRef.current = display;
     pendingConfirmRef.current = pendingConfirm;
     waitingGuestRef.current = waitingGuest;
-  }, [dialog, display, pendingConfirm, waitingGuest]);
+    walkInOpenRef.current = walkInOpen;
+  }, [dialog, display, pendingConfirm, waitingGuest, walkInOpen]);
 
   // A kiosk shares the browser with the admin pages; leaving the admin signed
   // in would expose the admin section to whoever walks up to the device.
@@ -609,6 +615,7 @@ export default function CompanionKiosk() {
               setNotice(null);
               waitingGuestRef.current = null;
               setWaitingGuest(null);
+              walkInOpenRef.current = false;
               setWalkInOpen(false);
             }
           }
@@ -621,6 +628,7 @@ export default function CompanionKiosk() {
             if (waiting && waiting.participantId === data.participantId) {
               waitingGuestRef.current = null;
               setWaitingGuest(null);
+              walkInOpenRef.current = false;
               setWalkInOpen(false);
             }
             const result: CheckinResponse = {
@@ -666,7 +674,12 @@ export default function CompanionKiosk() {
               });
               return;
             }
-            if (confirm || dialogRef.current) {
+            if (
+              confirm ||
+              dialogRef.current ||
+              walkInOpenRef.current ||
+              waitingGuestRef.current
+            ) {
               playSound(failSound);
               setNotice({ key: ++noticeSeqRef.current, result });
               return;

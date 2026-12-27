@@ -316,9 +316,7 @@ export function useKioskTheme() {
               "&&&.KioskFrame": {
                 border: `2px solid ${KIOSK_EDGE}`,
                 boxShadow: "none",
-                bgcolor: "background.paper",
-                color: "text.primary",
-                borderRadius: 2,
+                borderRadius: "2px",
               },
             },
           },

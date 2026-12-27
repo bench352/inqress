@@ -199,7 +199,6 @@ def get_companion_display(event_id: uuid.UUID, request: fastapi.Request) -> dict
         "kioskMessage": msg,
         "mode": ev.mode,
         "walkInEnabled": bool(walk_in and walk_in.enabled),
-        "hasWaitingImage": bool(walk_in and walk_in.has_waiting_image),
     }
 
 

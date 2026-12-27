@@ -362,7 +362,14 @@ class WalkInCodeResponse(RestModel):
 
 
 class WalkInAcceptRequest(RestModel):
-    code: str = pydantic.Field(max_length=6)
+    code: str = pydantic.Field(min_length=6, max_length=6)
+
+    @pydantic.field_validator("code")
+    @classmethod
+    def validate_code(cls, v: str) -> str:
+        if not (v.isascii() and v.isdigit()):
+            raise ValueError("code must be 6 digits")
+        return v
 
 
 class WalkInGuest(RestModel):

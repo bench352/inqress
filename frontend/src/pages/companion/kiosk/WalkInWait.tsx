@@ -10,7 +10,6 @@ interface Props {
 export default function WalkInWait({ guest, imageUrl }: Props) {
   const title = guest.title?.trim();
   const displayName = title ? `${title} ${guest.name}` : guest.name;
-  const showIcon = !imageUrl;
 
   return (
     <Box
@@ -26,7 +25,7 @@ export default function WalkInWait({ guest, imageUrl }: Props) {
           flex: imageUrl ? "0 1 auto" : 1,
           minHeight: 0,
           display: "flex",
-          alignItems: showIcon ? "center" : "flex-start",
+          alignItems: imageUrl ? "flex-start" : "center",
           justifyContent: "center",
           overflow: "hidden",
         }}
@@ -39,20 +38,21 @@ export default function WalkInWait({ guest, imageUrl }: Props) {
             sx={{
               width: "100%",
               height: "auto",
-              maxHeight: "calc(100dvh - 70px)",
+              maxHeight: "100%",
               objectFit: "contain",
               objectPosition: "center top",
               display: "block",
             }}
           />
-        ) : showIcon ? (
+        ) : (
           <HourglassEmptyIcon sx={{ fontSize: 200 }} />
-        ) : null}
+        )}
       </Box>
 
       <Box
         sx={{
-          flex: imageUrl ? 1 : "0 0 auto",
+          // Takes whatever height the image leaves, so the greeting stays centered.
+          flex: imageUrl ? "1 0 auto" : "0 0 auto",
           minHeight: 70,
           px: 8,
           display: "flex",
