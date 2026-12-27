@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { redirectToLogin } from "./providers/redirectToLogin";
+import { redirectToLogin } from "../providers/redirectToLogin";
 
 export const apiUrl = import.meta.env.VITE_BACKEND_API_URL ?? "";
 
@@ -11,18 +11,6 @@ export async function sessionStatus(): Promise<number | null> {
     return res.status;
   } catch {
     return null;
-  }
-}
-
-export async function logout(): Promise<boolean> {
-  try {
-    const res = await fetch(`${apiUrl}/api/auth/logout`, {
-      method: "POST",
-      credentials: "include",
-    });
-    return res.ok;
-  } catch {
-    return false;
   }
 }
 
@@ -86,7 +74,7 @@ async function request<T>(
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-function createApi(redirectOn401: boolean) {
+export function createApi(redirectOn401: boolean) {
   return {
     get: <T>(path: string) => request<T>(path, {}, "json", redirectOn401),
     post: <T>(path: string, body?: unknown) =>
@@ -151,6 +139,8 @@ function createApi(redirectOn401: boolean) {
     },
   };
 }
+
+export type ApiClient = ReturnType<typeof createApi>;
 
 export function useApi() {
   return useMemo(() => createApi(true), []);

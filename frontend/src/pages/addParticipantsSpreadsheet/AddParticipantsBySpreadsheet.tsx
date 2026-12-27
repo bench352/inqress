@@ -25,7 +25,7 @@ import ResponsiveStepper from "@/components/ResponsiveStepper";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
-import { ApiError, useApi } from "@/api.ts";
+import { ApiError, useApi } from "@/api";
 import TabIcon from "@mui/icons-material/Tab";
 import {
   PARTICIPANT_FIELDS,

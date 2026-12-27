@@ -1,6 +1,6 @@
 import type { PropsWithChildren } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { logout as apiLogout } from "../api";
+import { login as apiLogin, logout as apiLogout, session } from "../api/auth";
 import { useBootHold } from "../components/bootHold";
 import { AuthContext } from "./useAuth";
 
@@ -12,50 +12,16 @@ export default function SessionAuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
 
   const checkSession = useCallback(async (): Promise<boolean> => {
-    try {
-      const res = await fetch(
-        `${import.meta.env.VITE_BACKEND_API_URL ?? ""}/api/auth/session`,
-        { credentials: "include" },
-      );
-      if (res.ok) {
-        const data = await res.json();
-        setUsername(data.username);
-        setIsAuthenticated(true);
-        return true;
-      }
-      setUsername(null);
-      setIsAuthenticated(false);
-      return false;
-    } catch {
-      setUsername(null);
-      setIsAuthenticated(false);
-      return false;
-    } finally {
-      setLoading(false);
-    }
+    const data = await session();
+    setUsername(data?.username ?? null);
+    setIsAuthenticated(data !== null);
+    setLoading(false);
+    return data !== null;
   }, []);
 
   const login = useCallback(
     async (newUsername: string, newPassword: string) => {
-      const res = await fetch(
-        `${import.meta.env.VITE_BACKEND_API_URL ?? ""}/api/auth/login`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            username: newUsername,
-            password: newPassword,
-          }),
-        },
-      );
-
-      if (res.status === 429) {
-        throw new Error("Too many login attempts. Please try again later.");
-      }
-      if (!res.ok) {
-        throw new Error("Invalid credentials");
-      }
+      await apiLogin(newUsername, newPassword);
       localStorage.setItem(STORAGE_KEY, Date.now().toString());
       const stored = await checkSession();
       if (!stored) {

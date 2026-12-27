@@ -17,7 +17,17 @@ import SaveIcon from "@mui/icons-material/Save";
 import { MuiColorInput } from "mui-color-input";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getErrorMessage, useApi } from "@/api.ts";
+import { getErrorMessage, useApi } from "@/api";
+import {
+  deleteBoothImage,
+  getBoothImage,
+  getKioskAccentColor,
+  getKioskMessage,
+  setKioskAccentColor,
+  setKioskMessage,
+  uploadBoothImage,
+} from "@/api/companion";
+import { getEvent, queryKeys } from "@/api/events";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import { useSnackbar } from "notistack";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -106,20 +116,20 @@ export default function CustomizeKiosk() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const eventQuery = useQuery<EventItem>({
-    queryKey: ["event", eventId],
-    queryFn: () => api.get(`/api/events/${eventId}`),
+    queryKey: queryKeys.event(eventId),
+    queryFn: () => getEvent(api, eventId),
     enabled: !!eventId,
   });
   useRedirectIfEventMissing(eventQuery.error);
 
-  const accentColorQuery = useQuery<{ colorCode: string }>({
+  const accentColorQuery = useQuery({
     queryKey: ["accentColor", eventId],
-    queryFn: () => api.get(`/api/events/${eventId}/accentColor`),
+    queryFn: () => getKioskAccentColor(api, eventId),
     enabled: !!eventId,
   });
-  const kioskMessageQuery = useQuery<{ message: string }>({
+  const kioskMessageQuery = useQuery({
     queryKey: ["kioskMessage", eventId],
-    queryFn: () => api.get(`/api/admin/events/${eventId}/kiosk/message`),
+    queryFn: () => getKioskMessage(api, eventId),
     enabled: !!eventId,
   });
 
@@ -134,8 +144,7 @@ export default function CustomizeKiosk() {
 
     let cancelled = false;
     let blobUrl: string | null = null;
-    api
-      .getBlob(`/api/events/${eventId}/boothImage`)
+    getBoothImage(api, eventId)
       .then((blob) => {
         if (cancelled) return;
         blobUrl = URL.createObjectURL(blob);
@@ -193,14 +202,12 @@ export default function CustomizeKiosk() {
       tasks.push({
         section: "Cover image",
         run: async () => {
-          const formData = new FormData();
-          formData.append("file", selectedFile);
-          await api.postFormData(`/api/events/${eventId}/boothImage`, formData);
+          await uploadBoothImage(api, eventId, selectedFile);
           setImageUrl(URL.createObjectURL(selectedFile));
           clearSelection();
           setRemovePending(false);
           void queryClient.invalidateQueries({
-            queryKey: ["event", eventId],
+            queryKey: queryKeys.event(eventId),
           });
         },
       });
@@ -208,12 +215,12 @@ export default function CustomizeKiosk() {
       tasks.push({
         section: "Cover image",
         run: async () => {
-          await api.del(`/api/events/${eventId}/boothImage`);
+          await deleteBoothImage(api, eventId);
           setImageUrl(null);
           clearSelection();
           setRemovePending(false);
           void queryClient.invalidateQueries({
-            queryKey: ["event", eventId],
+            queryKey: queryKeys.event(eventId),
           });
         },
       });
@@ -222,9 +229,7 @@ export default function CustomizeKiosk() {
     tasks.push({
       section: "Accent color",
       run: async () => {
-        await api.put(`/api/events/${eventId}/accentColor`, {
-          colorCode: currentAccentColor,
-        });
+        await setKioskAccentColor(api, eventId, currentAccentColor);
         void queryClient.invalidateQueries({
           queryKey: ["accentColor", eventId],
         });
@@ -234,9 +239,7 @@ export default function CustomizeKiosk() {
       section: "Message for guests",
       run: async () => {
         const message = currentMessage.trim();
-        await api.put(`/api/admin/events/${eventId}/kiosk/message`, {
-          message,
-        });
+        await setKioskMessage(api, eventId, message);
         setMessageDraft(message);
         void queryClient.invalidateQueries({
           queryKey: ["kioskMessage", eventId],

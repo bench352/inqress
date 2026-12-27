@@ -25,7 +25,15 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { useSnackbar } from "notistack";
-import { ApiError, useApi } from "@/api.ts";
+import { getErrorMessage, useApi } from "@/api";
+import {
+  deleteWalkInImage,
+  getWalkInImage,
+  getWalkInSettings,
+  setWalkInEnabled,
+  uploadWalkInImage,
+} from "@/api/companion";
+import { getEvent, queryKeys } from "@/api/events";
 import FileUploadField from "@/components/FileUploadField";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
@@ -35,18 +43,8 @@ import ScaledKioskPreview from "../companion/kiosk/ScaledKioskPreview";
 import WalkInWait from "../companion/kiosk/WalkInWait";
 import { useKioskTheme } from "../companion/kiosk/kioskStyles";
 
-interface WalkInSettingsData {
-  enabled: boolean;
-  link: string;
-  hasWaitingImage: boolean;
-}
-
 function errorDetail(error: unknown): string {
-  const detail =
-    error instanceof ApiError
-      ? String(error.detail)
-      : "Could not reach the server";
-  return detail.replace(/\.$/, "") + ".";
+  return getErrorMessage(error).replace(/\.$/, "") + ".";
 }
 
 /** Static rendering of the walk-in wait screen; never interactive. */
@@ -87,13 +85,13 @@ export default function WalkInSettings() {
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const eventQuery = useQuery<EventItem>({
-    queryKey: ["event", eventId],
-    queryFn: () => api.get(`/api/events/${eventId}`),
+    queryKey: queryKeys.event(eventId),
+    queryFn: () => getEvent(api, eventId),
     enabled: !!eventId,
   });
-  const settingsQuery = useQuery<WalkInSettingsData>({
+  const settingsQuery = useQuery({
     queryKey: ["walkInSettings", eventId],
-    queryFn: () => api.get(`/api/events/${eventId}/walkIn`),
+    queryFn: () => getWalkInSettings(api, eventId),
     enabled: !!eventId,
   });
   useRedirectIfEventMissing(settingsQuery.error ?? eventQuery.error);
@@ -109,8 +107,7 @@ export default function WalkInSettings() {
 
     let cancelled = false;
     let blobUrl: string | null = null;
-    api
-      .getBlob(`/api/events/${eventId}/walkIn/image`)
+    getWalkInImage(api, eventId)
       .then((blob) => {
         if (cancelled) return;
         blobUrl = URL.createObjectURL(blob);
@@ -168,12 +165,7 @@ export default function WalkInSettings() {
       tasks.push({
         section: "Waiting image",
         run: async () => {
-          const formData = new FormData();
-          formData.append("file", selectedFile);
-          await api.postFormData(
-            `/api/events/${eventId}/walkIn/image`,
-            formData,
-          );
+          await uploadWalkInImage(api, eventId, selectedFile);
           setImageUrl(URL.createObjectURL(selectedFile));
           clearSelection();
           setRemovePending(false);
@@ -186,7 +178,7 @@ export default function WalkInSettings() {
       tasks.push({
         section: "Waiting image",
         run: async () => {
-          await api.del(`/api/events/${eventId}/walkIn/image`);
+          await deleteWalkInImage(api, eventId);
           setImageUrl(null);
           clearSelection();
           setRemovePending(false);
@@ -200,7 +192,7 @@ export default function WalkInSettings() {
     tasks.push({
       section: "Allow walk-in guests",
       run: async () => {
-        await api.put(`/api/events/${eventId}/walkIn`, { enabled });
+        await setWalkInEnabled(api, eventId, enabled);
         void queryClient.invalidateQueries({
           queryKey: ["walkInSettings", eventId],
         });

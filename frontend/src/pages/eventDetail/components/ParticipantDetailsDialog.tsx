@@ -36,7 +36,18 @@ import VerifiedIcon from "@mui/icons-material/Verified";
 import dayjs from "dayjs";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
-import { useApi } from "@/api.ts";
+import { getErrorMessage, useApi } from "@/api";
+import { queryKeys } from "@/api/events";
+import {
+  assistedCheckin,
+  deleteParticipant,
+  manualCheckin,
+  markTicketDelivered,
+  setParticipantActivated,
+  setParticipantDetached,
+  undoAttendance,
+  unmarkTicketDelivered,
+} from "@/api/participants";
 import AppDialog from "@/components/AppDialog";
 import ImagePreviewDialog from "@/components/ImagePreviewDialog";
 import { useFullScreenDialog } from "@/hooks/useFullScreenDialog";
@@ -95,14 +106,14 @@ export default function ParticipantDetailsDialog({
   const isWalkIn = participant.walkInCode != null;
 
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["participants", eventId] });
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.participants(eventId),
+    });
   };
 
   const deliverMutation = useMutation({
     mutationFn: async () => {
-      await api.post(
-        `/api/events/${eventId}/participants/${participant.id}/ticket/delivery`,
-      );
+      await markTicketDelivered(api, eventId, participant.id);
     },
     onSuccess: () => {
       refresh();
@@ -113,9 +124,7 @@ export default function ParticipantDetailsDialog({
 
   const unmarkDeliveredMutation = useMutation({
     mutationFn: async () => {
-      await api.del(
-        `/api/events/${eventId}/participants/${participant.id}/ticket/delivery`,
-      );
+      await unmarkTicketDelivered(api, eventId, participant.id);
     },
     onSuccess: () => {
       refresh();
@@ -132,9 +141,7 @@ export default function ParticipantDetailsDialog({
 
   const undoCheckinMutation = useMutation({
     mutationFn: async () => {
-      await api.del(
-        `/api/events/${eventId}/participants/${participant.id}/attendance`,
-      );
+      await undoAttendance(api, eventId, participant.id);
     },
     onSuccess: () => {
       refresh();
@@ -149,12 +156,7 @@ export default function ParticipantDetailsDialog({
 
   const checkinMutation = useMutation({
     mutationFn: async () => {
-      const data = await api.post<{
-        success: boolean;
-        detail: { reason?: string } | Record<string, unknown>;
-      }>(`/api/events/${eventId}/checkin/manual`, {
-        participantId: participant.id,
-      });
+      const data = await manualCheckin(api, eventId, participant.id);
       if (!data.success) {
         throw new Error(
           "reason" in data.detail && typeof data.detail.reason === "string"
@@ -176,9 +178,7 @@ export default function ParticipantDetailsDialog({
 
   const assistedMutation = useMutation({
     mutationFn: async () => {
-      await api.post(`/api/events/${eventId}/checkin/assisted`, {
-        participantId: participant.id,
-      });
+      await assistedCheckin(api, eventId, participant.id);
     },
     onSuccess: () => {
       enqueueSnackbar("Confirmation sent to the kiosk", {
@@ -186,21 +186,17 @@ export default function ParticipantDetailsDialog({
       });
       onClose();
     },
-    onError: (err: Error & { status?: number; detail?: unknown }) => {
-      const message =
-        (typeof err.detail === "string" ? err.detail : err.message) ||
-        "Could not send the confirmation to the kiosk.";
-      enqueueSnackbar(message, { variant: "error" });
+    onError: (err: Error) => {
+      enqueueSnackbar(
+        getErrorMessage(err) || "Could not send the confirmation to the kiosk.",
+        { variant: "error" },
+      );
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      if (isWalkIn) {
-        await api.del(`/api/events/${eventId}/walkIn/${participant.id}`);
-      } else {
-        await api.del(`/api/events/${eventId}/participants`, [participant.id]);
-      }
+      await deleteParticipant(api, eventId, participant.id, isWalkIn);
     },
     onSuccess: () => {
       refresh();
@@ -211,10 +207,7 @@ export default function ParticipantDetailsDialog({
 
   const setActivatedMutation = useMutation({
     mutationFn: async (activated: boolean) => {
-      await api.put(
-        `/api/events/${eventId}/participants/${participant.id}/activated`,
-        { activated },
-      );
+      await setParticipantActivated(api, eventId, participant.id, activated);
     },
     onSuccess: () => {
       refresh();
@@ -224,18 +217,15 @@ export default function ParticipantDetailsDialog({
 
   const setDetachedMutation = useMutation({
     mutationFn: async (detached: boolean) => {
-      await api.put(
-        `/api/events/${eventId}/participants/${participant.id}/detached`,
-        { detached },
-      );
+      await setParticipantDetached(api, eventId, participant.id, detached);
     },
     onSuccess: () => {
       refresh();
       setConfirm(null);
     },
-    onError: (err: Error & { status?: number; detail?: unknown }) => {
+    onError: (err: Error) => {
       enqueueSnackbar(
-        (typeof err.detail === "string" ? err.detail : err.message) ||
+        getErrorMessage(err) ||
           "Could not change syncing for this participant.",
         { variant: "error" },
       );

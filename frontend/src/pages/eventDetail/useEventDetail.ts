@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
-import { useApi } from "@/api.ts";
+import { useApi } from "@/api";
 import type { EventItem } from "@/domain/events";
 
 export interface ParticipantItem {
