@@ -59,6 +59,7 @@ export default function PhoneDialPad({
         <Button
           fullWidth
           variant="outlined"
+          aria-label="Delete digit"
           disabled={disabled}
           onClick={() => onBackspace?.()}
           sx={{

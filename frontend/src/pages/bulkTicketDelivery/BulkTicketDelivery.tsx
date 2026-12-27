@@ -243,6 +243,7 @@ export default function BulkTicketDelivery() {
               spacing={1}
             >
               <IconButton
+                aria-label="Previous participant"
                 onClick={handlePrev}
                 disabled={clampedIndex <= 0}
                 size="small"
@@ -258,6 +259,7 @@ export default function BulkTicketDelivery() {
                   : "—"}
               </Typography>
               <IconButton
+                aria-label="Next participant"
                 onClick={handleNext}
                 disabled={clampedIndex >= undeliveredReady.length - 1}
                 size="small"

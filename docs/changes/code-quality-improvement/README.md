@@ -91,7 +91,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [20 — event-error-branch](tasks/20-event-error-branch.md)
 - [x] [21 — logout-boolean](tasks/21-logout-boolean.md)
 - [x] [22 — mutation-onerror](tasks/22-mutation-onerror.md)
-- [ ] [23 — aria-labels](tasks/23-aria-labels.md)
+- [x] [23 — aria-labels](tasks/23-aria-labels.md)
 - [ ] [24 — sheet-cardaction](tasks/24-sheet-cardaction.md)
 - [ ] [25 — virtualize-walkins](tasks/25-virtualize-walkins.md)
 - [ ] [26 — get-error-message](tasks/26-get-error-message.md)
