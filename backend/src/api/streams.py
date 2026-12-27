@@ -1,7 +1,7 @@
+import asyncio
 import logging
-import queue
 import uuid
-from collections.abc import Iterable
+from collections.abc import AsyncIterator
 
 import fastapi
 import fastapi.sse
@@ -18,23 +18,21 @@ router = fastapi.APIRouter(prefix="/events/{event_id}", tags=["Streams"])
 
 
 @router.get("/streams", response_class=fastapi.sse.EventSourceResponse)
-def stream_events(
+async def stream_events(
     event_id: uuid.UUID,
-) -> Iterable[fastapi.sse.ServerSentEvent]:
-    api.utils.check_event_exists(event_id)
+) -> AsyncIterator[fastapi.sse.ServerSentEvent]:
+    await asyncio.to_thread(api.utils.check_event_exists, event_id)
 
-    q: queue.Queue = manager.subscribe(event_id)
+    q: asyncio.Queue = manager.subscribe(event_id)
     try:
         while True:
             try:
-                event = q.get(timeout=15)
+                event = await asyncio.wait_for(q.get(), timeout=15)
                 yield fastapi.sse.ServerSentEvent(data=event.model_dump(by_alias=True))
-            except queue.Empty:
+            except asyncio.TimeoutError:
                 # Heartbeat as a data frame: a comment dispatches nothing, so the
                 # client watchdog saw silence and cut a healthy idle stream.
                 yield fastapi.sse.ServerSentEvent(data={})
-    except GeneratorExit:
-        pass
     finally:
         manager.unsubscribe(event_id, q)
 

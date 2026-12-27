@@ -1,8 +1,8 @@
+import asyncio
 import logging
-import queue
 import secrets
 import uuid
-from collections.abc import Iterable
+from collections.abc import AsyncIterator
 
 import fastapi
 import fastapi.sse
@@ -87,33 +87,34 @@ def delete_companion_session(response: fastapi.Response) -> None:
     "/events/{event_id}/companion/streams",
     response_class=fastapi.sse.EventSourceResponse,
 )
-def companion_streams(
+async def companion_streams(
     event_id: uuid.UUID,
     request: fastapi.Request,
     mode: str = fastapi.Query(..., pattern="^(kiosk|scanner)$"),
-) -> Iterable[fastapi.sse.ServerSentEvent]:
+) -> AsyncIterator[fastapi.sse.ServerSentEvent]:
     # Verify companion auth (raises 401, no login redirect)
-    service.auth.verify_companion_for_event(event_id, request)
+    await asyncio.to_thread(service.auth.verify_companion_for_event, event_id, request)
 
-    q: queue.Queue = manager.subscribe(event_id, mode)
+    q: asyncio.Queue = manager.subscribe(event_id, mode)
     try:
         while True:
             try:
-                event = q.get(timeout=15)
-                if event is None:
-                    # Sentinel from close_all (token rotate): end the stream.
-                    break
-                yield fastapi.sse.ServerSentEvent(data=event.model_dump(by_alias=True))
-            except queue.Empty:
+                event = await asyncio.wait_for(q.get(), timeout=15)
+            except asyncio.TimeoutError:
                 # heartbeat
                 yield fastapi.sse.ServerSentEvent(data="{}")
                 # Re-verify token on heartbeat (catches rotate)
                 try:
-                    service.auth.verify_companion_for_event(event_id, request)
+                    await asyncio.to_thread(
+                        service.auth.verify_companion_for_event, event_id, request
+                    )
                 except fastapi.HTTPException:
                     break
-    except GeneratorExit:
-        pass
+                continue
+            if event is None:
+                # Sentinel from close_all (token rotate): end the stream.
+                break
+            yield fastapi.sse.ServerSentEvent(data=event.model_dump(by_alias=True))
     finally:
         manager.unsubscribe(event_id, q)
 
