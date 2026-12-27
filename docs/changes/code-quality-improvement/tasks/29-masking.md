@@ -22,3 +22,5 @@ Estimate: ~10 changed lines
 
 - Frontend `npm run format` / `format:check` / `lint` / `npx tsc -b` pass; container rebuilt healthy.
 - Browser: participant card renders `a@x.io` as `a***@x.io` and `bad-email` as `***`; the raw values do not appear.
+
+PR: #105
