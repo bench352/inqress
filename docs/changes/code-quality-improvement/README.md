@@ -97,7 +97,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [26 — get-error-message](tasks/26-get-error-message.md)
 - [x] [27 — tap-targets](tasks/27-tap-targets.md)
 - [x] [28 — emptystate-gate](tasks/28-emptystate-gate.md)
-- [ ] [29 — masking](tasks/29-masking.md)
+- [x] [29 — masking](tasks/29-masking.md)
 - [ ] [30 — kiosk-snackbar](tasks/30-kiosk-snackbar.md)
 - [ ] [31 — walkin-message](tasks/31-walkin-message.md)
 - [ ] [32 — error-contract](tasks/32-error-contract.md)
