@@ -29,3 +29,5 @@ Bus coalesces PROGRESS per type+job, flushes at an interval, and lets terminal e
 - Coalescing key is `event_type` per event: `job_registry` guarantees one active job per type per event and `SseEvent` carries no separate job id, so `event_type` uniquely identifies the running job's progress.
 - The flush is a send-time interval gate (`_FLUSH_INTERVAL_SECONDS = 0.5`) that delivers the latest pending frame, with no background thread, per the AGENTS.md sync convention. Terminal PROGRESS and success/error NOTIFICATION always deliver immediately and drop pending, so the final success frame is guaranteed even when intermediate frames coalesce away.
 - Sticky behavior preserved: only a terminal PROGRESS under `UNTIL_TERMINAL` pops sticky (a NOTIFICATION does not), matching tasks 11–12.
+
+PR: #89
