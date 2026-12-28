@@ -132,6 +132,7 @@ export default function AppShell() {
             <IconButton
               color="inherit"
               edge="start"
+              aria-label="Open navigation"
               onClick={() => setMobileOpen(!mobileOpen)}
               sx={{ mr: 2, display: { md: "none" } }}
             >

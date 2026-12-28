@@ -261,6 +261,7 @@ export default function AddParticipantsManually() {
                     <TableCell>
                       <IconButton
                         size="small"
+                        aria-label="Delete participant row"
                         onClick={() => deleteRow(row.key)}
                       >
                         <DeleteIcon fontSize="small" />
