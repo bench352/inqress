@@ -28,3 +28,16 @@ Move every `HTTPException` raise out of services into the API layer; preserve st
 - `uv run mypy src/`
 - Same failing requests (walk-in closed, invalid phone, managed delete, expired session) → byte-identical status, detail and `Retry-After`.
 - `grep -rn "fastapi" backend/src/service/` → no `HTTPException` raises remain in services.
+
+## Verified
+- Backend `uv run ruff format --check src/` (55 files), `uv run ruff check src/`, `uv run mypy src/` all pass.
+- `grep -rn "fastapi" backend/src/service/` → only `Request`/`Response` annotations in `service/auth.py`; no `HTTPException` raises remain in services.
+- Captured 17 failing requests before the change (`/tmp/opencode/t32/baseline.json`) and re-ran the identical script after restart (`/tmp/opencode/t32/after.json`) → `diff` empty. Cases include walk-in closed 403, walk-in missing email 400, invalid phone 422, expired session 401, admit-not-waiting 422, remove-non-walk-in 404, assisted no kiosk 422, managed edit/delete/walk-in-remove 409, 6th walk-in code attempt 429 + `Retry-After: 30`. Status, detail and `Retry-After` are byte-identical.
+- Supplemental probes: `checkin_manual` maps the domain error to `{success: false, detail: {reason: "Event check-in is not active"}}`; `companion/display` and `companion/session` without a valid cookie return 401 `Invalid pairing token`; admin session + event GET 200. Container healthy on the new code.
+
+## Ruling
+- Base `DomainError` maps to 500 so "Could not assign a code." keeps its status; `Validation` maps to 422 by default, and the public walk-in form routes pass `validation_status=400` to keep their original 400s.
+- Companion `accept_walk_in_code_companion`, `get_companion_display` and stream verify/re-verify also translate domain errors even though the spec table only named `_companion_dep`, stream verify and display.
+- One shared `api.utils.http_error(exc)` helper performs the mapping for every route.
+
+PR: #108
