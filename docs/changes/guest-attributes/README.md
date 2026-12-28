@@ -77,7 +77,7 @@ The ticket keeps the QR square, the event, the name, the date, and the instructi
 
 ## Tasks
 
-- [ ] [01 — Schema and values](tasks/01-schema.md)
+- [x] [01 — Schema and values](tasks/01-schema.md)
 - [ ] [02 — Settings page](tasks/02-settings-page.md)
 - [ ] [03 — Import and sync](tasks/03-import-sync.md)
 - [ ] [04 — Edit values](tasks/04-edit-values.md)

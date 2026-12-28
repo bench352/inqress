@@ -8,12 +8,14 @@ from dataclasses import dataclass
 
 import rapidfuzz
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.orm import Session
 
 import config
 import schema.enum
 import schema.orm
 import schema.rest
 import schema.sse
+import service.attributes
 import service.db
 import service.errors
 import service.event_stream
@@ -310,22 +312,20 @@ def _reload(session, participant_id: uuid.UUID) -> schema.orm.Participant:
 
 
 def _managed_by(source: schema.orm.DataSource) -> schema.rest.ManagedBy:
-    overwrites_details = source.tracking == schema.enum.DataSourceTracking.ROW or (
-        source.strategy
-        in (
-            schema.enum.DuplicateStrategy.SMART_MERGE,
-            schema.enum.DuplicateStrategy.OVERWRITE,
-        )
-    )
     return schema.rest.ManagedBy(
-        id=source.id, name=source.name, overwrites_details=overwrites_details
+        id=source.id,
+        name=source.name,
+        overwrites_details=service.attributes.overwrites_details(source),
     )
 
 
 def _to_response(
-    row: schema.orm.Participant, source: schema.orm.DataSource | None = None
+    row: schema.orm.Participant,
+    source: schema.orm.DataSource | None,
+    attributes: list[schema.rest.AttributeValue],
 ) -> schema.rest.ParticipantResponse:
     response = schema.rest.ParticipantResponse.model_validate(row)
+    response.attributes = attributes
     if source is not None:
         response.managed_by = _managed_by(source)
         # Every managed participant carries its real flag: the sync skips a
@@ -335,6 +335,15 @@ def _to_response(
         # Unmanaged participants are never detached.
         response.detached = None
     return response
+
+
+def _to_single_response(
+    session: Session,
+    row: schema.orm.Participant,
+    source: schema.orm.DataSource | None,
+) -> schema.rest.ParticipantResponse:
+    values = service.attributes.values_for(session, [row.id])
+    return _to_response(row, source, values.get(row.id, []))
 
 
 def _managed_source(
@@ -357,7 +366,11 @@ def list_participants(event_id: uuid.UUID) -> list[schema.rest.ParticipantRespon
             .where(schema.orm.Participant.event_id == event_id)
             .order_by(schema.orm.Participant.name)
         )
-        return [_to_response(row, source) for row, source in result.all()]
+        rows = result.all()
+        values = service.attributes.values_for(session, [row.id for row, _ in rows])
+        return [
+            _to_response(row, source, values.get(row.id, [])) for row, source in rows
+        ]
 
 
 def get_participant(
@@ -377,7 +390,7 @@ def get_participant(
             )
         )
         row = result.first()
-        return _to_response(*row) if row else None
+        return _to_single_response(session, *row) if row else None
 
 
 def update_participant(
@@ -431,7 +444,11 @@ def update_participant(
             .returning(schema.orm.Participant)
         )
         row = result.scalars().first()
-        return _to_response(row, _managed_source(session, row)) if row else None
+        return (
+            _to_single_response(session, row, _managed_source(session, row))
+            if row
+            else None
+        )
 
 
 def notify_participant_changed(
@@ -494,7 +511,11 @@ def set_participant_activated(
             .returning(schema.orm.Participant)
         )
         row = result.scalars().first()
-        return _to_response(row, _managed_source(session, row)) if row else None
+        return (
+            _to_single_response(session, row, _managed_source(session, row))
+            if row
+            else None
+        )
 
 
 def set_participant_detached(
@@ -524,7 +545,8 @@ def set_participant_detached(
             if link is None:
                 raise DetachNotAllowed
         row.detached = detached
-        return _to_response(row, source)
+        session.flush()
+        return _to_single_response(session, row, source)
 
 
 def bulk_delete(
@@ -684,7 +706,9 @@ def apply_participant_rows(
                         )
                         if field_changed:
                             row = _reload(session, dup.id)
-                            response = _to_response(row, _managed_source(session, row))
+                            response = _to_single_response(
+                                session, row, _managed_source(session, row)
+                            )
                             overwritten.append(response)
                             index.put(response.id, response)
                             _report("overwritten")
@@ -701,7 +725,9 @@ def apply_participant_rows(
                         )
                         if field_changed:
                             row = _reload(session, dup.id)
-                            response = _to_response(row, _managed_source(session, row))
+                            response = _to_single_response(
+                                session, row, _managed_source(session, row)
+                            )
                             merged.append(response)
                             index.put(response.id, response)
                             _report("merged")
@@ -743,8 +769,9 @@ def apply_participant_rows(
                         )
                         .returning(schema.orm.Participant)
                     )
-                    response = schema.rest.ParticipantResponse.model_validate(
-                        db_result.scalars().one()
+                    row = db_result.scalars().one()
+                    response = _to_single_response(
+                        session, row, _managed_source(session, row)
                     )
                     created.append(response)
                     index.put(response.id, response)

@@ -3,9 +3,12 @@ import uuid
 import fastapi
 import fastapi.responses
 
+import api.utils
 import schema.rest
 import schema.sse
+import service.attributes
 import service.companion_stream
+import service.errors
 import service.events
 import service.filenames
 import service.job_registry
@@ -77,6 +80,25 @@ def delete_event(event_id: uuid.UUID) -> schema.rest.EventResponse:
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
     return deleted_event
+
+
+@router.get("/{event_id}/attributes")
+def list_event_attributes(
+    event_id: uuid.UUID,
+) -> list[schema.rest.AttributeDefinition]:
+    api.utils.check_event_exists(event_id)
+    return service.attributes.list_attributes(event_id)
+
+
+@router.put("/{event_id}/attributes")
+def replace_event_attributes(
+    event_id: uuid.UUID, payload: schema.rest.AttributesPut
+) -> list[schema.rest.AttributeDefinition]:
+    api.utils.check_event_exists(event_id)
+    try:
+        return service.attributes.replace_attributes(event_id, payload)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
 
 
 @router.get("/{event_id}/emailTemplate")

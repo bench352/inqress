@@ -251,6 +251,70 @@ class DataSourceRow(Base):
     data_source: Mapped["DataSource"] = relationship(back_populates="rows")
 
 
+class EventAttribute(Base):
+    __tablename__ = "event_attribute"
+    __table_args__ = (
+        sqlalchemy.UniqueConstraint(
+            "event_id", "name", name="uq_event_attribute_event_name"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(sqlalchemy.Uuid, primary_key=True)
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        sqlalchemy.Uuid,
+        sqlalchemy.ForeignKey("event.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
+    position: Mapped[int] = mapped_column(sqlalchemy.Integer, nullable=False)
+    show_on_ticket: Mapped[bool] = mapped_column(
+        sqlalchemy.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sqlalchemy.false(),
+    )
+    show_at_checkin: Mapped[bool] = mapped_column(
+        sqlalchemy.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sqlalchemy.false(),
+    )
+
+
+class ParticipantAttribute(Base):
+    __tablename__ = "participant_attribute"
+
+    participant_id: Mapped[uuid.UUID] = mapped_column(
+        sqlalchemy.Uuid,
+        sqlalchemy.ForeignKey("participant.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    attribute_id: Mapped[uuid.UUID] = mapped_column(
+        sqlalchemy.Uuid,
+        sqlalchemy.ForeignKey("event_attribute.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    value: Mapped[str] = mapped_column(
+        sqlalchemy.String(200), nullable=False, default="", server_default=""
+    )
+
+
+class DataSourceAttribute(Base):
+    __tablename__ = "data_source_attribute"
+
+    data_source_id: Mapped[uuid.UUID] = mapped_column(
+        sqlalchemy.Uuid,
+        sqlalchemy.ForeignKey("data_source.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    attribute_id: Mapped[uuid.UUID] = mapped_column(
+        sqlalchemy.Uuid,
+        sqlalchemy.ForeignKey("event_attribute.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    column_name: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
+
+
 class AdminSession(Base):
     __tablename__ = "admin_session"
 

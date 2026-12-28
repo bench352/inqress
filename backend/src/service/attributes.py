@@ -1,0 +1,201 @@
+import typing
+import uuid
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+import schema.enum
+import schema.orm
+import schema.rest
+import service.db
+import service.errors
+
+MAX_TICKET_MARKS = 4
+MAX_CHECKIN_MARKS = 4
+
+
+def overwrites_details(source: schema.orm.DataSource | None) -> bool:
+    if source is None:
+        return False
+    return source.tracking == schema.enum.DataSourceTracking.ROW or (
+        source.strategy
+        in (
+            schema.enum.DuplicateStrategy.SMART_MERGE,
+            schema.enum.DuplicateStrategy.OVERWRITE,
+        )
+    )
+
+
+def _to_definition(
+    row: schema.orm.EventAttribute,
+) -> schema.rest.AttributeDefinition:
+    return schema.rest.AttributeDefinition(
+        id=row.id,
+        name=row.name,
+        position=row.position,
+        show_on_ticket=row.show_on_ticket,
+        show_at_checkin=row.show_at_checkin,
+    )
+
+
+def list_attributes(event_id: uuid.UUID) -> list[schema.rest.AttributeDefinition]:
+    with service.db.get_session() as session:
+        rows = (
+            session.execute(
+                select(schema.orm.EventAttribute)
+                .where(schema.orm.EventAttribute.event_id == event_id)
+                .order_by(schema.orm.EventAttribute.position)
+            )
+            .scalars()
+            .all()
+        )
+        return [_to_definition(row) for row in rows]
+
+
+def replace_attributes(
+    event_id: uuid.UUID, payload: schema.rest.AttributesPut
+) -> list[schema.rest.AttributeDefinition]:
+    definitions: list[tuple[schema.rest.AttributeDefinition, str]] = []
+    seen_names: set[str] = set()
+    for item in payload.attributes:
+        name = item.name.strip()
+        if not name:
+            raise service.errors.Validation("Attribute name is required")
+        key = name.casefold()
+        if key in seen_names:
+            raise service.errors.Validation(f"Duplicate attribute name: {name}")
+        seen_names.add(key)
+        definitions.append((item, name))
+    if sum(1 for item, _ in definitions if item.show_on_ticket) > MAX_TICKET_MARKS:
+        raise service.errors.Validation(
+            f"At most {MAX_TICKET_MARKS} attributes can show on the ticket"
+        )
+    if sum(1 for item, _ in definitions if item.show_at_checkin) > MAX_CHECKIN_MARKS:
+        raise service.errors.Validation(
+            f"At most {MAX_CHECKIN_MARKS} attributes can show at check-in"
+        )
+
+    with service.db.get_session() as session:
+        existing = {
+            row.id: row
+            for row in session.execute(
+                select(schema.orm.EventAttribute).where(
+                    schema.orm.EventAttribute.event_id == event_id
+                )
+            ).scalars()
+        }
+        keep_ids: set[uuid.UUID] = set()
+        for item, _ in definitions:
+            if item.id is None:
+                continue
+            if item.id not in existing:
+                raise service.errors.Validation("Unknown attribute")
+            keep_ids.add(item.id)
+        removed_ids = [id for id in existing if id not in keep_ids]
+        if removed_ids:
+            session.execute(
+                delete(schema.orm.EventAttribute).where(
+                    schema.orm.EventAttribute.id.in_(removed_ids)
+                )
+            )
+            session.flush()
+
+        for position, (item, name) in enumerate(definitions):
+            if item.id is not None:
+                row = existing[item.id]
+                row.name = name
+                row.position = position
+                row.show_on_ticket = item.show_on_ticket
+                row.show_at_checkin = item.show_at_checkin
+            else:
+                session.add(
+                    schema.orm.EventAttribute(
+                        id=uuid.uuid4(),
+                        event_id=event_id,
+                        name=name,
+                        position=position,
+                        show_on_ticket=item.show_on_ticket,
+                        show_at_checkin=item.show_at_checkin,
+                    )
+                )
+        session.flush()
+        rows = (
+            session.execute(
+                select(schema.orm.EventAttribute)
+                .where(schema.orm.EventAttribute.event_id == event_id)
+                .order_by(schema.orm.EventAttribute.position)
+            )
+            .scalars()
+            .all()
+        )
+        return [_to_definition(row) for row in rows]
+
+
+def values_for(
+    session: Session, participant_ids: typing.Iterable[uuid.UUID]
+) -> dict[uuid.UUID, list[schema.rest.AttributeValue]]:
+    ids = list(participant_ids)
+    if not ids:
+        return {}
+    participants = session.execute(
+        select(schema.orm.Participant, schema.orm.DataSource)
+        .outerjoin(
+            schema.orm.DataSource,
+            schema.orm.Participant.managed_by_data_source_id
+            == schema.orm.DataSource.id,
+        )
+        .where(schema.orm.Participant.id.in_(ids))
+    ).all()
+    if not participants:
+        return {}
+
+    event_ids = {participant.event_id for participant, _ in participants}
+    definitions: dict[uuid.UUID, list[schema.orm.EventAttribute]] = {}
+    for attribute in session.execute(
+        select(schema.orm.EventAttribute)
+        .where(schema.orm.EventAttribute.event_id.in_(event_ids))
+        .order_by(schema.orm.EventAttribute.position)
+    ).scalars():
+        definitions.setdefault(attribute.event_id, []).append(attribute)
+
+    stored = {
+        (participant_id, attribute_id): value
+        for participant_id, attribute_id, value in session.execute(
+            select(
+                schema.orm.ParticipantAttribute.participant_id,
+                schema.orm.ParticipantAttribute.attribute_id,
+                schema.orm.ParticipantAttribute.value,
+            ).where(schema.orm.ParticipantAttribute.participant_id.in_(ids))
+        )
+    }
+
+    source_ids = {source.id for _, source in participants if source is not None}
+    mapped: dict[uuid.UUID, set[uuid.UUID]] = {}
+    if source_ids:
+        for source_id, attribute_id in session.execute(
+            select(
+                schema.orm.DataSourceAttribute.data_source_id,
+                schema.orm.DataSourceAttribute.attribute_id,
+            ).where(schema.orm.DataSourceAttribute.data_source_id.in_(source_ids))
+        ):
+            mapped.setdefault(source_id, set()).add(attribute_id)
+
+    result: dict[uuid.UUID, list[schema.rest.AttributeValue]] = {}
+    for participant, source in participants:
+        locked_ids = (
+            mapped.get(source.id, set())
+            if source is not None
+            and overwrites_details(source)
+            and not participant.detached
+            else set()
+        )
+        result[participant.id] = [
+            schema.rest.AttributeValue(
+                id=attribute.id,
+                name=attribute.name,
+                value=stored.get((participant.id, attribute.id), ""),
+                locked=attribute.id in locked_ids,
+            )
+            for attribute in definitions.get(participant.event_id, [])
+        ]
+    return result

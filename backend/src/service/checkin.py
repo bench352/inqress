@@ -319,7 +319,7 @@ def checkin_by_phone(
 
         if len(participants) > 1:
             conflicting = [
-                schema.rest.ParticipantResponse.model_validate(p) for p in participants
+                schema.rest.ConflictParticipant.model_validate(p) for p in participants
             ]
             return schema.rest.CheckinResponse(
                 success=False,
@@ -366,7 +366,7 @@ def checkin_by_email(event_id: uuid.UUID, email: str) -> schema.rest.CheckinResp
 
         if len(participants) > 1:
             conflicting = [
-                schema.rest.ParticipantResponse.model_validate(p) for p in participants
+                schema.rest.ConflictParticipant.model_validate(p) for p in participants
             ]
             return schema.rest.CheckinResponse(
                 success=False,
