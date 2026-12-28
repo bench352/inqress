@@ -78,7 +78,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [07 — batch-qr](tasks/07-batch-qr.md)
 - [x] [08 — apscheduler-setup](tasks/08-apscheduler-setup.md)
 - [x] [09 — poller-to-scheduler](tasks/09-poller-to-scheduler.md)
-- [ ] [10 — cleanup-to-scheduler](tasks/10-cleanup-to-scheduler.md)
+- [x] [10 — cleanup-to-scheduler](tasks/10-cleanup-to-scheduler.md)
 - [ ] [11 — eventbus-merge](tasks/11-eventbus-merge.md)
 - [ ] [12 — async-sse](tasks/12-async-sse.md)
 - [ ] [13 — progress-coalescing](tasks/13-progress-coalescing.md)

@@ -6,6 +6,7 @@ import uuid
 
 import schema.rest
 import schema.sse
+import service.scheduler
 
 logger = logging.getLogger(__name__)
 
@@ -89,9 +90,13 @@ class EventStreamManager:
         )
         with self._lock:
             self._results[result_id] = (expiry, data)
-        threading.Timer(
-            ttl_minutes * 60, self._cleanup_result, args=(result_id,)
-        ).start()
+        service.scheduler.add_job(
+            self._cleanup_result,
+            "date",
+            run_date=expiry,
+            args=(result_id,),
+            id=f"result-{result_id}",
+        )
 
     def get_result(self, result_id: uuid.UUID) -> schema.rest.BulkCreateResponse | None:
         with self._lock:

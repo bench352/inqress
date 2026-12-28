@@ -13,6 +13,7 @@ import openpyxl
 
 import config
 import schema.rest
+import service.scheduler
 
 CacheEntry = tuple[dict[str, tuple[list[str], list[list[str]], int]], datetime.datetime]
 _cache: dict[uuid.UUID, CacheEntry] = {}
@@ -137,7 +138,9 @@ def store_workbook(
     expiry = datetime.datetime.now(datetime.timezone.utc) + _CACHE_TTL
     with _cache_lock:
         _cache[task_id] = (workbook, expiry)
-    threading.Timer(_CACHE_TTL.total_seconds(), _cleanup, args=(task_id,)).start()
+    service.scheduler.add_job(
+        _cleanup, "date", run_date=expiry, args=(task_id,), id=f"workbook-{task_id}"
+    )
     return task_id
 
 
