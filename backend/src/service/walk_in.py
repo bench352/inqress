@@ -146,7 +146,7 @@ def create_signup(
             _reject(fastapi.status.HTTP_403_FORBIDDEN, "This form is closed.")
         # shortcut: two submits of the same email in one moment can both insert, upgrade with a unique index if that shows up
         if _duplicate(session, event_id, email, raw_phone, phone_info):
-            _reject(fastapi.status.HTTP_409_CONFLICT, "Please see reception.")
+            _reject(fastapi.status.HTTP_409_CONFLICT, "Please ask reception for help.")
 
         country_code, phone = phone_info if phone_info else (None, None)
         participant_id = uuid.uuid4()

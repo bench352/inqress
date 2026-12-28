@@ -19,3 +19,11 @@ The duplicate walk-in rejection uses a friendly 30-character message that fits t
 - `cd backend && uv run mypy src/`
 - Submit a duplicate email on the public form → the full string shows.
 - The kiosk error slot shows the message on one line (~33-char slot).
+
+## Verified
+- Backend `uv run ruff format src/` (54 unchanged), `uv run ruff format --check src/`, `uv run ruff check src/` (all passed), `uv run mypy src/` (54 files success). Container synced healthy.
+- API: POST /api/walkIn/{event_id} first submit → 200 `{eventName, code}`; duplicate email → 409 `{detail:"Please ask reception for help."}`.
+- Browser: public form /walk-in/70bfb993… duplicate submit → POST 409 and the page shows `Please ask reception for help.`.
+- Kiosk error slot: 30-char message measured at the slot width (360 px, Roboto Condensed 700 24 px, line-height 1.3) → 1 line, 343.3 px wide × 31.19 px tall (old 21-char "Please see reception." also 1 line).
+
+PR: #107

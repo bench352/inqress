@@ -24,7 +24,7 @@ A guest can submit the form and see the 6-digit code.
 - Frontend: `npm run lint`, `npx tsc -b`. Backend: `uv run ruff check src/`, `uv run mypy src/`.
 - Submit a name and an email. The form page shows six digits and the two steps.
 - Refresh in this tab. The same code shows.
-- Submit the same email again. The form says to see reception.
+- Submit the same email again. The form says "Please ask reception for help."
 - Turn the switch off. The form shows its closed state and a Refresh button.
 
 Security: the public response has no ticket token and no companion token.
