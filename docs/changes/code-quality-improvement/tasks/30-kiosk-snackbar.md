@@ -17,3 +17,10 @@ The guest kiosk never shows the operator admin-logout snackbar; the scanner keep
 - `cd frontend && npx tsc -b`
 - Open the kiosk with an admin session present → no admin snackbar appears; the session is still logged out.
 - Open the scanner with an admin session present → the alert still appears.
+
+## Verified
+
+- Frontend `npm run format` / `format:check` / `lint` / `npx tsc -b` pass; container rebuilt healthy.
+- Browser: kiosk opened with an admin session present → the admin session is cleared (GET /api/auth/session returns 401) with no admin snackbar; scanner opened with an admin session present → "Admin session has been logged out for security." still appears.
+
+PR: #106

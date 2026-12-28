@@ -28,7 +28,6 @@ import {
   type CheckinResponse,
   type WalkInGuest,
 } from "./kiosk/types";
-import CompanionAdminSessionAlert from "./CompanionAdminSessionAlert";
 import useClearAdminSession from "./useClearAdminSession";
 import BatteryIndicator, { LowBatteryAlert } from "./BatteryIndicator";
 import useBattery, { type BatteryState, batteryAlertOpen } from "./useBattery";
@@ -315,7 +314,7 @@ export default function CompanionKiosk() {
 
   // A kiosk shares the browser with the admin pages; leaving the admin signed
   // in would expose the admin section to whoever walks up to the device.
-  const { cleared: adminCleared } = useClearAdminSession();
+  useClearAdminSession();
 
   const battery = useBattery();
   // The only thing that pauses the booth: the card is modal, the scan notice is not.
@@ -848,7 +847,6 @@ export default function CompanionKiosk() {
           <Box sx={{ height: "100dvh" }}>
             <WalkInWait guest={waitingGuest} imageUrl={waitingImageUrl} />
           </Box>
-          <CompanionAdminSessionAlert show={adminCleared} />
         </>
       );
     }
@@ -868,7 +866,6 @@ export default function CompanionKiosk() {
             onUnpaired={handleUnpaired}
             paused={batteryOpen}
           />
-          <CompanionAdminSessionAlert show={adminCleared} />
         </>
       );
     }
@@ -924,8 +921,6 @@ export default function CompanionKiosk() {
             paused={batteryOpen}
           />
         )}
-
-        <CompanionAdminSessionAlert show={adminCleared} />
       </Box>
     );
   };
