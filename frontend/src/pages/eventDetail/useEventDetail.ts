@@ -86,6 +86,7 @@ export function useEventDetail(eventId: string) {
     event: eventQuery.data,
     isEventLoading: eventQuery.isLoading,
     eventError: eventQuery.error,
+    refetchEvent: eventQuery.refetch,
     participants,
     attended,
     isParticipantsLoading: participantsQuery.isLoading,
