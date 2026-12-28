@@ -19,7 +19,7 @@ import {
 import CropOriginalIcon from "@mui/icons-material/CropOriginal";
 import RoomPreferencesOutlinedIcon from "@mui/icons-material/RoomPreferencesOutlined";
 import DatasetLinkedIcon from "@mui/icons-material/DatasetLinked";
-import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
+import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import DownloadIcon from "@mui/icons-material/Download";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -197,11 +197,11 @@ export default function EventSettings() {
             }
           >
             <ListItemIcon>
-              <LabelOutlinedIcon />
+              <LocalOfferOutlinedIcon />
             </ListItemIcon>
             <ListItemText
-              primary="Guest attributes"
-              secondary="Choose what appears on the ticket and at check-in."
+              primary="Additional attributes"
+              secondary="Saved with each guest. Optionally shown on the ticket or at check-in."
             />
           </ListItemButton>
           <ListItemButton

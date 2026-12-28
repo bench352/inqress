@@ -22,6 +22,7 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
+import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
@@ -53,6 +54,7 @@ import {
 } from "@/api/attributes";
 import { getEvent, queryKeys } from "@/api/events";
 import PageHeader from "@/components/PageHeader";
+import SectionHeading from "@/components/SectionHeading";
 
 const MARK_CAP = 4;
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -108,7 +110,7 @@ export default function GuestAttributes() {
   if (attributesQuery.isError) {
     return (
       <Stack spacing={2}>
-        <PageHeader title="Guest attributes" onBack={back} />
+        <PageHeader title="Additional attributes" onBack={back} />
         <Alert
           severity="error"
           action={
@@ -121,7 +123,7 @@ export default function GuestAttributes() {
             </Button>
           }
         >
-          Could not load guest attributes.
+          Could not load additional attributes.
         </Alert>
       </Stack>
     );
@@ -132,10 +134,17 @@ export default function GuestAttributes() {
   return (
     <Stack spacing={2}>
       <PageHeader
-        title="Guest attributes"
+        title="Additional attributes"
         subtitle={eventQuery.data?.name}
         onBack={back}
       />
+      <SectionHeading icon={<LocalOfferOutlinedIcon />}>
+        Additional attributes
+      </SectionHeading>
+      <Typography variant="body2" color="textSecondary">
+        Additional information to be saved alongside guest registration. Can be
+        optionally presented on guest's ticket or during check in.
+      </Typography>
       <AttributesForm
         eventId={eventId}
         initial={attributesQuery.data.map(toRow)}
@@ -303,12 +312,12 @@ function AttributesForm({
         }}
         onDragEnd={onDragEnd}
       >
-        <Table size="small" sx={{ tableLayout: "fixed" }}>
+        <Table size="small">
           <TableHead>
             <TableRow>
               <TableCell>Attribute</TableCell>
               <TableCell sx={markCellSx}>Ticket</TableCell>
-              <TableCell sx={markCellSx}>Door</TableCell>
+              <TableCell sx={markCellSx}>Check-in</TableCell>
               <TableCell sx={iconCellSx} />
               <TableCell sx={iconCellSx} />
             </TableRow>
@@ -413,8 +422,8 @@ function AttributesForm({
   );
 }
 
-const markCellSx = { width: 64, px: 0, textAlign: "center" } as const;
-const iconCellSx = { width: 44, px: 0 } as const;
+const markCellSx = { width: "1%", whiteSpace: "nowrap", px: 0.5 } as const;
+const iconCellSx = { width: "1%", whiteSpace: "nowrap", px: 0.5 } as const;
 
 function AttributeRow({
   row,
@@ -481,7 +490,6 @@ function AttributeRow({
             event.preventDefault();
             event.currentTarget.blur();
           }}
-          sx={{ "& .MuiOutlinedInput-root": { height: 48 } }}
           slotProps={{
             htmlInput: { maxLength: 40, "aria-label": "Attribute name" },
           }}
@@ -490,6 +498,7 @@ function AttributeRow({
       <TableCell sx={markCellSx}>
         <ToggleButton
           value="ticket"
+          size="small"
           selected={row.showOnTicket}
           color="primary"
           disabled={ticketLocked}
@@ -507,6 +516,7 @@ function AttributeRow({
       <TableCell sx={markCellSx}>
         <ToggleButton
           value="checkin"
+          size="small"
           selected={row.showAtCheckin}
           color="primary"
           disabled={checkinLocked}
@@ -526,6 +536,7 @@ function AttributeRow({
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
+          size="small"
           aria-label={`Reorder ${name}`}
           sx={{ touchAction: "none" }}
           onKeyDown={(event) => {
@@ -540,6 +551,7 @@ function AttributeRow({
       </TableCell>
       <TableCell sx={iconCellSx}>
         <IconButton
+          size="small"
           aria-label={`Actions for ${name}`}
           onClick={(event) => onOpenMenu(event.currentTarget)}
         >
