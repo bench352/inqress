@@ -28,6 +28,7 @@ import CompanionAdminSessionAlert from "./CompanionAdminSessionAlert";
 import useClearAdminSession from "./useClearAdminSession";
 import BatteryIndicator, { LowBatteryAlert } from "./BatteryIndicator";
 import useBattery, { type BatteryState, batteryAlertOpen } from "./useBattery";
+import useStreamWatchdog from "./useStreamWatchdog";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 
 const CAMERA_KEY = "settings.webcamDeviceId";
@@ -204,13 +205,24 @@ export default function CompanionScanner() {
     }
   }, [api, eventId, pauseScanner]);
 
+  const connectRef = useRef<() => void>(() => {});
+  const markSeen = useStreamWatchdog(
+    () => connectRef.current(),
+    () => setStatus("lost"),
+    !unpaired,
+  );
+
   const connect = useCallback(() => {
     esRef.current?.close();
     const url = `${import.meta.env.VITE_BACKEND_API_URL ?? ""}/api/events/${eventId}/companion/streams?mode=scanner`;
     const es = new EventSource(url, { withCredentials: true });
     esRef.current = es;
+    markSeen();
 
-    es.onopen = () => setStatus("connected");
+    es.onopen = () => {
+      markSeen();
+      setStatus("connected");
+    };
     es.onerror = () => {
       setStatus("lost");
       void loadDisplay().then((paired) => {
@@ -218,6 +230,7 @@ export default function CompanionScanner() {
       });
     };
     es.onmessage = (ev) => {
+      markSeen();
       try {
         const parsed = JSON.parse(ev.data);
         if (
@@ -241,7 +254,10 @@ export default function CompanionScanner() {
         // ignore malformed events
       }
     };
-  }, [eventId, loadDisplay, pauseScanner]);
+  }, [eventId, loadDisplay, pauseScanner, markSeen]);
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   // A handheld shares the browser with the admin pages; leaving the admin
   // signed in would expose the admin section to whoever picks it up.

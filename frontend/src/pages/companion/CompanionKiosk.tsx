@@ -33,6 +33,7 @@ import useClearAdminSession from "./useClearAdminSession";
 import BatteryIndicator, { LowBatteryAlert } from "./BatteryIndicator";
 import useBattery, { type BatteryState, batteryAlertOpen } from "./useBattery";
 import { useKioskTheme } from "./kiosk/kioskStyles";
+import useStreamWatchdog from "./useStreamWatchdog";
 
 interface Display {
   eventName: string;
@@ -199,7 +200,12 @@ export default function CompanionKiosk() {
   // each request, even for the same guest.
   const [confirmSeq, setConfirmSeq] = useState(0);
   const esRef = useRef<EventSource | null>(null);
-  const watchdogRef = useRef<number | null>(null);
+  const connectRef = useRef<() => void>(() => {});
+  const markSeen = useStreamWatchdog(
+    () => connectRef.current(),
+    () => setStreamStatus("lost"),
+    !unpaired,
+  );
   const dialogRef = useRef<DialogKind>(null);
   const displayRef = useRef<Display | null>(null);
   const pendingConfirmRef = useRef<typeof pendingConfirm>(null);
@@ -565,11 +571,6 @@ export default function CompanionKiosk() {
     // connect companion stream (mode=kiosk)
     const url = `${import.meta.env.VITE_BACKEND_API_URL ?? ""}/api/events/${eventId}/companion/streams?mode=kiosk`;
 
-    // onerror only fires when the socket actually closes. A middlebox that
-    // holds the connection half-open (a captive portal, or docker's userland
-    // proxy in dev) keeps the browser fooled forever, so treat 35s without a
-    // heartbeat as lost. The server emits one every 15s.
-    let lastSeen = Date.now();
     let es: EventSource | null = null;
     let stopped = false;
 
@@ -578,10 +579,10 @@ export default function CompanionKiosk() {
       const next = new EventSource(url, { withCredentials: true });
       es = next;
       esRef.current = next;
-      lastSeen = Date.now();
+      markSeen();
 
       next.onopen = () => {
-        lastSeen = Date.now();
+        markSeen();
         setStreamStatus("connected");
         // Reconcile against the server: a refresh or reconnect mid-wait restores
         // the wait screen instead of orphaning the guest's waiting flag.
@@ -608,7 +609,7 @@ export default function CompanionKiosk() {
           });
       };
       next.onerror = () => {
-        lastSeen = Date.now();
+        markSeen();
         setStreamStatus("lost");
         if (stopped) return;
         // Rotate closes the stream. The browser hides the status code, so
@@ -622,16 +623,12 @@ export default function CompanionKiosk() {
             // the one whose handler is running.
             esRef.current?.close();
             next.close();
-            if (watchdogRef.current !== null) {
-              window.clearInterval(watchdogRef.current);
-              watchdogRef.current = null;
-            }
             setUnpaired(true);
           });
       };
 
       next.onmessage = (ev) => {
-        lastSeen = Date.now();
+        markSeen();
         try {
           const parsed = JSON.parse(ev.data);
           if (
@@ -762,25 +759,15 @@ export default function CompanionKiosk() {
         }
       };
     };
+    connectRef.current = connect;
 
     connect();
-    watchdogRef.current = window.setInterval(() => {
-      if (Date.now() - lastSeen > 35000) {
-        setStreamStatus("lost");
-        // A half-open socket never errors on its own, so force a fresh
-        // attempt instead of waiting for the browser to notice.
-        connect();
-      }
-    }, 5000);
 
     return () => {
       stopped = true;
       es?.close();
-      if (watchdogRef.current !== null) {
-        window.clearInterval(watchdogRef.current);
-      }
     };
-  }, [eventId, api, presentAttendance, clearWaitingGuest]);
+  }, [eventId, api, presentAttendance, clearWaitingGuest, markSeen]);
 
   const renderScreen = () => {
     if (unpaired) {
