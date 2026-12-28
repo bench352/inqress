@@ -89,7 +89,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [18 — stoppedref-fix](tasks/18-stoppedref-fix.md)
 - [x] [19 — camera-gate](tasks/19-camera-gate.md)
 - [x] [20 — event-error-branch](tasks/20-event-error-branch.md)
-- [ ] [21 — logout-boolean](tasks/21-logout-boolean.md)
+- [x] [21 — logout-boolean](tasks/21-logout-boolean.md)
 - [ ] [22 — mutation-onerror](tasks/22-mutation-onerror.md)
 - [ ] [23 — aria-labels](tasks/23-aria-labels.md)
 - [ ] [24 — sheet-cardaction](tasks/24-sheet-cardaction.md)

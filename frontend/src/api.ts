@@ -14,6 +14,18 @@ export async function sessionStatus(): Promise<number | null> {
   }
 }
 
+export async function logout(): Promise<boolean> {
+  try {
+    const res = await fetch(`${apiUrl}/api/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export class ApiError extends Error {
   status: number;
   detail: unknown;

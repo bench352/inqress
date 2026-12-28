@@ -315,7 +315,7 @@ export default function CompanionKiosk() {
 
   // A kiosk shares the browser with the admin pages; leaving the admin signed
   // in would expose the admin section to whoever walks up to the device.
-  const adminCleared = useClearAdminSession();
+  const { cleared: adminCleared } = useClearAdminSession();
 
   const battery = useBattery();
   // The only thing that pauses the booth: the card is modal, the scan notice is not.
