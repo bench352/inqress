@@ -1,4 +1,5 @@
 import datetime
+import functools
 import logging
 import math
 import time
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 _FUZZY_THRESHOLD = 85
 
 
+@functools.lru_cache(maxsize=4096)
 def _parse_phone(raw_phone: str | None, default_region: str) -> tuple[str, str] | None:
     if not raw_phone:
         return None
@@ -37,20 +39,6 @@ def _parse_phone(raw_phone: str | None, default_region: str) -> tuple[str, str] 
     phone = str(parsed.national_number)
     country_code = f"+{parsed.country_code}"
     return country_code, phone
-
-
-def _name_relation(
-    name1: str, name2: str, name_match_mode: schema.enum.NameMatchMode
-) -> str:
-    n1 = name1.strip().lower()
-    n2 = name2.strip().lower()
-    if n1 == n2:
-        return "exact"
-    if name_match_mode is schema.enum.NameMatchMode.FUZZY:
-        score = rapidfuzz.fuzz.token_sort_ratio(n1, n2)
-        if score >= _FUZZY_THRESHOLD:
-            return "fuzzy"
-    return "none"
 
 
 def _text(value: str | None) -> str | None:
@@ -89,9 +77,66 @@ def _contact_keys(
     )
 
 
+class _NameIndex:
+    """Normalized-name lookup over the freshest participant values.
+
+    EXACT mode resolves candidates from a name dict; FUZZY mode scores a
+    precomputed lowercase name list. put() keeps both indexes current as rows
+    are created or rewritten, so the row loop never rebuilds them.
+    """
+
+    def __init__(self, rows: typing.Sequence[ExistingParticipant]) -> None:
+        self.by_id: dict[uuid.UUID, ExistingParticipant] = {}
+        self._name_ids: dict[str, list[uuid.UUID]] = {}
+        self._fuzzy_ids: list[uuid.UUID] = []
+        self._fuzzy_names: list[str] = []
+        self._pos: dict[uuid.UUID, int] = {}
+        for row in rows:
+            self.put(row.id, row)
+
+    def put(self, pid: uuid.UUID, row: ExistingParticipant) -> None:
+        self.by_id[pid] = row
+        name = row.name.strip().lower()
+        if pid in self._pos:
+            pos = self._pos[pid]
+            old = self._fuzzy_names[pos]
+            if old == name:
+                return
+            self._name_ids[old].remove(pid)
+            self._fuzzy_names[pos] = name
+        else:
+            self._pos[pid] = len(self._fuzzy_ids)
+            self._fuzzy_ids.append(pid)
+            self._fuzzy_names.append(name)
+        self._name_ids.setdefault(name, []).append(pid)
+
+    def candidates(
+        self, new_name: str, name_match_mode: schema.enum.NameMatchMode
+    ) -> list[tuple[ExistingParticipant, str]]:
+        query = new_name.strip().lower()
+        if name_match_mode is schema.enum.NameMatchMode.EXACT:
+            return [(self.by_id[i], "exact") for i in self._name_ids.get(query, [])]
+        # extract (not extractOne): every above-threshold name can join `sure`
+        # or an ambiguity, so the full candidate set must survive.
+        hits = rapidfuzz.process.extract(
+            query,
+            self._fuzzy_names,
+            scorer=rapidfuzz.fuzz.token_sort_ratio,
+            score_cutoff=_FUZZY_THRESHOLD,
+            limit=None,
+        )
+        return [
+            (
+                self.by_id[self._fuzzy_ids[idx]],
+                "exact" if self._fuzzy_names[idx] == query else "fuzzy",
+            )
+            for _choice, _score, idx in hits
+        ]
+
+
 def _find_match(
     new_p: schema.rest.ParticipantCreate,
-    existing_rows: list[ExistingParticipant],
+    candidates: list[tuple[ExistingParticipant, str]],
     name_match_mode: schema.enum.NameMatchMode,
     default_region: str,
 ) -> _Match | None | str:
@@ -100,12 +145,9 @@ def _find_match(
     exact_unconfirmed: list[ExistingParticipant] = []
     exact_holders: list[ExistingParticipant] = []
 
-    for existing in existing_rows:
-        relation = _name_relation(new_p.name, existing.name, name_match_mode)
+    for existing, relation in candidates:
         if relation == "exact":
             exact_holders.append(existing)
-        if relation == "none":
-            continue
 
         new_email, existing_email, new_phone, existing_phone = _contact_keys(
             new_p, existing, default_region
@@ -567,6 +609,8 @@ def apply_participant_rows(
                 .scalars()
                 .all()
             )
+            # Hoisted once; put() folds in each row's writes as they happen.
+            index = _NameIndex(existing_db)
             for p in payload:
                 if not p.name or not p.name.strip():
                     err = schema.rest.BulkCreateError(
@@ -576,16 +620,11 @@ def apply_participant_rows(
                     _report("error")
                     continue
 
-                # The base is loaded once; the overlay adds what earlier rows
-                # wrote so later rows match against the freshest values.
-                by_id: dict[uuid.UUID, ExistingParticipant] = {
-                    row.id: row for row in existing_db
-                }
-                for updated in created + overwritten + merged:
-                    by_id[updated.id] = updated
-
                 found = _find_match(
-                    p, list(by_id.values()), name_match_mode, default_region
+                    p,
+                    index.candidates(p.name, name_match_mode),
+                    name_match_mode,
+                    default_region,
                 )
                 if found == "ambiguous":
                     errors.append(
@@ -641,9 +680,9 @@ def apply_participant_rows(
                         )
                         if field_changed:
                             row = _reload(session, dup.id)
-                            overwritten.append(
-                                _to_response(row, _managed_source(session, row))
-                            )
+                            response = _to_response(row, _managed_source(session, row))
+                            overwritten.append(response)
+                            index.put(response.id, response)
                             _report("overwritten")
                         else:
                             skipped.append(p)
@@ -658,9 +697,9 @@ def apply_participant_rows(
                         )
                         if field_changed:
                             row = _reload(session, dup.id)
-                            merged.append(
-                                _to_response(row, _managed_source(session, row))
-                            )
+                            response = _to_response(row, _managed_source(session, row))
+                            merged.append(response)
+                            index.put(response.id, response)
                             _report("merged")
                         else:
                             skipped.append(p)
@@ -700,11 +739,11 @@ def apply_participant_rows(
                         )
                         .returning(schema.orm.Participant)
                     )
-                    created.append(
-                        schema.rest.ParticipantResponse.model_validate(
-                            db_result.scalars().one()
-                        )
+                    response = schema.rest.ParticipantResponse.model_validate(
+                        db_result.scalars().one()
                     )
+                    created.append(response)
+                    index.put(response.id, response)
                     _report("created")
                 except Exception as e:
                     logger.exception("Failed to create participant")
