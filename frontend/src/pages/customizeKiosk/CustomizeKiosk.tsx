@@ -17,7 +17,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import { MuiColorInput } from "mui-color-input";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, useApi } from "@/api.ts";
+import { getErrorMessage, useApi } from "@/api.ts";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import { useSnackbar } from "notistack";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -84,11 +84,7 @@ function KioskPhonePreview({ accentColor }: { accentColor: string }) {
 }
 
 function errorDetail(error: unknown): string {
-  const detail =
-    error instanceof ApiError
-      ? String(error.detail)
-      : "Could not reach the server";
-  return detail.replace(/\.$/, "") + ".";
+  return getErrorMessage(error).replace(/\.$/, "") + ".";
 }
 
 export default function CustomizeKiosk() {

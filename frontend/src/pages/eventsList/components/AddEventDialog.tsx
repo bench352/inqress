@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Alert, Box, Button, Stack, TextField } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs from "dayjs";
-import { ApiError } from "@/api";
+import { getErrorMessage } from "@/api";
 import AppDialog from "@/components/AppDialog";
 import type { EventCreatePayload } from "../useEvents";
 
@@ -49,11 +49,7 @@ export default function AddEventDialog({
       reset();
       onClose();
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? String(err.detail)
-          : "Could not create the event. Try again.",
-      );
+      setError(getErrorMessage(err));
     }
   };
 

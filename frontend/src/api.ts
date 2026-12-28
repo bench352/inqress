@@ -38,6 +38,23 @@ export class ApiError extends Error {
   }
 }
 
+export function getErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    const detail = err.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      const first = detail[0] as { msg?: unknown } | undefined;
+      if (typeof first?.msg === "string") return first.msg;
+    }
+    if (detail && typeof detail === "object" && "message" in detail) {
+      const message = (detail as { message?: unknown }).message;
+      if (typeof message === "string") return message;
+    }
+  }
+  if (err instanceof Error) return err.message;
+  return "Something went wrong";
+}
+
 async function parseApiError(res: Response): Promise<ApiError> {
   const body = await res.json().catch(() => null);
   return new ApiError(res.status, body?.detail ?? `${res.status}`);

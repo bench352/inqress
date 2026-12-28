@@ -7,7 +7,7 @@ import {
   QueryClientProvider as TanStackQueryClientProvider,
 } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
-import { ApiError } from "../api";
+import { ApiError, getErrorMessage } from "../api";
 
 let globalEnqueueSnackbar:
   | ((
@@ -48,8 +48,7 @@ export default function QueryClientProvider({ children }: PropsWithChildren) {
         mutationCache: new MutationCache({
           onError: (_error, _variables, _context, mutation) => {
             if (mutation.options.onError) return;
-            const err = _error as { detail?: string };
-            globalEnqueueSnackbar?.(err?.detail || "Request failed", {
+            globalEnqueueSnackbar?.(getErrorMessage(_error), {
               variant: "error",
             });
           },
@@ -57,9 +56,8 @@ export default function QueryClientProvider({ children }: PropsWithChildren) {
         queryCache: new QueryCache({
           onError: (_error, query) => {
             if (query.state.data !== undefined) return;
-            const err = _error as { detail?: string };
             // Several queries 404 at once on a dead event URL; one snack each.
-            globalEnqueueSnackbar?.(err?.detail || "Failed to load data", {
+            globalEnqueueSnackbar?.(getErrorMessage(_error), {
               variant: "error",
               preventDuplicate: true,
             });
