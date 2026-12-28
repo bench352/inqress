@@ -12,6 +12,10 @@ app:
   organization_name:
   default_country_code: HK
   max_upload_mb: 30
+  # Row cap for spreadsheet imports (across all sheets of a workbook).
+  max_import_rows: 100000
+  # Uncompressed import cap = max_upload_mb * 1024 * 1024 * multiplier.
+  max_import_uncompressed_multiplier: 10
   # Minutes between background syncs of the event data sources.
   data_source_poll_minutes: 5
   # Turn on only if a data-source link is on the LAN. Link-local addresses stay

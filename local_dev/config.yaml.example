@@ -8,6 +8,10 @@ app:
   organization_name: "Example Ltd."
   default_country_code: "HK"
   max_upload_mb: 30
+  # Row cap for spreadsheet imports (across all sheets of a workbook).
+  max_import_rows: 100000
+  # Uncompressed import cap = max_upload_mb * 1024 * 1024 * multiplier.
+  max_import_uncompressed_multiplier: 10
   data_source_poll_minutes: 1
   # Allow data source links to point at LAN/internal addresses (link-local stays blocked).
   allow_private_data_sources: false
