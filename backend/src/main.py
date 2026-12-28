@@ -51,12 +51,12 @@ async def lifespan(app: fastapi.FastAPI):
     _alembic_cfg = Config(str(pathlib.Path(__file__).resolve().parent / "alembic.ini"))
     command.upgrade(_alembic_cfg, "head")
     logger.info("DB migrations completed!")
-    poller_stop = service.data_source.start_poller()
     service.scheduler.start()
+    service.data_source.schedule_poller()
     try:
         yield
     finally:
-        poller_stop.set()
+        service.data_source.unschedule_poller()
         service.scheduler.shutdown(wait=False)
 
 
