@@ -38,7 +38,7 @@ export function AppDialogTitle({
           {title}
         </Box>
         {titleEnd}
-        <IconButton aria-label="Close" onClick={onClose} size="small">
+        <IconButton aria-label="Close" onClick={onClose}>
           <CloseIcon fontSize="inherit" />
         </IconButton>
       </Stack>

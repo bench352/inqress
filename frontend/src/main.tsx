@@ -30,6 +30,14 @@ const theme = createTheme({
     // focuses it, and the browser then paints its outline. Same declaration
     // MUI already puts on the dialog container.
     MuiDialog: { styleOverrides: { paper: { outline: 0 } } },
+    // Interactive controls keep a 44 px touch target on every screen.
+    MuiIconButton: {
+      styleOverrides: { root: { minWidth: 44, minHeight: 44 } },
+    },
+    MuiButton: { styleOverrides: { root: { minWidth: 44, minHeight: 44 } } },
+    MuiToggleButton: {
+      styleOverrides: { root: { minWidth: 44, minHeight: 44 } },
+    },
   },
 });
 
