@@ -100,6 +100,12 @@ def replace_attributes(
             )
             session.flush()
 
+        # SQLite checks unique(event_id, name) per row, so a name swap collides
+        # mid-flush; park kept rows on unique temp names before final names.
+        for attribute_id in keep_ids:
+            existing[attribute_id].name = attribute_id.hex
+        session.flush()
+
         for position, (item, name) in enumerate(definitions):
             if item.id is not None:
                 row = existing[item.id]
