@@ -17,7 +17,7 @@ import { getErrorMessage, useApi } from "@/api";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
 import { useAppInfo } from "@/providers/useAppInfo";
-import type { EventItem } from "../eventsList/useEvents";
+import type { EventItem } from "@/domain/events";
 import MessageTemplateEditor from "./components/MessageTemplateEditor";
 import HistoryEduIcon from "@mui/icons-material/HistoryEdu";
 

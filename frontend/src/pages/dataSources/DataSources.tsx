@@ -29,7 +29,11 @@ import AppDialog from "@/components/AppDialog";
 import EmptyState from "@/components/EmptyState";
 import PageHeader from "@/components/PageHeader";
 import { useDataSourceSync } from "@/providers/useDataSourceSync";
-import { modeLabel, summaryParts, type DataSourceResponse } from "./types";
+import {
+  modeLabel,
+  summaryParts,
+  type DataSourceResponse,
+} from "@/domain/dataSources";
 
 function summaryText(source: DataSourceResponse): string | null {
   const summary = source.lastSummary;

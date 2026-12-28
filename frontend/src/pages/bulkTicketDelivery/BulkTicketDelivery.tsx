@@ -29,7 +29,7 @@ import { ApiError, useApi } from "@/api.ts";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import { useAppInfo } from "@/providers/useAppInfo";
 import type { ParticipantItem } from "../eventDetail/useEventDetail";
-import type { EventItem } from "../eventsList/useEvents";
+import type { EventItem } from "@/domain/events";
 
 export default function BulkTicketDelivery() {
   const { eventId } = useParams({

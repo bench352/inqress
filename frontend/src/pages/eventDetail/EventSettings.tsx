@@ -34,7 +34,7 @@ import { getErrorMessage, useApi } from "@/api";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
 import { useEventDetail } from "./useEventDetail";
-import type { EventItem } from "../eventsList/useEvents";
+import type { EventItem } from "@/domain/events";
 
 export default function EventSettings() {
   const { eventId } = useParams({
