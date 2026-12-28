@@ -2,11 +2,15 @@ import asyncio
 import enum
 import logging
 import threading
+import time
 import uuid
 
 import schema.sse
 
 logger = logging.getLogger(__name__)
+
+# Coalesced PROGRESS is flushed at most once per interval per event type.
+_FLUSH_INTERVAL_SECONDS = 0.5
 
 
 class StickyPolicy(enum.Enum):
@@ -38,6 +42,11 @@ class StreamBus:
         self._sticky: dict[
             uuid.UUID, dict[schema.sse.SseEventType, schema.sse.SseEvent]
         ] = {}
+        # Latest coalesced PROGRESS per event type, and when it was last flushed.
+        self._pending: dict[
+            uuid.UUID, dict[schema.sse.SseEventType, schema.sse.SseEvent]
+        ] = {}
+        self._last_flush: dict[uuid.UUID, dict[schema.sse.SseEventType, float]] = {}
 
     def subscribe(self, event_id: uuid.UUID, mode: str | None = None) -> asyncio.Queue:
         loop = asyncio.get_running_loop()
@@ -56,6 +65,8 @@ class StreamBus:
                 self._connections[event_id] = remaining
             else:
                 self._connections.pop(event_id, None)
+                self._pending.pop(event_id, None)
+                self._last_flush.pop(event_id, None)
                 if self._sticky_policy is StickyPolicy.UNTIL_LAST_UNSUBSCRIBE:
                     self._sticky.pop(event_id, None)
 
@@ -72,6 +83,20 @@ class StreamBus:
             return False
         return True
 
+    def _fanout(
+        self,
+        event_id: uuid.UUID,
+        event: schema.sse.SseEvent,
+        modes: set[str] | None,
+    ) -> int:
+        """Deliver to matching subscribers. Caller holds ``_lock``."""
+        sent = 0
+        for q, m, loop in self._connections.get(event_id, []):
+            if modes is None or m in modes:
+                if self._deliver(q, loop, event):
+                    sent += 1
+        return sent
+
     def send(
         self,
         event_id: uuid.UUID,
@@ -80,22 +105,40 @@ class StreamBus:
         modes: set[str] | None = None,
         sticky: bool = False,
     ) -> int:
-        sent = 0
         with self._lock:
             if sticky:
                 self._sticky.setdefault(event_id, {})[event.event_type] = event
-            if (
-                self._sticky_policy is StickyPolicy.UNTIL_TERMINAL
-                and event.type == schema.sse.SseType.PROGRESS
+            is_progress = event.type == schema.sse.SseType.PROGRESS
+            terminal_progress = (
+                is_progress
                 and hasattr(event.data, "in_progress")
                 and not event.data.in_progress
-            ):
-                self._sticky.get(event_id, {}).pop(event.event_type, None)
-            for q, m, loop in self._connections.get(event_id, []):
-                if modes is None or m in modes:
-                    if self._deliver(q, loop, event):
-                        sent += 1
-        return sent
+            )
+            terminal_notification = (
+                event.type == schema.sse.SseType.NOTIFICATION
+                and getattr(event.data, "type", None) in ("success", "error")
+            )
+            if terminal_progress or terminal_notification:
+                # A terminal frame supersedes any pending progress for the type.
+                self._pending.get(event_id, {}).pop(event.event_type, None)
+                self._last_flush.get(event_id, {}).pop(event.event_type, None)
+                if (
+                    self._sticky_policy is StickyPolicy.UNTIL_TERMINAL
+                    and terminal_progress
+                ):
+                    self._sticky.get(event_id, {}).pop(event.event_type, None)
+                return self._fanout(event_id, event, modes)
+            if is_progress:
+                # Coalesce: keep the latest frame per type, flush at an interval.
+                self._pending.setdefault(event_id, {})[event.event_type] = event
+                now = time.monotonic()
+                last = self._last_flush.get(event_id, {}).get(event.event_type, 0.0)
+                if now - last < _FLUSH_INTERVAL_SECONDS:
+                    return 0
+                self._last_flush.setdefault(event_id, {})[event.event_type] = now
+                return self._fanout(event_id, event, modes)
+            # NOTIFICATION/ATTENDANCE/CONTROL pass through immediately.
+            return self._fanout(event_id, event, modes)
 
     def clear_sticky(
         self, event_id: uuid.UUID, event_type: schema.sse.SseEventType
