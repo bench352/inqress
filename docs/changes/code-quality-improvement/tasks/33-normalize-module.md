@@ -22,3 +22,12 @@ Move phone parsing to a shared `service.normalize` module and make cross-module 
 - `uv run mypy src/`
 - Same phone inputs (`+1...`, national with region, invalid, empty) → identical `(country_code, phone)` or `None` as before.
 - Walk-in admit → attendance row and SSE events identical; `walk_in.py` has no `checkin._` calls.
+
+## Verified
+- Backend `uv run ruff format --check src/` (56 files), `uv run ruff check src/`, `uv run mypy src/` all pass.
+- `parse_phone` outputs byte-identical before/after for 11 inputs (`+12025551234`, `+1 (202) 555-1234`, national HK `91234567`, national US `2125551234`, `+852 9123 4567`, `+44 20 7946 0958`, `020 7946 0958` GB, invalid `abc`, short `123`, empty, `None`) → `diff` empty.
+- Container healthy; a temp walk-in participant admitted on event 70bfb993 → `activated=True`, `walk_in_waiting=False`, attendance row `method='walk-in'` with `checked_in_at`, SSE frames `ATTENDANCE` + `PARTICIPANT_CHANGED` notifications; temp rows removed and event mode restored.
+- No `checkin._` or `_parse_phone` references remain; `walk_in.py` calls `service.normalize.parse_phone`, `service.checkin.insert_attendance`, `service.checkin.emit_attendance`.
+- Browser: admin event detail for 70bfb993 renders (Cleanup Verify Event, 12 participants, walk-in guest codes); public walk-in form for the same event shows "Sign-up is currently closed." (walk-in `Forbidden` domain error translated to the closed state).
+
+PR: #109

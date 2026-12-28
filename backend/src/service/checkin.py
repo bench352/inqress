@@ -35,7 +35,7 @@ def _inactive_reason(activated: bool | None) -> str | None:
     return "Participant is not yet admitted."
 
 
-def _insert_attendance(
+def insert_attendance(
     event_id: uuid.UUID,
     participant_id: uuid.UUID,
     method: str,
@@ -88,7 +88,7 @@ def delete_attendance(event_id: uuid.UUID, participant_id: uuid.UUID) -> bool:
     return deleted
 
 
-def _emit_attendance(
+def emit_attendance(
     event_id: uuid.UUID,
     participant_id: uuid.UUID,
     title: str | None,
@@ -201,11 +201,11 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
         participant_name = participant.name
         participant_id = payload.participant_id
 
-    checked_in_at = _insert_attendance(event_id, participant_id, "scan", is_test)
+    checked_in_at = insert_attendance(event_id, participant_id, "scan", is_test)
     if checked_in_at is None:
         return refuse("Already checked in.", participant_title, participant_name)
 
-    _emit_attendance(
+    emit_attendance(
         event_id,
         participant_id,
         participant_title,
@@ -318,14 +318,14 @@ def checkin_by_phone(
         participant_name = participant.name
         participant_id = participant.id
 
-    checked_in_at = _insert_attendance(event_id, participant_id, "phone", is_test)
+    checked_in_at = insert_attendance(event_id, participant_id, "phone", is_test)
     if checked_in_at is None:
         return schema.rest.CheckinResponse(
             success=False,
             detail=schema.rest.CheckinErrorDetail(reason="Already checked in"),
         )
 
-    _emit_attendance(
+    emit_attendance(
         event_id,
         participant_id,
         participant_title,
@@ -436,14 +436,14 @@ def checkin_by_email(event_id: uuid.UUID, email: str) -> schema.rest.CheckinResp
         participant_name = participant.name
         participant_id = participant.id
 
-    checked_in_at = _insert_attendance(event_id, participant_id, "email", is_test)
+    checked_in_at = insert_attendance(event_id, participant_id, "email", is_test)
     if checked_in_at is None:
         return schema.rest.CheckinResponse(
             success=False,
             detail=schema.rest.CheckinErrorDetail(reason="Already checked in"),
         )
 
-    _emit_attendance(
+    emit_attendance(
         event_id,
         participant_id,
         participant_title,
@@ -472,7 +472,7 @@ def checkin_manual(
         )
 
     is_test = 1 if info.event_mode == schema.enum.EventMode.TEST else 0
-    checked_in_at = _insert_attendance(event_id, participant_id, "manual", is_test)
+    checked_in_at = insert_attendance(event_id, participant_id, "manual", is_test)
     if checked_in_at is None:
         return schema.rest.CheckinResponse(
             success=False,
@@ -481,7 +481,7 @@ def checkin_manual(
             ),
         )
 
-    _emit_attendance(
+    emit_attendance(
         event_id,
         participant_id,
         info.participant_title,

@@ -17,6 +17,7 @@ import service.companion_stream
 import service.db
 import service.errors
 import service.event_stream
+import service.normalize
 import service.participants
 import service.ticket
 
@@ -115,7 +116,7 @@ def create_signup(
         raise service.errors.Validation("Enter an email.")
 
     default_region = config.get_config().app.default_country_code
-    phone_info = service.participants._parse_phone(raw_phone, default_region)
+    phone_info = service.normalize.parse_phone(raw_phone, default_region)
     if raw_phone is not None and phone_info is None:
         raise service.errors.Validation(
             "Make sure you put in the correct phone number."
@@ -375,13 +376,13 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             )
             .values(activated=True, walk_in_waiting=False)
         )
-        checked_in_at = service.checkin._insert_attendance(
+        checked_in_at = service.checkin.insert_attendance(
             event_id, participant_id, "walk-in", is_test, session=session
         )
         if checked_in_at is None:
             raise service.errors.Validation("Participant is already checked in")
 
-    service.checkin._emit_attendance(
+    service.checkin.emit_attendance(
         event_id, participant_id, title, name, "walk-in", checked_in_at
     )
     service.participants.notify_participant_changed(
