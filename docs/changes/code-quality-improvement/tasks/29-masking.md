@@ -17,3 +17,10 @@ Estimate: ~10 changed lines
 - `cd frontend && npx tsc -b`
 - `a@x.io` renders as `a***@x.io` in the kiosk conflict picker.
 - A value without `@` renders as `***`.
+
+## Verified
+
+- Frontend `npm run format` / `format:check` / `lint` / `npx tsc -b` pass; container rebuilt healthy.
+- Browser: participant card renders `a@x.io` as `a***@x.io` and `bad-email` as `***`; the raw values do not appear.
+
+PR: #105
