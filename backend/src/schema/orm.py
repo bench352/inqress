@@ -134,6 +134,7 @@ class AttendanceLog(Base):
             "participant_id",
             name="uq_attendance_event_participant",
         ),
+        sqlalchemy.Index("ix_attendance_log_participant_id", "participant_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(sqlalchemy.Uuid, primary_key=True)
