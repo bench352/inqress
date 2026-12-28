@@ -17,3 +17,15 @@ Camera permission errors after the 4 s window show the error UI instead of a bla
 - `cd frontend && npx tsc -b`
 - Deny camera permission after 4 s → "Camera unavailable" shows, not a black viewfinder.
 - A non-permission error within 4 s → same error UI.
+
+## Verified
+
+- Frontend `npm run format`, `format:check`, `lint`, `npx tsc -b` pass; container rebuilt healthy.
+- Browser scenario a: `getUserMedia` rejected with `NotAllowedError` at 5000 ms (> 4 s `CAMERA_START_MS`) → `cameraFailed` overlay "Camera unavailable. Check camera settings on the Companion device page." shown (`gumCalls=1`). Old code would have kept the black viewfinder.
+- Browser scenario b: `NotReadableError` at 100 ms within the 4 s window → overlay shown (`gumCalls=1`).
+
+## Ruling
+
+`onError` matches the library `IScannerError.kind` values `permission-denied`/`no-camera` rather than raw `DOMException` names, so those bypass the 4 s start window while other errors keep it.
+
+PR: #95

@@ -429,8 +429,13 @@ export default function CompanionScanner() {
         <QrScanner
           paused={!cameraOn}
           onScan={onScan}
-          onError={() => {
-            if (cameraOn && Date.now() - mountedAt.current < CAMERA_START_MS) {
+          onError={(error) => {
+            const denied =
+              error.kind === "permission-denied" || error.kind === "no-camera";
+            if (
+              cameraOn &&
+              (denied || Date.now() - mountedAt.current < CAMERA_START_MS)
+            ) {
               setCameraFailed(true);
             }
           }}
