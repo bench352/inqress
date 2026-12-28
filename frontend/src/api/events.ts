@@ -6,6 +6,7 @@ export const queryKeys = {
   event: (eventId: string) => ["event", eventId] as const,
   participants: (eventId: string) => ["participants", eventId] as const,
   dataSources: (eventId: string) => ["dataSources", eventId] as const,
+  attributes: (eventId: string) => ["attributes", eventId] as const,
 };
 
 export interface EventPayload {

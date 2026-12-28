@@ -65,6 +65,9 @@ const DataSources = lazyRouteComponent(
 const DataSourceEditor = lazyRouteComponent(
   () => import("./pages/dataSources/DataSourceEditor"),
 );
+const GuestAttributes = lazyRouteComponent(
+  () => import("./pages/guestAttributes/GuestAttributes"),
+);
 
 const rootRoute = createRootRoute();
 
@@ -199,6 +202,12 @@ const dataSourceEditRoute = createRoute({
   component: DataSourceEditor,
 });
 
+const guestAttributesRoute = createRoute({
+  getParentRoute: () => eventLayoutRoute,
+  path: "/attributes",
+  component: GuestAttributes,
+});
+
 const bulkTicketDeliveryRoute = createRoute({
   getParentRoute: () => appShellLayout,
   path: "/admin/events/$eventId/bulkTicketDelivery",
@@ -247,6 +256,7 @@ const routeTree = rootRoute.addChildren([
       dataSourcesRoute,
       dataSourceNewRoute,
       dataSourceEditRoute,
+      guestAttributesRoute,
       eventSettingsRoute,
       ticketDeliveryRoute,
     ]),
