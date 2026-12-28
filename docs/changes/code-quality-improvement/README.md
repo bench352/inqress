@@ -103,7 +103,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [32 — error-contract](tasks/32-error-contract.md)
 - [x] [33 — normalize-module](tasks/33-normalize-module.md)
 - [x] [34 — refresh-helper](tasks/34-refresh-helper.md)
-- [ ] [35 — data-source-split](tasks/35-data-source-split.md)
+- [x] [35 — data-source-split](tasks/35-data-source-split.md)
 - [ ] [36 — events-router-split](tasks/36-events-router-split.md)
 - [ ] [37 — runtime-lifespan](tasks/37-runtime-lifespan.md)
 - [ ] [38 — checkin-dedup](tasks/38-checkin-dedup.md)
