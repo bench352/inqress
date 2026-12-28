@@ -75,7 +75,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [04 — qr-job-lock](tasks/04-qr-job-lock.md)
 - [x] [05 — attendance-index](tasks/05-attendance-index.md)
 - [x] [06 — matching-perf](tasks/06-matching-perf.md)
-- [ ] [07 — batch-qr](tasks/07-batch-qr.md)
+- [x] [07 — batch-qr](tasks/07-batch-qr.md)
 - [ ] [08 — apscheduler-setup](tasks/08-apscheduler-setup.md)
 - [ ] [09 — poller-to-scheduler](tasks/09-poller-to-scheduler.md)
 - [ ] [10 — cleanup-to-scheduler](tasks/10-cleanup-to-scheduler.md)
