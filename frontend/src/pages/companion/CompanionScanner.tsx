@@ -231,8 +231,13 @@ export default function CompanionScanner() {
     };
     es.onmessage = (ev) => {
       markSeen();
+      let parsed;
       try {
-        const parsed = JSON.parse(ev.data);
+        parsed = JSON.parse(ev.data);
+      } catch {
+        return; // ignore malformed frames
+      }
+      try {
         if (
           parsed.eventType === "CHANGE_MODE" &&
           typeof parsed.data?.value === "string"
@@ -250,8 +255,8 @@ export default function CompanionScanner() {
             window.location.reload();
           }
         }
-      } catch {
-        // ignore malformed events
+      } catch (err) {
+        console.error("[SSE] handler error:", err);
       }
     };
   }, [eventId, loadDisplay, pauseScanner, markSeen]);

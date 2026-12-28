@@ -16,3 +16,10 @@ Companion SSE handlers log thrown errors instead of swallowing them.
 
 - Frontend: `npm run format:check`, `npm run lint`, `npx tsc -b`.
 - Force a handler throw: console logs the error; malformed JSON frames are still ignored.
+
+## Verified
+
+- Frontend: `npm run format:check`, `npm run lint`, `npx tsc -b` all pass.
+- Browser (scanner and kiosk routes, EventSource wrapper dispatching synthetic frames): a malformed JSON frame is ignored with no `console.error`; a `null` frame makes the handler body throw, logged as `[SSE] handler error: ...` via `console.error` (previously swallowed).
+
+PR: #93
