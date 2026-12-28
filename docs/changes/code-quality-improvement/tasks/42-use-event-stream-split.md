@@ -23,3 +23,18 @@ Split `useEventStream` into shared SSE transport, table-driven event dispatch, a
 - Start a participant import → progress updates and success toast offers View result.
 - Export ticket zip → download card appears and download succeeds; failed export shows error toast.
 - Stop the backend → stream reconnects after ~3s and invalidates participants.
+
+## Verified
+
+- `cd frontend && npm run format && npm run format:check` — Prettier clean.
+- `cd frontend && npm run lint` — no errors.
+- `cd frontend && npx tsc -b` — no errors.
+- Container rebuilt healthy; browser: import of 150 participants showed the "Importing participants… 0 / 150 completed" progress card, then the success toast offered View result → ImportResultDialog opened.
+- Browser: ticket image export showed the progress card, then "Ticket images export are ready to download" card; Download button triggered GET /ticketImages/{id} and the "Ticket images downloaded." toast; a synthetic EXPORT_TICKET_ZIP error frame showed the "Ticket export failed: …" toast.
+- Browser: synthetic SSE error on the live stream reconnected with a new EventSource after ~3s and refetched /participants.
+
+## Ruling
+
+`useEventStream` now lives in `pages/eventDetail/`; after task 41 the `useEventStream` import sites are `EventLayout.tsx` and `useEventLayout.ts` (EventDetail reads the stream through layout context). `useSseStream` parses frames and logs malformed ones as before and stores its callbacks in a ref so changing handlers never reconnects. `useTicketZipDownload` owns the download id, error count and `offerTicketZip(downloadId, numErrors)` used by the ready notification. The four job progress/notification branches share one table; the remaining event types keep their own branches.
+
+PR: #118
