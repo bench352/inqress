@@ -105,7 +105,7 @@ companion) with a sticky-policy parameter; job locks and results move to a separ
 - [x] [34 — refresh-helper](tasks/34-refresh-helper.md)
 - [x] [35 — data-source-split](tasks/35-data-source-split.md)
 - [x] [36 — events-router-split](tasks/36-events-router-split.md)
-- [ ] [37 — runtime-lifespan](tasks/37-runtime-lifespan.md)
+- [x] [37 — runtime-lifespan](tasks/37-runtime-lifespan.md)
 - [ ] [38 — checkin-dedup](tasks/38-checkin-dedup.md)
 - [ ] [39 — merge-fix](tasks/39-merge-fix.md)
 - [ ] [40 — domain-types](tasks/40-domain-types.md)

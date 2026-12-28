@@ -20,3 +20,17 @@ Lifespan-driven runtime init/teardown and one aggregate include per router group
 - `uv run mypy src/`
 - Start then SIGTERM → migrations, scheduler start, then scheduler joined and engine disposed with no errors.
 - Each route still enforces the session cookie exactly where it did before; door link, health, companion and auth routes stay public.
+
+## Verified
+- Backend `uv run ruff format --check src/` (65 files), `uv run ruff check src/`, `uv run mypy src/` all pass.
+- Container restart logs: `Running DB migrations` → `DB migrations completed!` → `Scheduler started` → `Background scheduler started` → `Added job "_poll_job" (id: data_source_poller)` → `Application startup complete.`.
+- Container lifecycle script: `start()` leaves the scheduler running with the poller job registered; `stop()` stops the scheduler, unregisters `data_source_poller`, closes pooled connections via `ENGINE.dispose()` (SQLAlchemy `close` event fired), clears event/companion bus connections and sticky state, and enqueues the `None` close sentinel to open subscribers (9/9 checks pass).
+- SIGTERM against a throwaway uvicorn on port 8001: exit `-15` in 0.115 s; log shows `Removed job data_source_poller` → `Scheduler has been shut down` → `Background scheduler stopped` → `Application shutdown complete`, no traceback.
+- Auth boundary unchanged: unauthenticated `/api/events`, `/api/events/{id}/participants`, `/dataSources`, `/streams`, `/accentColor`, `/walkIn`, `POST /walkIn/{pid}/admit`, `/participants/{pid}/email/preview`, `/admin/events/{id}/companion/token`, `/phones/countryCodes` → 401; with session cookie → 200. Public `/api/health` 200, `/api/walkIn/{eventId}` 200, `/api/companion/session` (no body) 422, `/docs` 200, SPA `/` 200. OpenAPI lists 67 paths; all sub-resource routes are registered once.
+
+## Ruling
+- `main.py` keeps one module-level config read for the FastAPI docs flags and the `__main__` uvicorn call; the lifespan reads config fresh inside `service.runtime.start()` for the login rate-limit warning, so the duplicate read is gone.
+- `StreamBus.shutdown()` ends open subscriber streams with the `None` sentinel and drops connections, sticky, pending and last-flush state for both managers.
+- `stop()` order: unschedule poller → `scheduler.shutdown(wait=True)` (joins worker threads) → `db.dispose_engine()` → shut down the event and companion stream buses.
+
+PR: #113
