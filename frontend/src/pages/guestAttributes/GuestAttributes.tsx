@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
@@ -57,6 +57,7 @@ import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
 
 const MARK_CAP = 4;
+const DUPLICATE_ERROR_PREFIX = "Duplicate attribute name:";
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 interface Row {
@@ -164,7 +165,14 @@ function AttributesForm({
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const [rows, setRows] = useState<Row[]>(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [focusTicket, setFocusTicket] = useState(0);
+  const pendingFocusRef = useRef<string | "add" | null>(null);
+  const dialogFocusRef = useRef<string | "add" | null>(null);
+  const inputRefs = useRef(new Map<string, HTMLInputElement>());
+  const actionsRefs = useRef(new Map<string, HTMLButtonElement>());
+  const addButtonRef = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{
     anchor: HTMLElement;
     key: string;
@@ -180,21 +188,53 @@ function AttributesForm({
       saveAttributes(api, eventId, payload),
     onSuccess: (saved) => {
       queryClient.setQueryData(queryKeys.attributes(eventId), saved);
+      setErrors({});
       setRows(saved.map(toRow));
     },
     onError: (err) =>
       enqueueSnackbar(getErrorMessage(err), { variant: "error" }),
   });
+  const saving = saveMutation.isPending;
+
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (!target) return;
+    pendingFocusRef.current = null;
+    const node =
+      target === "add" ? addButtonRef.current : actionsRefs.current.get(target);
+    node?.focus();
+  }, [focusTicket]);
+
+  const focusAfter = (target: string | "add") => {
+    pendingFocusRef.current = target;
+    setFocusTicket((count) => count + 1);
+  };
+
+  const clearNameErrors = (key: string) =>
+    setErrors((previous) => {
+      let changed = false;
+      const next: Record<string, string> = {};
+      for (const [rowKey, message] of Object.entries(previous)) {
+        if (rowKey === key || message.startsWith(DUPLICATE_ERROR_PREFIX)) {
+          changed = true;
+          continue;
+        }
+        next[rowKey] = message;
+      }
+      return changed ? next : previous;
+    });
 
   const ticketCount = rows.filter((row) => row.showOnTicket).length;
   const checkinCount = rows.filter((row) => row.showAtCheckin).length;
   const menuRow = menu ? rows.find((row) => row.key === menu.key) : undefined;
   const menuIndex = menuRow ? rows.indexOf(menuRow) : -1;
 
-  const rename = (key: string, name: string) =>
+  const rename = (key: string, name: string) => {
+    clearNameErrors(key);
     setRows((rows) =>
       rows.map((row) => (row.key === key ? { ...row, name } : row)),
     );
+  };
 
   const trimName = (key: string) =>
     setRows((rows) =>
@@ -204,32 +244,42 @@ function AttributesForm({
     );
 
   const toggle = (key: string, field: "showOnTicket" | "showAtCheckin") => {
-    const row = rows.find((item) => item.key === key);
-    if (!row) return;
-    if (!row[field] && rows.filter((item) => item[field]).length >= MARK_CAP) {
-      return;
-    }
-    setRows(
-      rows.map((item) =>
+    setRows((previous) => {
+      const row = previous.find((item) => item.key === key);
+      if (!row) return previous;
+      if (
+        !row[field] &&
+        previous.filter((item) => item[field]).length >= MARK_CAP
+      ) {
+        return previous;
+      }
+      return previous.map((item) =>
         item.key === key ? { ...item, [field]: !item[field] } : item,
-      ),
-    );
+      );
+    });
   };
 
   const move = (key: string, delta: number) => {
+    setRows((previous) => {
+      const index = previous.findIndex((row) => row.key === key);
+      const target = index + delta;
+      if (index < 0 || target < 0 || target >= previous.length) {
+        return previous;
+      }
+      return arrayMove(previous, index, target);
+    });
     const index = rows.findIndex((row) => row.key === key);
     const target = index + delta;
     if (index < 0 || target < 0 || target >= rows.length) return;
     const name = rows[index]?.name.trim() || "Attribute";
     setLive(`${name} moved to position ${target + 1} of ${rows.length}.`);
-    setRows(arrayMove(rows, index, target));
   };
 
   const add = () => {
     const key = crypto.randomUUID();
     setFocusKey(key);
-    setRows([
-      ...rows,
+    setRows((previous) => [
+      ...previous,
       {
         key,
         id: null,
@@ -240,43 +290,73 @@ function AttributesForm({
     ]);
   };
 
+  const removeRow = (key: string, deferFocus: boolean) => {
+    const index = rows.findIndex((row) => row.key === key);
+    if (index < 0) return;
+    const remaining = rows.filter((row) => row.key !== key);
+    const target = remaining[index]?.key ?? remaining[index - 1]?.key ?? "add";
+    if (deferFocus) dialogFocusRef.current = target;
+    else focusAfter(target);
+    setRows((previous) => previous.filter((row) => row.key !== key));
+    clearNameErrors(key);
+  };
+
   const requestRemove = (row: Row) => {
     if (row.id) setPendingRemove(row);
-    else setRows((rows) => rows.filter((item) => item.key !== row.key));
+    else removeRow(row.key, false);
   };
 
   const confirmRemove = () => {
     if (!pendingRemove) return;
-    setRows((rows) => rows.filter((row) => row.key !== pendingRemove.key));
+    removeRow(pendingRemove.key, true);
     setPendingRemove(null);
+  };
+
+  const closeRemoveDialog = () => {
+    if (pendingRemove) dialogFocusRef.current = pendingRemove.key;
+    setPendingRemove(null);
+  };
+
+  const handleRemoveDialogExited = () => {
+    const target = dialogFocusRef.current;
+    dialogFocusRef.current = null;
+    if (target) focusAfter(target);
   };
 
   const onDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const from = rows.findIndex((row) => row.key === active.id);
-    const to = rows.findIndex((row) => row.key === over.id);
-    if (from < 0 || to < 0) return;
-    setRows(arrayMove(rows, from, to));
+    setRows((previous) => {
+      const from = previous.findIndex((row) => row.key === active.id);
+      const to = previous.findIndex((row) => row.key === over.id);
+      if (from < 0 || to < 0) return previous;
+      return arrayMove(previous, from, to);
+    });
   };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmed = rows.map((row) => ({ ...row, name: row.name.trim() }));
-    if (trimmed.some((row) => !row.name)) {
-      enqueueSnackbar("Enter a name.", { variant: "error" });
-      return;
-    }
+    const nextErrors: Record<string, string> = {};
     const seen = new Set<string>();
     for (const row of trimmed) {
+      if (!row.name) {
+        nextErrors[row.key] = "Enter a name.";
+        continue;
+      }
       const folded = row.name.toLowerCase();
       if (seen.has(folded)) {
-        enqueueSnackbar(`Duplicate attribute name: ${row.name}`, {
-          variant: "error",
-        });
-        return;
+        nextErrors[row.key] = `${DUPLICATE_ERROR_PREFIX} ${row.name}`;
+      } else {
+        seen.add(folded);
       }
-      seen.add(folded);
+    }
+    setRows(trimmed);
+    setErrors(nextErrors);
+    const firstInvalid = trimmed.find((row) => nextErrors[row.key]);
+    if (firstInvalid) {
+      inputRefs.current.get(firstInvalid.key)?.focus();
+      return;
     }
     saveMutation.mutate(toPayload(trimmed));
   };
@@ -331,6 +411,8 @@ function AttributesForm({
                 <AttributeRow
                   key={row.key}
                   row={row}
+                  disabled={saving}
+                  error={errors[row.key]}
                   autoFocus={row.key === focusKey}
                   ticketLocked={!row.showOnTicket && ticketCount >= MARK_CAP}
                   checkinLocked={!row.showAtCheckin && checkinCount >= MARK_CAP}
@@ -339,6 +421,14 @@ function AttributesForm({
                   onToggle={toggle}
                   onMove={move}
                   onOpenMenu={(anchor) => setMenu({ anchor, key: row.key })}
+                  setInputRef={(node) => {
+                    if (node) inputRefs.current.set(row.key, node);
+                    else inputRefs.current.delete(row.key);
+                  }}
+                  setActionsRef={(node) => {
+                    if (node) actionsRefs.current.set(row.key, node);
+                    else actionsRefs.current.delete(row.key);
+                  }}
                   first={index === 0}
                   last={index === rows.length - 1}
                 />
@@ -347,8 +437,10 @@ function AttributesForm({
             <TableRow>
               <TableCell colSpan={5} sx={{ px: 0 }}>
                 <Button
+                  ref={addButtonRef}
                   startIcon={<AddIcon />}
                   onClick={add}
+                  disabled={saving}
                   sx={{ justifyContent: "flex-start", width: "100%" }}
                 >
                   Add an attribute
@@ -402,7 +494,9 @@ function AttributesForm({
       </Menu>
       <Dialog
         open={pendingRemove != null}
-        onClose={() => setPendingRemove(null)}
+        onClose={closeRemoveDialog}
+        onTransitionExited={handleRemoveDialogExited}
+        disableRestoreFocus
       >
         <DialogTitle>Remove this attribute?</DialogTitle>
         <DialogContent>
@@ -412,7 +506,7 @@ function AttributesForm({
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setPendingRemove(null)}>Cancel</Button>
+          <Button onClick={closeRemoveDialog}>Cancel</Button>
           <Button color="error" onClick={confirmRemove}>
             Remove
           </Button>
@@ -427,6 +521,8 @@ const iconCellSx = { width: "1%", whiteSpace: "nowrap", px: 0.5 } as const;
 
 function AttributeRow({
   row,
+  disabled,
+  error,
   autoFocus,
   ticketLocked,
   checkinLocked,
@@ -435,10 +531,14 @@ function AttributeRow({
   onToggle,
   onMove,
   onOpenMenu,
+  setInputRef,
+  setActionsRef,
   first,
   last,
 }: {
   row: Row;
+  disabled: boolean;
+  error?: string;
   autoFocus: boolean;
   ticketLocked: boolean;
   checkinLocked: boolean;
@@ -447,6 +547,8 @@ function AttributeRow({
   onToggle: (key: string, field: "showOnTicket" | "showAtCheckin") => void;
   onMove: (key: string, delta: number) => void;
   onOpenMenu: (anchor: HTMLElement) => void;
+  setInputRef: (node: HTMLInputElement | null) => void;
+  setActionsRef: (node: HTMLButtonElement | null) => void;
   first: boolean;
   last: boolean;
 }) {
@@ -483,6 +585,10 @@ function AttributeRow({
           size="small"
           fullWidth
           autoFocus={autoFocus}
+          disabled={disabled}
+          error={Boolean(error)}
+          helperText={error}
+          inputRef={setInputRef}
           onChange={(event) => onRename(row.key, event.target.value)}
           onBlur={() => onTrimName(row.key)}
           onKeyDown={(event) => {
@@ -501,10 +607,10 @@ function AttributeRow({
           size="small"
           selected={row.showOnTicket}
           color="primary"
-          disabled={ticketLocked}
+          disabled={disabled || ticketLocked}
           aria-label={
             ticketLocked
-              ? "4 already show on the ticket"
+              ? `${name} cannot show on the ticket; ${MARK_CAP} already do`
               : `${name} ${row.showOnTicket ? "shown" : "hidden"} on the ticket`
           }
           onChange={() => onToggle(row.key, "showOnTicket")}
@@ -519,10 +625,10 @@ function AttributeRow({
           size="small"
           selected={row.showAtCheckin}
           color="primary"
-          disabled={checkinLocked}
+          disabled={disabled || checkinLocked}
           aria-label={
             checkinLocked
-              ? "4 already show at check-in"
+              ? `${name} cannot show at check-in; ${MARK_CAP} already do`
               : `${name} ${row.showAtCheckin ? "shown" : "hidden"} at check-in`
           }
           onChange={() => onToggle(row.key, "showAtCheckin")}
@@ -537,6 +643,7 @@ function AttributeRow({
           {...attributes}
           {...listeners}
           size="small"
+          disabled={disabled}
           aria-label={`Reorder ${name}`}
           sx={{ touchAction: "none" }}
           onKeyDown={(event) => {
@@ -551,7 +658,9 @@ function AttributeRow({
       </TableCell>
       <TableCell sx={iconCellSx}>
         <IconButton
+          ref={setActionsRef}
           size="small"
+          disabled={disabled}
           aria-label={`Actions for ${name}`}
           onClick={(event) => onOpenMenu(event.currentTarget)}
         >
