@@ -22,3 +22,23 @@ def sniff_image_type(data: bytes) -> str | None:
     if len(data) > 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
     return None
+
+
+class ImageTooLarge(ValueError):
+    """The uploaded image exceeds the configured upload limit."""
+
+
+class UnsupportedImage(ValueError):
+    """The uploaded bytes are not a supported image type."""
+
+
+def read_image(file_obj, max_bytes: int) -> tuple[bytes, str]:
+    """Read an uploaded image and return its bytes and media type."""
+    try:
+        data = read_limited(file_obj, max_bytes)
+    except ValueError as error:
+        raise ImageTooLarge(str(error)) from error
+    media_type = sniff_image_type(data)
+    if media_type is None:
+        raise UnsupportedImage("Only PNG, JPEG, GIF, and WebP images are supported")
+    return data, media_type

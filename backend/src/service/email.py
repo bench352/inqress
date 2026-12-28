@@ -1,4 +1,5 @@
 import base64
+import dataclasses
 import email.mime.image
 import email.mime.multipart
 import email.mime.text
@@ -10,11 +11,16 @@ import time
 import uuid
 
 import config
+import schema.rest
 import schema.sse
+import service.checkin
+import service.errors
 import service.event_stream
+import service.events
 import service.filenames
 import service.job_registry
 import service.markup
+import service.participants
 import service.settings
 import service.ticket
 
@@ -165,17 +171,59 @@ def send_ticket_email(
     logger.info("Sent ticket email to %s", to_email)
 
 
-def bulk_send_task(
-    event_id: uuid.UUID,
-    participant_ids: list[uuid.UUID],
-    get_event,
-    get_email_template,
-    get_participant,
-    get_ticket_image,
-    mark_ticket_delivered,
-) -> None:
+@dataclasses.dataclass(frozen=True)
+class EmailSetup:
+    """Fields shared by every ticket email for one event."""
+
+    event_name: str
+    subject: str
+    sender_name: str
+    template: str
+    include_footer: bool
+
+
+def load_email_setup(event: schema.rest.EventResponse) -> EmailSetup | None:
+    """Load the event's template plus sender and subject settings."""
+    template = service.events.get_email_template(event.id)
+    if template is None:
+        return None
+    cfg = config.get_config()
+    settings = service.settings.get_email_settings(event.id)
+    return EmailSetup(
+        event_name=event.name,
+        subject=resolve_subject(event.name, settings.subject if settings else None),
+        sender_name=resolve_sender_name(
+            settings.sender_name if settings else None, cfg.app.organization_name
+        ),
+        template=template.text,
+        include_footer=cfg.email_smtp.email_footer_enabled,
+    )
+
+
+@dataclasses.dataclass(frozen=True)
+class TicketEmail:
+    """Everything needed to render or send one participant's ticket email."""
+
+    setup: EmailSetup
+    qr_bytes: bytes
+
+
+def load_ticket_email(
+    event: schema.rest.EventResponse, participant_id: uuid.UUID
+) -> TicketEmail:
+    """Load the setup and ticket image, raising domain errors when missing."""
+    qr_bytes = service.checkin.get_ticket_image(event.id, participant_id)
+    if qr_bytes is None:
+        raise service.errors.NotFound("Ticket not found")
+    setup = load_email_setup(event)
+    if setup is None:
+        raise service.errors.NotFound("Email template not found")
+    return TicketEmail(setup=setup, qr_bytes=qr_bytes)
+
+
+def bulk_send_task(event_id: uuid.UUID, participant_ids: list[uuid.UUID]) -> None:
     manager = service.event_stream.event_stream_manager
-    event = get_event(event_id)
+    event = service.events.get_event(event_id)
     if event is None:
         logger.error("Event %s not found during bulk email task", event_id)
         manager.send(
@@ -188,8 +236,8 @@ def bulk_send_task(
         )
         return
 
-    template = get_email_template(event_id)
-    if template is None:
+    setup = load_email_setup(event)
+    if setup is None:
         logger.error("Email template not found for event %s", event_id)
         manager.send(
             event_id,
@@ -201,14 +249,7 @@ def bulk_send_task(
         )
         return
 
-    cfg = config.get_config()
-    settings = service.settings.get_email_settings(event_id)
-    subject = resolve_subject(event.name, settings.subject if settings else None)
-    sender_name = resolve_sender_name(
-        settings.sender_name if settings else None, cfg.app.organization_name
-    )
-    include_footer = cfg.email_smtp.email_footer_enabled
-    smtp_cfg = cfg.email_smtp
+    smtp_cfg = config.get_config().email_smtp
     total = len(participant_ids)
     num_completed = 0
     num_errors = 0
@@ -251,7 +292,9 @@ def bulk_send_task(
             _send_progress()
 
             try:
-                participant = get_participant(event_id, participant_id)
+                participant = service.participants.get_participant(
+                    event_id, participant_id
+                )
                 if participant is None:
                     logger.warning(
                         "Participant %s not found, skipping (%d/%d)",
@@ -278,7 +321,7 @@ def bulk_send_task(
                     num_completed += 1
                     continue
 
-                qr_bytes = get_ticket_image(event_id, participant_id)
+                qr_bytes = service.checkin.get_ticket_image(event_id, participant_id)
                 if qr_bytes is None:
                     logger.warning(
                         "Ticket image not ready for participant %s, skipping (%d/%d)",
@@ -298,17 +341,19 @@ def bulk_send_task(
                 )
                 send_ticket_email(
                     participant.email,
-                    subject,
-                    template.text,
+                    setup.subject,
+                    setup.template,
                     participant.title,
                     participant.name,
-                    event.name,
-                    sender_name,
+                    setup.event_name,
+                    setup.sender_name,
                     qr_bytes,
                     ticket_card=ticket_card,
-                    include_footer=include_footer,
+                    include_footer=setup.include_footer,
                 )
-                if not mark_ticket_delivered(event_id, participant_id):
+                if not service.participants.mark_ticket_delivered(
+                    event_id, participant_id
+                ):
                     logger.warning(
                         "Failed to mark ticket delivered for participant %s in event %s",
                         participant_id,
@@ -388,25 +433,9 @@ def bulk_send_task(
         )
 
 
-def bulk_send_and_notify(
-    event_id: uuid.UUID,
-    participant_ids: list[uuid.UUID],
-    get_event,
-    get_email_template,
-    get_participant,
-    get_ticket_image,
-    mark_ticket_delivered,
-) -> None:
+def bulk_send_and_notify(event_id: uuid.UUID, participant_ids: list[uuid.UUID]) -> None:
     registry = service.job_registry.job_registry
     try:
-        bulk_send_task(
-            event_id,
-            participant_ids,
-            get_event,
-            get_email_template,
-            get_participant,
-            get_ticket_image,
-            mark_ticket_delivered,
-        )
+        bulk_send_task(event_id, participant_ids)
     finally:
         registry.mark_job_done(event_id, "bulk_email")

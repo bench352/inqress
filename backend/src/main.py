@@ -13,6 +13,8 @@ import api.auth
 import api.checkin
 import api.companion
 import api.data_source
+import api.email_settings
+import api.event_images
 import api.events
 import api.health
 import api.info
@@ -98,6 +100,21 @@ app.include_router(api.walk_in.router, prefix="/api")
 # All authenticated routes now use the session cookie
 app.include_router(
     api.events.router,
+    prefix="/api",
+    dependencies=[fastapi.Depends(api.auth.require_session)],
+)
+app.include_router(
+    api.email_settings.router,
+    prefix="/api",
+    dependencies=[fastapi.Depends(api.auth.require_session)],
+)
+app.include_router(
+    api.event_images.router,
+    prefix="/api",
+    dependencies=[fastapi.Depends(api.auth.require_session)],
+)
+app.include_router(
+    api.walk_in.admin_router,
     prefix="/api",
     dependencies=[fastapi.Depends(api.auth.require_session)],
 )

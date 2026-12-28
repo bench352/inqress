@@ -25,3 +25,17 @@ Split events sub-resources into dedicated routers (URL paths byte-identical) and
 - `uv run mypy src/`
 - Every moved endpoint keeps its exact path, method and status → frontend calls unaffected.
 - Pre-send preview and bulk email → identical HTML/subject/errors and delivered flags.
+
+## Verified
+- Backend `uv run ruff format --check src/` (64 files), `uv run ruff check src/`, `uv run mypy src/` all pass.
+- Captured a 42-case HTTP baseline before the split (emailSettings GET/PUT + 404/401; booth image and walk-in image GET/POST/DELETE incl. bad-type 400, no-file 422; admin walk-in GET/PUT/admit/dismiss/remove; email preview 200/404; ticket message; single email 422/404/500; public walk-in form 200/403) and re-ran it after the container restarted → `diff` empty. Every moved route kept its exact path, method, status, body and headers.
+- Bulk email probe (container script against a temp participant, subscribing to the event stream) produced identical SSE frames before and after: `SEND_EMAIL` PROGRESS start, per-participant error notification, terminal PROGRESS, success notification, with the lock released and `is_ticket_delivered` unchanged.
+- Live browser smoke: `GET /api/events/70bfb993…/emailSettings` → 200 with `fromHeader: "\"Example Ltd.\" <chriswong@example.com>"`; `GET …/walkIn` → 200 `{enabled:false,link:…,hasWaitingImage:false}`; event GET 200. Container startup logs show the scheduler and poller registered.
+
+## Ruling
+- `service/events.py` already exposed the upload get/set/clear helpers and walk-in settings helpers, so it needed no changes; refresh calls stay in the API routers (`service.companion_stream.send_kiosk_refresh`).
+- `service/uploads.py` raises dedicated `ImageTooLarge` / `UnsupportedImage` ValueError subclasses from `read_image`; the image router maps them to the original 413 "File is too large" and 400 detail.
+- `service/email.py` gained frozen `EmailSetup` / `TicketEmail` dataclasses with `load_email_setup` and `load_ticket_email`; preview/send map the loader's `NotFound` via `api.utils.http_error`, and `bulk_send_task` / `bulk_send_and_notify` take only `(event_id, participant_ids)` and call the services directly.
+- Admin walk-in routes live on a second router (`admin_router`, prefix `/events`) in `api/walk_in.py`; the public door-link `router` is unchanged. Single task was enough: non-move lines stayed far below the split threshold.
+
+PR: #112
