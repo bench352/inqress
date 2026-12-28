@@ -31,6 +31,7 @@ export function useEvents() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["events"] });
     },
+    onError: () => {},
   });
 
   return {
