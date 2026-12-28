@@ -717,6 +717,10 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
             )
         finally:
             service.job_registry.job_registry.mark_job_done(spec.event_id, "ticket_qr")
+        for pid in created_ids:
+            service.participants.notify_participant_changed(
+                spec.event_id, pid, is_ticket_ready=True
+            )
 
 
 def run_sync_task(source_id: uuid.UUID, event_id: uuid.UUID) -> None:

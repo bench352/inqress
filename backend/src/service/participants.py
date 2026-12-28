@@ -459,6 +459,32 @@ def update_participant(
         return _to_response(row, _managed_source(session, row)) if row else None
 
 
+def notify_participant_changed(
+    event_id: uuid.UUID,
+    participant_id: uuid.UUID,
+    *,
+    is_ticket_ready: bool | None = None,
+    is_ticket_delivered: bool | None = None,
+    activated: bool | None = None,
+    walk_in_waiting: bool | None = None,
+) -> None:
+    """Tell admin tabs a participant mutated so they refetch without polling."""
+    service.event_stream.event_stream_manager.send(
+        event_id,
+        schema.sse.SseEvent[schema.sse.ParticipantChangedData](
+            event_type=schema.sse.SseEventType.PARTICIPANT_CHANGED,
+            type=schema.sse.SseType.NOTIFICATION,
+            data=schema.sse.ParticipantChangedData(
+                participant_id=str(participant_id),
+                is_ticket_ready=is_ticket_ready,
+                is_ticket_delivered=is_ticket_delivered,
+                activated=activated,
+                walk_in_waiting=walk_in_waiting,
+            ),
+        ),
+    )
+
+
 def mark_ticket_delivered(
     event_id: uuid.UUID, participant_id: uuid.UUID, delivered: bool = True
 ) -> bool:
@@ -471,7 +497,12 @@ def mark_ticket_delivered(
             )
             .values(is_ticket_delivered=delivered)
         )
-        return result.rowcount > 0  # type: ignore[attr-defined]
+        changed = result.rowcount > 0  # type: ignore[attr-defined]
+    if changed:
+        notify_participant_changed(
+            event_id, participant_id, is_ticket_delivered=delivered
+        )
+    return changed
 
 
 def set_participant_activated(
