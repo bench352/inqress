@@ -13,6 +13,7 @@ import config
 import schema.sse
 import service.event_stream
 import service.filenames
+import service.job_registry
 import service.markup
 import service.settings
 import service.ticket
@@ -396,7 +397,7 @@ def bulk_send_and_notify(
     get_ticket_image,
     mark_ticket_delivered,
 ) -> None:
-    manager = service.event_stream.event_stream_manager
+    registry = service.job_registry.job_registry
     try:
         bulk_send_task(
             event_id,
@@ -408,4 +409,4 @@ def bulk_send_and_notify(
             mark_ticket_delivered,
         )
     finally:
-        manager.mark_job_done(event_id, "bulk_email")
+        registry.mark_job_done(event_id, "bulk_email")

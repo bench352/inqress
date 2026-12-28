@@ -9,6 +9,7 @@ import fastapi.sse
 import api.utils
 import schema.rest
 import service.event_stream
+import service.job_registry
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ def get_import_result(
     result_id: uuid.UUID,
 ) -> schema.rest.BulkCreateResponse:
     api.utils.check_event_exists(event_id)
-    result = manager.get_result(result_id)
+    result = service.job_registry.job_registry.get_result(result_id)
     if result is None:
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND,

@@ -23,3 +23,14 @@ One sticky-policy-parameterized stream bus and a separate `JobRegistry`.
 - Backend: `uv run ruff format --check src/`, `uv run ruff check src/`, `uv run mypy src/`.
 - Admin stream: sticky progress replays to a late subscriber and clears on the terminal event.
 - Companion stream: sticky drops when the last kiosk/scanner disconnects; token rotation still closes streams.
+
+## Verified
+- Backend: `ruff format` (5 reformatted), `ruff check` all pass, `mypy` Success 54 files. Safety grep: zero leftover job/result calls on either bus, zero references to the removed `EventStreamManager`/`CompanionStreamManager` classes.
+- Mechanism proof (in-container, StreamBus exercised directly): 8/8 — admin sticky replays to late subscriber and clears on terminal; admin sticky survives last unsubscribe; companion sticky replays, respects `modes`, drops on last unsubscribe; `close_all` sentinel; `count`/`get_modes_counts`.
+- Browser admin (event a3ca17f7): import 150 → 202; late subscriber's first frame is the replayed sticky PROGRESS (12 ms); terminal PROGRESS received; `importResult` → 200 (created 150) via `job_registry.get_result`; subscriber after terminal sees no PROGRESS replay (sticky cleared).
+- Browser companion: pair → 200; mode change delivers sticky CHANGE_MODE; after the last kiosk unsubscribes a new kiosk gets no replay (sticky dropped); token rotate closes the open stream (sentinel + 401 reconnect → CLOSED).
+
+## Ruling
+Updated all 20 job/result caller sites, not only the seven named in the spec, so no bus retains job/result state. `StreamBus` tags admin subscribers with `mode=None` so `send(modes=None)` reaches them. `StickyPolicy` enum parameterizes the two retention rules (admin until-terminal, companion until-last-unsubscribe). Replaced the now-unused `service.event_stream` imports in `api/events.py`, `api/participants.py`, `api/data_source.py`, `api/spreadsheet.py` with `service.job_registry`.
+
+PR: #87

@@ -19,6 +19,7 @@ import schema.rest
 import schema.sse
 import service.db
 import service.event_stream
+import service.job_registry
 import service.ticket
 
 logger = logging.getLogger(__name__)
@@ -774,6 +775,7 @@ def bulk_create_and_notify(
     activate_new: bool = True,
 ) -> None:
     manager = service.event_stream.event_stream_manager
+    registry = service.job_registry.job_registry
     num_total = len(payload)
     start_time = time.monotonic()
     counts = {"created": 0, "skipped": 0, "overwritten": 0, "merged": 0, "error": 0}
@@ -818,7 +820,7 @@ def bulk_create_and_notify(
         _send_progress(in_progress=False)
 
         result_id = uuid.uuid4()
-        manager.store_result(result_id, result)
+        registry.store_result(result_id, result)
         expire_on = (
             datetime.datetime.now(datetime.timezone.utc)
             + datetime.timedelta(minutes=30)
@@ -836,7 +838,7 @@ def bulk_create_and_notify(
             ),
         )
 
-        if result.created and manager.mark_job_active(event_id, "ticket_qr"):
+        if result.created and registry.mark_job_active(event_id, "ticket_qr"):
             try:
                 service.ticket.generate_qrs_task(
                     event_id, [a.id for a in result.created]
@@ -844,7 +846,7 @@ def bulk_create_and_notify(
             except Exception:
                 logger.exception("Ticket generation failed for event %s", event_id)
             finally:
-                manager.mark_job_done(event_id, "ticket_qr")
+                registry.mark_job_done(event_id, "ticket_qr")
 
     except Exception:
         logger.exception("Bulk create participants task failed for event %s", event_id)
@@ -859,4 +861,4 @@ def bulk_create_and_notify(
         )
 
     finally:
-        manager.mark_job_done(event_id, "import")
+        registry.mark_job_done(event_id, "import")

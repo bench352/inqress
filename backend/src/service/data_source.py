@@ -17,6 +17,7 @@ import schema.rest
 import schema.sse
 import service.db
 import service.event_stream
+import service.job_registry
 import service.participants
 import service.scheduler
 import service.spreadsheet
@@ -705,7 +706,7 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
             summary.skipped,
             summary.errors,
         )
-    if created_ids and service.event_stream.event_stream_manager.mark_job_active(
+    if created_ids and service.job_registry.job_registry.mark_job_active(
         spec.event_id, "ticket_qr"
     ):
         try:
@@ -715,9 +716,7 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
                 "Ticket image generation failed for data source '%s'", spec.name
             )
         finally:
-            service.event_stream.event_stream_manager.mark_job_done(
-                spec.event_id, "ticket_qr"
-            )
+            service.job_registry.job_registry.mark_job_done(spec.event_id, "ticket_qr")
 
 
 def run_sync_task(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
@@ -725,7 +724,7 @@ def run_sync_task(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
     try:
         sync_source(source_id, event_id)
     finally:
-        service.event_stream.event_stream_manager.mark_job_done(event_id, "import")
+        service.job_registry.job_registry.mark_job_done(event_id, "import")
 
 
 def _is_due(last_attempt_at: str | None, cutoff: datetime.datetime) -> bool:
@@ -763,16 +762,16 @@ def _poll_once() -> None:
         return
     logger.info("Data source poll: %d source(s) due", len(due))
 
-    manager = service.event_stream.event_stream_manager
+    registry = service.job_registry.job_registry
     for source_id, event_id in due:
-        if not manager.mark_job_active(event_id, "import"):
+        if not registry.mark_job_active(event_id, "import"):
             continue
         try:
             sync_source(source_id, event_id)
         except Exception:
             logger.exception("Data source %s sync failed in a poll cycle", source_id)
         finally:
-            manager.mark_job_done(event_id, "import")
+            registry.mark_job_done(event_id, "import")
 
 
 def _poll_interval_seconds() -> float:
