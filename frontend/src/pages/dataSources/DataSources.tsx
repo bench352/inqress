@@ -24,7 +24,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import { useSnackbar } from "notistack";
-import { ApiError, useApi } from "@/api.ts";
+import { getErrorMessage, useApi } from "@/api";
+import {
+  deleteDataSource,
+  listDataSources,
+  setDataSourceActivated,
+  syncDataSource,
+} from "@/api/dataSources";
+import { getEvent, queryKeys } from "@/api/events";
 import AppDialog from "@/components/AppDialog";
 import EmptyState from "@/components/EmptyState";
 import PageHeader from "@/components/PageHeader";
@@ -64,52 +71,47 @@ export default function DataSources() {
     null,
   );
 
-  const eventQuery = useQuery<{ name: string }>({
-    queryKey: ["event", eventId],
-    queryFn: () => api.get(`/api/events/${eventId}`),
+  const eventQuery = useQuery({
+    queryKey: queryKeys.event(eventId),
+    queryFn: () => getEvent(api, eventId),
     enabled: !!eventId,
   });
 
   const sourcesQuery = useQuery<DataSourceResponse[]>({
-    queryKey: ["dataSources", eventId],
-    queryFn: () => api.get(`/api/events/${eventId}/dataSources`),
+    queryKey: queryKeys.dataSources(eventId),
+    queryFn: () => listDataSources(api, eventId),
     enabled: !!eventId,
     // A background sync changes the source rows without telling this page.
     refetchInterval: 30000,
   });
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ["dataSources", eventId] });
-    queryClient.invalidateQueries({ queryKey: ["participants", eventId] });
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.dataSources(eventId),
+    });
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.participants(eventId),
+    });
   };
 
   const syncMutation = useMutation({
-    mutationFn: (sourceId: string) =>
-      api.post(`/api/events/${eventId}/dataSources/${sourceId}/sync`),
+    mutationFn: (sourceId: string) => syncDataSource(api, eventId, sourceId),
     // The sync's own event refreshes the card and reports the result.
     onError: (err: unknown) => {
-      enqueueSnackbar(
-        err instanceof ApiError && typeof err.detail === "string"
-          ? err.detail
-          : "Could not start the sync.",
-        { variant: "error" },
-      );
+      enqueueSnackbar(getErrorMessage(err), { variant: "error" });
     },
   });
 
   const activatedMutation = useMutation({
     mutationFn: ({ id, activated }: { id: string; activated: boolean }) =>
-      api.put(`/api/events/${eventId}/dataSources/${id}/activated`, {
-        activated,
-      }),
+      setDataSourceActivated(api, eventId, id, activated),
     onSuccess: invalidate,
     onError: () =>
       enqueueSnackbar("Could not change automatic sync.", { variant: "error" }),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (sourceId: string) =>
-      api.del(`/api/events/${eventId}/dataSources/${sourceId}`),
+    mutationFn: (sourceId: string) => deleteDataSource(api, eventId, sourceId),
     onSuccess: () => {
       setPendingDelete(null);
       invalidate();

@@ -40,7 +40,7 @@ import WalkInAdmitDialog from "./components/WalkInAdmitDialog";
 import ParticipantGrid from "./components/ParticipantGrid";
 import EmptyState from "@/components/EmptyState";
 import SectionHeading from "@/components/SectionHeading";
-import { useApi } from "@/api.ts";
+import { useApi } from "@/api";
 import { useDebounce } from "@/hooks/useDebounce.ts";
 
 export default function EventDetail() {

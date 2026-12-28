@@ -25,7 +25,7 @@ import { useSnackbar } from "notistack";
 import ConflictDialog from "@/components/ConflictDialog";
 import PageHeader from "@/components/PageHeader";
 import DOMPurify from "dompurify";
-import { ApiError, useApi } from "@/api.ts";
+import { ApiError, useApi } from "@/api";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import { useAppInfo } from "@/providers/useAppInfo";
 import type { ParticipantItem } from "../eventDetail/useEventDetail";

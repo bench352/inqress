@@ -29,7 +29,7 @@ import TabIcon from "@mui/icons-material/Tab";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
-import { ApiError, useApi } from "@/api.ts";
+import { ApiError, useApi } from "@/api";
 import DataHandlingStep from "@/components/DataHandlingStep";
 import PageHeader from "@/components/PageHeader";
 import ResponsiveStepper from "@/components/ResponsiveStepper";

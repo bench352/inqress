@@ -9,7 +9,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
 import { useSnackbar } from "notistack";
-import { useApi } from "@/api.ts";
+import { useApi } from "@/api";
 import AppDialog from "@/components/AppDialog";
 import { useAppInfo } from "@/providers/useAppInfo";
 

@@ -14,7 +14,7 @@ import ShareIcon from "@mui/icons-material/Share";
 import DownloadIcon from "@mui/icons-material/Download";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
-import { useApi } from "@/api.ts";
+import { useApi } from "@/api";
 import AppDialog from "@/components/AppDialog";
 import ImagePreviewDialog from "@/components/ImagePreviewDialog";
 import type { ParticipantItem } from "../useEventDetail";

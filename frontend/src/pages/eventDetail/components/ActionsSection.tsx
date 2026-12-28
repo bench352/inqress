@@ -5,7 +5,7 @@ import DownloadIcon from "@mui/icons-material/Download";
 import QrCodeIcon from "@mui/icons-material/QrCode";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useApi } from "@/api.ts";
+import { useApi } from "@/api";
 import ProgressCard from "@/components/ProgressCard";
 import PlayCircleFilledWhiteOutlinedIcon from "@mui/icons-material/PlayCircleFilledWhiteOutlined";
 import type { DataSourceResponse } from "@/domain/dataSources";

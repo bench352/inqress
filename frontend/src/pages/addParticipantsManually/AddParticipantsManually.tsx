@@ -19,7 +19,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
-import { ApiError, useApi } from "@/api.ts";
+import { ApiError, useApi } from "@/api";
 import ConflictDialog from "@/components/ConflictDialog";
 import DataHandlingStep from "@/components/DataHandlingStep";
 import PageHeader from "@/components/PageHeader";

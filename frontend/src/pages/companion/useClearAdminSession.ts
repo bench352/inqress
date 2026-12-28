@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { logout } from "../../api";
+import { logout, session } from "../../api/auth";
 
 /**
  * Companion devices share the browser's cookie jar with the admin pages, so a
@@ -16,11 +16,8 @@ export default function useClearAdminSession(): {
   const [failed, setFailed] = useState(false);
 
   const clearAdmin = useCallback(async () => {
-    const base = import.meta.env.VITE_BACKEND_API_URL ?? "";
-    const session = await fetch(`${base}/api/auth/session`, {
-      credentials: "include",
-    }).catch(() => null);
-    if (!session?.ok) return;
+    const current = await session();
+    if (!current) return;
     if (await logout()) {
       setCleared(true);
       setFailed(false);

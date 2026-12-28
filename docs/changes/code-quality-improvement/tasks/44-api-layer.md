@@ -25,3 +25,19 @@ Add typed API modules and shared query keys over the existing HTTP client, and m
 - `cd frontend && npx tsc -b`
 - Log in and out → session state and redirects unchanged.
 - Open CustomizeKiosk, WalkInSettings and DataSources → each loads and saves as before; participant details dialog mutations refresh the list.
+
+## Verified
+
+- `cd frontend && npm run format:check`, `npm run lint`, `npx tsc -b` pass; container rebuilt healthy.
+- Browser: login form → /admin with session 200 and username; Logout → /login?redirect=%2Fadmin with session 401.
+- CustomizeKiosk loaded (no error) and Save showed "Kiosk settings saved." with PUT accentColor 204 and PUT kiosk/message 200, then refetched both queries.
+- WalkInSettings loaded (no error) and Save showed "Walk-in settings saved." with PUT walkIn 204 and refetch.
+- DataSources listed a seeded source; switching Automatic sync sent PUT activated 200, Sync now sent POST sync 202, and Delete confirmed removed the source with "Data source deleted.".
+- Participant details dialog: Mark delivered sent POST ticket/delivery 204, refetched participants, updated the dialog to Delivered/Mark not delivered with the success snackbar; Mark not delivered sent DELETE and restored isTicketDelivered false.
+
+## Ruling
+
+- The four listed pages, SessionAuthProvider and useClearAdminSession migrate to the typed modules; all other callers keep the shared `useApi` client via the `@/api` re-export, since their migration exceeds the non-move line budget. Typed modules expose the endpoints the migrated flows use plus the core CRUD/preview/sync/token endpoints.
+- Existing `@/api.ts` import specifiers were rewritten to `@/api` because `api.ts` was replaced by the `api/` package.
+
+PR: #120

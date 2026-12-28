@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useApi } from "@/api.ts";
+import { useApi } from "@/api";
 
 /** The full ticket image as a Blob URL, fetched only once someone opens it. */
 export function useTicketImage(
