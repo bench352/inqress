@@ -394,7 +394,13 @@ export function useEventStream(
       // Missed events during the drop left the list stale; refetch it.
       invalidateParticipants();
     },
-    onMessage: (event) => handleMessage(event as SseRawEvent),
+    onMessage: (data) => {
+      try {
+        handleMessage(JSON.parse(data) as SseRawEvent);
+      } catch (err) {
+        console.error("[SSE] parse error:", err);
+      }
+    },
   });
 
   return {

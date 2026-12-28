@@ -7,7 +7,10 @@ interface UseSseStreamOptions {
   url: string;
   enabled: boolean;
   onOpen?: () => void;
-  onMessage: (event: unknown) => void;
+  onError?: () => void;
+  onMessage: (data: string) => void;
+  /** Return true when the server rejected the stream's credentials. */
+  isUnauthorized?: () => Promise<boolean>;
   onUnauthorized?: () => void;
 }
 
@@ -16,20 +19,34 @@ const WATCHDOG_INTERVAL_MS = 5000;
 const WATCHDOG_TIMEOUT_MS = 35000;
 
 /**
- * Keeps one EventSource open for `url`. Reconnects after an error, redirects to
- * login when the session is gone, and replaces half-open sockets that stop
- * sending heartbeats.
+ * Keeps one EventSource open for `url`. Reconnects after an error, invokes
+ * `onUnauthorized` (or redirects to login) when credentials are gone, and
+ * replaces half-open sockets that stop sending heartbeats.
  */
 export function useSseStream({
   url,
   enabled,
   onOpen,
+  onError,
   onMessage,
+  isUnauthorized,
   onUnauthorized,
 }: UseSseStreamOptions): void {
-  const callbacksRef = useRef({ onOpen, onMessage, onUnauthorized });
+  const callbacksRef = useRef({
+    onOpen,
+    onError,
+    onMessage,
+    isUnauthorized,
+    onUnauthorized,
+  });
   useEffect(() => {
-    callbacksRef.current = { onOpen, onMessage, onUnauthorized };
+    callbacksRef.current = {
+      onOpen,
+      onError,
+      onMessage,
+      isUnauthorized,
+      onUnauthorized,
+    };
   });
 
   useEffect(() => {
@@ -59,19 +76,19 @@ export function useSseStream({
       };
       es.onmessage = (e) => {
         lastSeen = Date.now();
-        try {
-          callbacksRef.current.onMessage(JSON.parse(e.data) as unknown);
-        } catch (err) {
-          console.error("[SSE] parse error:", err);
-        }
+        callbacksRef.current.onMessage(e.data);
       };
       es.onerror = () => {
         lastSeen = Date.now();
         es.close();
+        callbacksRef.current.onError?.();
         if (stopped) return;
         void (async () => {
-          const status = await sessionStatus();
-          if (status === 401) {
+          const probe = callbacksRef.current.isUnauthorized;
+          const unauthorized = probe
+            ? await probe()
+            : (await sessionStatus()) === 401;
+          if (unauthorized) {
             stopped = true;
             const onUnauthorized = callbacksRef.current.onUnauthorized;
             if (onUnauthorized) onUnauthorized();

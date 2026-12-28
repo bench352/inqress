@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Box, Stack, ThemeProvider, Typography } from "@mui/material";
+import { Box, ThemeProvider, Typography } from "@mui/material";
 
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import CloudDoneOutlinedIcon from "@mui/icons-material/CloudDoneOutlined";
-import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
-import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
 import { useParams } from "@tanstack/react-router";
-import DoorSlidingOutlinedIcon from "@mui/icons-material/DoorSlidingOutlined";
-import { ApiError, useCompanionApi } from "@/api";
+import { useCompanionApi } from "@/api";
 import { useBootHold } from "@/components/bootHold";
-import { useSystemClock } from "@/providers/useSystemClock";
 import successSound from "@/assets/soundEffects/kiosk_checkin_success.aac";
 import failSound from "@/assets/soundEffects/kiosk_error.aac";
 import confirmSound from "@/assets/soundEffects/kiosk_confirmation_needed.aac";
@@ -29,25 +24,23 @@ import {
   type WalkInGuest,
 } from "./kiosk/types";
 import useClearAdminSession from "./useClearAdminSession";
-import BatteryIndicator, { LowBatteryAlert } from "./BatteryIndicator";
-import useBattery, { type BatteryState, batteryAlertOpen } from "./useBattery";
-import { useKioskTheme } from "./kiosk/kioskStyles";
-import useStreamWatchdog from "./useStreamWatchdog";
-
-interface Display {
-  eventName: string;
-  kioskMessage: string;
-  mode: string;
-  walkInEnabled: boolean;
-}
-
-type DialogKind = "phone" | "email" | null;
-
-type ResultPhase = "loading" | "success" | "error";
-type StreamStatus = "connecting" | "connected" | "lost";
+import { LowBatteryAlert } from "./BatteryIndicator";
+import useBattery, { batteryAlertOpen } from "./useBattery";
+import { KIOSK_DISABLED_SX, useKioskTheme } from "./kiosk/kioskStyles";
+import KioskDisabledScreen from "./kiosk/KioskDisabledScreen";
+import KioskStatusLine from "./kiosk/KioskStatusLine";
+import { useKioskResources } from "./kiosk/useKioskResources";
+import {
+  useKioskStream,
+  type DialogKind,
+  type Display,
+  type NoticeState,
+  type PendingConfirm,
+  type ScanResultState,
+  type StreamStatus,
+} from "./kiosk/useKioskStream";
 
 const KIOSK_SOUNDS = [successSound, failSound, confirmSound, lowBatterySound];
-const RETRY_MS = 5000;
 // Weights must match the @font-face rules imported by the app, or the face is
 // not loaded.
 const KIOSK_FONTS = [
@@ -57,112 +50,42 @@ const KIOSK_FONTS = [
   '700 16px "Roboto"',
 ] as const;
 
-const KIOSK_DISABLED_SX = {
-  height: "100dvh",
-  position: "relative",
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  textAlign: "center",
-  gap: 3,
-  p: 4,
-} as const;
-
-function KioskDisabledScreen({
-  eventName,
-  status,
-  battery,
-}: {
-  eventName?: string;
-  status: StreamStatus;
-  battery: BatteryState | null;
-}) {
-  const headline = "Check-in will open shortly";
-  const subtitle = `Please wait until the host opens check-in${eventName ? ` for ${eventName}` : ""}.`;
-  return (
-    <Box sx={KIOSK_DISABLED_SX}>
-      <DoorSlidingOutlinedIcon sx={{ fontSize: 200 }} />
-      <Typography variant="kioskHeadline">{headline}</Typography>
-      <Typography variant="kioskSubtitle" color="textSecondary">
-        {subtitle}
-      </Typography>
-      <KioskStatusLine status={status} battery={battery} />
-    </Box>
-  );
-}
-
-// Bottom-right stream status: battery, test-mode indicator, live indicator,
-// then the wall clock.
-function KioskStatusLine({
-  status,
-  mode,
-  battery,
-}: {
-  status: StreamStatus;
-  mode?: string;
-  battery: BatteryState | null;
-}) {
-  const { time } = useSystemClock();
-  const connected = status === "connected";
-  return (
-    <Stack
-      direction="row"
-      spacing={1.5}
-      data-testid="kiosk-status-line"
-      sx={{
-        position: "absolute",
-        right: 32,
-        bottom: 32,
-        alignItems: "center",
-        lineHeight: 1,
-        color: "textPrimary",
-      }}
-    >
-      <BatteryIndicator battery={battery} />
-      {mode === "test" && (
-        <ScienceOutlinedIcon fontSize="medium" color="warning" />
-      )}
-      {connected ? (
-        <CloudDoneOutlinedIcon fontSize="medium" sx={{ color: "#000" }} />
-      ) : (
-        <CloudOffOutlinedIcon fontSize="medium" color="error" />
-      )}
-      <Typography variant="kioskClock">{time}</Typography>
-    </Stack>
-  );
-}
-
 export default function CompanionKiosk() {
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const api = useCompanionApi();
-  const [display, setDisplay] = useState<Display | null>(null);
   const [unpaired, setUnpaired] = useState(false);
-  const [accentColor, setAccentColor] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [waitingGuest, setWaitingGuest] = useState<WalkInGuest | null>(null);
-  const [scanResult, setScanResult] = useState<{
-    key: number;
-    phase: ResultPhase;
-    result: CheckinResponse;
-  } | null>(null);
+  const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
   // A scan result shown beside an open dialog instead of over it.
-  const [notice, setNotice] = useState<{
-    key: number;
-    result: CheckinResponse;
-  } | null>(null);
-  const [coverUrl, setCoverUrl] = useState<string | null>(null);
-  const [coverReady, setCoverReady] = useState(false);
-  const [waitingImageUrl, setWaitingImageUrl] = useState<string | null>(null);
-  const [waitingImageReady, setWaitingImageReady] = useState(false);
-  const [accentReady, setAccentReady] = useState(false);
-  const [displayReady, setDisplayReady] = useState(false);
+  const [notice, setNotice] = useState<NoticeState | null>(null);
   const [streamStatus, setStreamStatus] = useState<StreamStatus>("connecting");
   const [fontsReady, setFontsReady] = useState(false);
-  const [phoneCountryCodes, setPhoneCountryCodes] = useState<string[]>([]);
-  const [phoneCountryDefaultCode, setPhoneCountryDefaultCode] = useState("");
-  const [codesReady, setCodesReady] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
+    null,
+  );
+  // Remounts the confirm dialog so its clock, screen, and chime start over for
+  // each request, even for the same guest.
+  const [confirmSeq, setConfirmSeq] = useState(0);
+  const handleUnpaired = useCallback(() => {
+    setUnpaired(true);
+  }, []);
+  const {
+    display,
+    setDisplay,
+    displayReady,
+    accentColor,
+    accentReady,
+    coverUrl,
+    coverReady,
+    waitingImageUrl,
+    waitingImageReady,
+    phoneCountryCodes,
+    phoneCountryDefaultCode,
+    codesReady,
+    refreshCodes,
+  } = useKioskResources(eventId, handleUnpaired);
 
   const kioskTheme = useKioskTheme();
 
@@ -187,24 +110,6 @@ export default function CompanionKiosk() {
       underline.remove();
     };
   }, []);
-  const [pendingConfirm, setPendingConfirm] = useState<{
-    participantId: string;
-    title: string | null;
-    name: string;
-    countryCode: string | null;
-    phone: string | null;
-    email: string | null;
-  } | null>(null);
-  // Remounts the confirm dialog so its clock, screen, and chime start over for
-  // each request, even for the same guest.
-  const [confirmSeq, setConfirmSeq] = useState(0);
-  const esRef = useRef<EventSource | null>(null);
-  const connectRef = useRef<() => void>(() => {});
-  const markSeen = useStreamWatchdog(
-    () => connectRef.current(),
-    () => setStreamStatus("lost"),
-    !unpaired,
-  );
   const dialogRef = useRef<DialogKind>(null);
   const displayRef = useRef<Display | null>(null);
   const pendingConfirmRef = useRef<typeof pendingConfirm>(null);
@@ -234,9 +139,6 @@ export default function CompanionKiosk() {
     setWaitingGuest(null);
     walkInOpenRef.current = false;
     setWalkInOpen(false);
-  }, []);
-  const handleUnpaired = useCallback(() => {
-    setUnpaired(true);
   }, []);
   const markOwnCheckin = useCallback((name: string) => {
     ownCheckinRef.current = { name, ts: Date.now() };
@@ -344,434 +246,50 @@ export default function CompanionKiosk() {
     codesReady;
   useBootHold(!unpaired && !boothReady, "Getting kiosk ready...");
 
-  useEffect(() => {
-    let cancelled = false;
-    let timer: number | null = null;
-
-    const load = async () => {
-      try {
-        const d = await api.get<Display>(
-          `/api/events/${eventId}/companion/display`,
-        );
-        if (cancelled) return;
-        setDisplay(d);
-        setDisplayReady(true);
-      } catch (e: unknown) {
-        if (cancelled) return;
-        if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
-          setUnpaired(true);
-          return;
-        }
-        timer = window.setTimeout(() => void load(), RETRY_MS);
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, [eventId, api]);
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer: number | null = null;
-
-    const load = async () => {
-      try {
-        const c = await api.get<{ colorCode: string }>(
-          `/api/events/${eventId}/companion/accentColor`,
-        );
-        if (cancelled) return;
-        setAccentColor(c.colorCode);
-        setAccentReady(true);
-      } catch (e: unknown) {
-        if (cancelled) return;
-        // A themed default is fine; only a network failure is worth retrying.
-        if (e instanceof ApiError) {
-          setAccentReady(true);
-          return;
-        }
-        timer = window.setTimeout(() => void load(), RETRY_MS);
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, [eventId, api]);
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer: number | null = null;
-    let objectUrl: string | null = null;
-
-    const load = async () => {
-      let blob: Blob;
-      try {
-        blob = await api.getBlob(`/api/events/${eventId}/companion/boothImage`);
-      } catch (e: unknown) {
-        if (cancelled) return;
-        if (e instanceof ApiError && e.status === 404) {
-          setCoverReady(true);
-          return;
-        }
-        if (e instanceof ApiError && e.status === 401) {
-          setUnpaired(true);
-          return;
-        }
-        timer = window.setTimeout(() => void load(), RETRY_MS);
-        return;
-      }
-
-      const url = URL.createObjectURL(blob);
-      try {
-        const image = new Image();
-        image.src = url;
-        await image.decode();
-      } catch {
-        URL.revokeObjectURL(url);
-        if (!cancelled) setCoverReady(true);
-        return;
-      }
-      if (cancelled) {
-        URL.revokeObjectURL(url);
-        return;
-      }
-      objectUrl = url;
-      setCoverUrl(url);
-      setCoverReady(true);
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-      if (timer !== null) window.clearTimeout(timer);
-      if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
-    };
-  }, [eventId, api]);
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer: number | null = null;
-    let objectUrl: string | null = null;
-
-    const load = async () => {
-      let blob: Blob;
-      try {
-        blob = await api.getBlob(
-          `/api/events/${eventId}/companion/waitingImage`,
-        );
-      } catch (e: unknown) {
-        if (cancelled) return;
-        if (e instanceof ApiError && e.status === 404) {
-          setWaitingImageReady(true);
-          return;
-        }
-        if (e instanceof ApiError && e.status === 401) {
-          setUnpaired(true);
-          return;
-        }
-        timer = window.setTimeout(() => void load(), RETRY_MS);
-        return;
-      }
-
-      const url = URL.createObjectURL(blob);
-      try {
-        const image = new Image();
-        image.src = url;
-        await image.decode();
-      } catch {
-        URL.revokeObjectURL(url);
-        if (!cancelled) setWaitingImageReady(true);
-        return;
-      }
-      if (cancelled) {
-        URL.revokeObjectURL(url);
-        return;
-      }
-      objectUrl = url;
-      setWaitingImageUrl(url);
-      setWaitingImageReady(true);
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-      if (timer !== null) window.clearTimeout(timer);
-      if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
-    };
-  }, [eventId, api]);
-
-  // One fetch, two callers: the boot retry loop and the refresh-on-open.
-  const fetchCodes = useCallback(async (): Promise<string[]> => {
-    const res = await api.get<{ default: string; options: string[] }>(
-      `/api/events/${eventId}/companion/phones/countryCodes`,
-    );
-    const options = res.options ?? [];
-    setPhoneCountryCodes(options);
-    setPhoneCountryDefaultCode(res.default);
-    return options;
-  }, [api, eventId]);
-
-  // Load available phone country codes so we can decide whether to offer the
-  // "check in with phone number" option (hide it entirely when no participants
-  // have a phone number). An empty options list is a success: the event simply
-  // has no phone numbers.
-  useEffect(() => {
-    let cancelled = false;
-    let timer: number | null = null;
-
-    const load = async () => {
-      try {
-        await fetchCodes();
-        if (cancelled) return;
-        setCodesReady(true);
-      } catch (e: unknown) {
-        if (cancelled) return;
-        if (e instanceof ApiError && e.status === 401) {
-          setUnpaired(true);
-          return;
-        }
-        timer = window.setTimeout(() => void load(), RETRY_MS);
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, [fetchCodes]);
-
   // Boot load only decides the button. Refresh on open so a code added after
   // the kiosk started is in the list. A failure keeps the list already shown.
   useEffect(() => {
     if (dialog !== "phone") return;
     let cancelled = false;
     void (async () => {
-      try {
-        const options = await fetchCodes();
-        if (cancelled) return;
-        if (options.length === 0) closeDialog();
-      } catch (e: unknown) {
-        if (cancelled) return;
-        if (e instanceof ApiError && e.status === 401) setUnpaired(true);
-      }
+      const options = await refreshCodes();
+      if (cancelled) return;
+      if (options.length === 0) closeDialog();
     })();
     return () => {
       cancelled = true;
     };
-  }, [dialog, fetchCodes, closeDialog]);
+  }, [dialog, refreshCodes, closeDialog]);
 
-  useEffect(() => {
-    // connect companion stream (mode=kiosk)
-    const url = `${import.meta.env.VITE_BACKEND_API_URL ?? ""}/api/events/${eventId}/companion/streams?mode=kiosk`;
-
-    let es: EventSource | null = null;
-    let stopped = false;
-
-    const connect = () => {
-      es?.close();
-      const next = new EventSource(url, { withCredentials: true });
-      es = next;
-      esRef.current = next;
-      markSeen();
-
-      next.onopen = () => {
-        markSeen();
-        setStreamStatus("connected");
-        // Reconcile against the server: a refresh or reconnect mid-wait restores
-        // the wait screen instead of orphaning the guest's waiting flag.
-        const gen = ++waitGenRef.current;
-        void api
-          .get<{ guest: WalkInGuest | null }>(
-            `/api/events/${eventId}/companion/walkIn/waiting`,
-          )
-          .then((res) => {
-            if (stopped || gen !== waitGenRef.current) return;
-            if (!res.guest) {
-              // Approved or dismissed while offline: drop the wait screen, but
-              // never close an open code pad (no guest was being shown).
-              if (waitingGuestRef.current) clearWaitingGuest();
-              return;
-            }
-            waitingGuestRef.current = res.guest;
-            setWaitingGuest(res.guest);
-            walkInOpenRef.current = true;
-            setWalkInOpen(true);
-          })
-          .catch((e: unknown) => {
-            console.warn("Walk-in reconcile failed", e);
-          });
-      };
-      next.onerror = () => {
-        markSeen();
-        setStreamStatus("lost");
-        if (stopped) return;
-        // Rotate closes the stream. The browser hides the status code, so
-        // confirm with the display endpoint before calling the device unpaired.
-        void api
-          .get<Display>(`/api/events/${eventId}/companion/display`)
-          .catch((e: unknown) => {
-            if (stopped || !(e instanceof ApiError) || e.status !== 401) return;
-            stopped = true;
-            // Close the live connection, which may be a newer retry than
-            // the one whose handler is running.
-            esRef.current?.close();
-            next.close();
-            setUnpaired(true);
-          });
-      };
-
-      next.onmessage = (ev) => {
-        markSeen();
-        let parsed;
-        try {
-          parsed = JSON.parse(ev.data);
-        } catch {
-          return; // ignore malformed frames
-        }
-        try {
-          if (
-            parsed.eventType === "CHANGE_MODE" &&
-            typeof parsed.data?.value === "string"
-          ) {
-            setDisplay((d) => (d ? { ...d, mode: parsed.data.value } : d));
-            // Closing the booth drops whatever result is up, so reopening
-            // cannot flash it.
-            if (parsed.data.value === "disabled") {
-              setScanResult(null);
-              setNotice(null);
-              clearWaitingGuest();
-            }
-          }
-          if (
-            parsed.eventType === "ATTENDANCE" &&
-            parsed.type === "NOTIFICATION"
-          ) {
-            const data = parsed.data;
-            // A walk-in attendance means the waiting guest was approved: drop
-            // in-flight reconciles so a stale GET cannot resurrect the wait screen.
-            if (data.checkInMethod === "walk-in") waitGenRef.current += 1;
-            const waiting = waitingGuestRef.current;
-            if (waiting && waiting.participantId === data.participantId) {
-              clearWaitingGuest();
-            }
-            const result: CheckinResponse = {
-              success: true,
-              detail: { title: data.title ?? null, name: data.name },
-            };
-            if (ownCheckinInflightRef.current) {
-              // Our own result lands with the HTTP response; holding the stream
-              // copy keeps a busy-kiosk notice off that success screen.
-              heldAttendanceRef.current.push(result);
-              return;
-            }
-            presentAttendance(result);
-          }
-          if (
-            parsed.eventType === "SCAN_REFUSAL" &&
-            parsed.type === "NOTIFICATION"
-          ) {
-            // A closed booth leaves the verdict on the staff phone.
-            if (displayRef.current?.mode === "disabled") return;
-            const data = parsed.data;
-            if (typeof data?.reason !== "string") return;
-            const result: CheckinResponse = {
-              success: false,
-              detail: {
-                reason: data.reason,
-                title: data.title ?? null,
-                name: data.name ?? null,
-              },
-            };
-            const confirm = pendingConfirmRef.current;
-            const sameGuest =
-              !!confirm &&
-              typeof data.name === "string" &&
-              confirm.name === data.name;
-            if (sameGuest) {
-              setPendingConfirm(null);
-              setNotice(null);
-              setScanResult({
-                key: ++scanSeqRef.current,
-                phase: "error",
-                result,
-              });
-              return;
-            }
-            if (
-              confirm ||
-              dialogRef.current ||
-              walkInOpenRef.current ||
-              waitingGuestRef.current
-            ) {
-              playSound(failSound);
-              setNotice({ key: ++noticeSeqRef.current, result });
-              return;
-            }
-            setNotice(null);
-            setScanResult({
-              key: ++scanSeqRef.current,
-              phase: "error",
-              result,
-            });
-          }
-          if (parsed.eventType === "CONTROL") {
-            if (parsed.data?.command === "SHOW_CONFIRMATION") {
-              const p = parsed.data.params || {};
-              // A confirm request takes over the screen; drop whatever the guest
-              // was doing so it cannot re-appear behind the result.
-              setDialog(null);
-              setScanResult(null);
-              setNotice(null);
-              setConfirmSeq((n) => n + 1);
-              setPendingConfirm({
-                participantId: String(p.participantId ?? ""),
-                title: p.title ?? null,
-                name: p.name ?? "",
-                countryCode: p.countryCode ?? null,
-                phone: p.phone ?? null,
-                email: p.email ?? null,
-              });
-            }
-            if (parsed.data?.command === "CLEAR_WALK_IN") {
-              // Admin dismissed or removed this guest: drop the wait screen and
-              // return to the kiosk main screen, not the code input pad.
-              waitGenRef.current += 1;
-              const waiting = waitingGuestRef.current;
-              if (
-                waiting &&
-                String(parsed.data.params?.participantId ?? "") ===
-                  waiting.participantId
-              ) {
-                clearWaitingGuest();
-              }
-            }
-            if (
-              parsed.data?.command === "CLOSE" ||
-              parsed.data?.command === "REFRESH"
-            ) {
-              window.location.reload();
-            }
-          }
-        } catch (err) {
-          console.error("[SSE] handler error:", err);
-        }
-      };
-    };
-    connectRef.current = connect;
-
-    connect();
-
-    return () => {
-      stopped = true;
-      es?.close();
-    };
-  }, [eventId, api, presentAttendance, clearWaitingGuest, markSeen]);
+  useKioskStream({
+    eventId,
+    api,
+    unpaired,
+    setStreamStatus,
+    setUnpaired,
+    setDisplay,
+    setDialog,
+    setScanResult,
+    setNotice,
+    setPendingConfirm,
+    setConfirmSeq,
+    setWaitingGuest,
+    setWalkInOpen,
+    presentAttendance,
+    clearWaitingGuest,
+    refs: {
+      dialogRef,
+      displayRef,
+      pendingConfirmRef,
+      waitingGuestRef,
+      walkInOpenRef,
+      waitGenRef,
+      ownCheckinInflightRef,
+      heldAttendanceRef,
+      scanSeqRef,
+      noticeSeqRef,
+    },
+  });
 
   const renderScreen = () => {
     if (unpaired) {
@@ -905,7 +423,7 @@ export default function CompanionKiosk() {
             onClose={closeDialog}
             onCheckinStart={beginOwnCheckin}
             onCheckinSettled={finishOwnCheckin}
-            onUnpaired={() => setUnpaired(true)}
+            onUnpaired={handleUnpaired}
             paused={batteryOpen}
           />
         )}
@@ -917,7 +435,7 @@ export default function CompanionKiosk() {
             onClose={closeDialog}
             onCheckinStart={beginOwnCheckin}
             onCheckinSettled={finishOwnCheckin}
-            onUnpaired={() => setUnpaired(true)}
+            onUnpaired={handleUnpaired}
             paused={batteryOpen}
           />
         )}
