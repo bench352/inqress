@@ -89,6 +89,25 @@ class AccentColorResponse(RestModel):
     color_code: str
 
 
+class AttributeDefinition(RestModel):
+    id: uuid.UUID | None = None
+    name: str = pydantic.Field(max_length=40)
+    position: int = 0
+    show_on_ticket: bool = False
+    show_at_checkin: bool = False
+
+
+class AttributesPut(RestModel):
+    attributes: list[AttributeDefinition] = []
+
+
+class AttributeValue(RestModel):
+    id: uuid.UUID
+    name: str
+    value: str = pydantic.Field(default="", max_length=200)
+    locked: bool = False
+
+
 class ParticipantCreate(RestModel):
     title: str | None = None
     name: str
@@ -143,6 +162,7 @@ class ParticipantResponse(RestModel):
     # None when the participant is not managed by a data source.
     detached: bool | None = None
     managed_by: ManagedBy | None = None
+    attributes: list[AttributeValue] = []
 
 
 class ScanRequest(RestModel):
@@ -161,9 +181,19 @@ class CheckinErrorDetail(RestModel):
     name: str | None = None
 
 
+class ConflictParticipant(RestModel):
+    id: uuid.UUID
+    title: str | None = None
+    name: str
+    email: str | None = None
+    country_code: str | None = None
+    phone: str | None = None
+    checked_in_at: str | None = None
+
+
 class CheckinConflictDetail(RestModel):
     reason: str
-    conflicting_participants: list[ParticipantResponse]
+    conflicting_participants: list[ConflictParticipant]
 
 
 class CheckinResponse(RestModel):

@@ -22,3 +22,5 @@ An event stores named attributes, and each guest stores a value for each one.
 - From `backend/`: `uv run ruff check src/` and `uv run mypy src/`.
 - Migrate a database that already has events. The event list still loads.
 - `PUT` a fifth ticket mark or a fifth check-in mark. The API rejects it. A longer list with those marks off is accepted.
+
+PR: #121

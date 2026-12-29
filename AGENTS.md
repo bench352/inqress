@@ -26,7 +26,6 @@ Fully responsive across all form factors. Design mobile-first, then scale up.
 | Desktop                           | 1280–1920+ px                               |                                                                       |
 
 Key constraints:
-- All interactive elements must have a minimum 44×44 px tap target on touch devices.
 - Use MUI breakpoints (`xs` / `sm` / `md` / `lg` / `xl`) for layout adaptation.
 - No hover-dependent interactions — every action must work with tap/click only.
 
@@ -58,7 +57,7 @@ Runs unattended at events on a dedicated display. Touch-only.
 
 Key constraints:
 - Fixed landscape orientation — no portrait layout needed.
-- Touch-only — large tap targets (minimum 48×48 px, prefer 56+ px for kiosk).
+- Touch-only — no right-click, no hover states.
 - Design for arm's-length interaction: larger text, higher contrast, prominent buttons.
 - The primary target (1920×1080) is the design baseline; tablets are a graceful adaptation, not the design driver.
 - No browser chrome in kiosk mode — the viewport is the full screen.
@@ -144,6 +143,7 @@ These relationships must be kept in sync. Breaking any of them causes runtime or
 
 - Use native MUI components to achieve UI functionalities if it is already supported, following the conventional usage and layout illustrated in official MUI documentation (use `mui-mcp` to read it)
 - Rely on native components props for styling. Only use inline `sx` if certain functionalities is not already natively supported.
+- Keep MUI default control sizes (`size`, padding, minWidth). Override only when a specific visual or functional need requires it.
 
 ### Backend runtime & scheduling
 - Routes and services are **sync by convention** (the async ecosystem behaves inconsistently). The only async exception is the two SSE generators in `api/streams.py` and `api/companion.py`: async generators over an `asyncio.Queue` that touch no DB; auth stays in sync `Depends`. Do not make other routes async.

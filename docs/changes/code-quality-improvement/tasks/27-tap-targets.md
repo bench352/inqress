@@ -22,9 +22,6 @@ Interactive admin controls meet the 44 px floor and kiosk controls the 48 px flo
 - Measure the dialog close, mode toggles and bulk prev/next → at least 44×44 px.
 - Measure kiosk conflict buttons → at least 48×48 px.
 
-## Verified
+## Status
 
-- Frontend `npm run format` / `format:check` / `lint` / `npx tsc -b` pass; container rebuilt healthy.
-- Browser measured: dialog close `[aria-label="Close"]` 44×44; EventDetail mode toggles 92×49 / 59×49 / 54×49; BulkTicketDelivery prev/next 44×44; kiosk dial pad digits 115×68 and Check In 237×68 (layout sizes via `offsetWidth`/`offsetHeight` in the `customizeKiosk` preview, since `ScaledKioskPreview` transform scales `getBoundingClientRect`).
-
-PR: #103
+Reverted. A theme-wide minWidth/minHeight floor shifted dense MUI layouts. Do not restore the `main.tsx` styleOverrides. AGENTS.md no longer requires a 44/48 px floor.

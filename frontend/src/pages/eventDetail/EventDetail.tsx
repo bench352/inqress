@@ -371,6 +371,7 @@ export default function EventDetail() {
                   value={event.mode}
                   onChange={handleModeChange}
                   disabled={isUpdatingMode}
+                  size="small"
                 >
                   <ToggleButton value="disabled">Disabled</ToggleButton>
                   <ToggleButton value="test">Test</ToggleButton>
