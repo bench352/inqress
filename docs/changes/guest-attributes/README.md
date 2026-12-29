@@ -83,7 +83,7 @@ The ticket keeps the QR square, the event, the name, the date, and the instructi
 - [x] [03 — Import and sync](tasks/03-import-sync.md)
 - [x] [04 — Edit values](tasks/04-edit-values.md)
 - [x] [05 — Ticket image](tasks/05-ticket.md)
-- [ ] [06 — Door display](tasks/06-door.md)
+- [x] [06 — Door display](tasks/06-door.md)
 
 ## References
 
