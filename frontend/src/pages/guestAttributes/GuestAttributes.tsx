@@ -417,8 +417,8 @@ function AttributesForm({
   return (
     <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate>
       <Stack
-        direction="row"
-        spacing={2}
+        direction={compact ? "column" : "row"}
+        spacing={compact ? 1 : 2}
         sx={{ color: "text.secondary", flexWrap: "wrap" }}
       >
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
