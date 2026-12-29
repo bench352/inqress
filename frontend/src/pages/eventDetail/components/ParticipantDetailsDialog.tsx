@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Alert,
   AlertTitle,
+  Box,
   Button,
   Chip,
   Dialog,
@@ -10,6 +11,7 @@ import {
   DialogContentText,
   DialogTitle,
   Divider,
+  Grid,
   IconButton,
   List,
   ListItemButton,
@@ -103,6 +105,9 @@ export default function ParticipantDetailsDialog({
   const ticket = useTicketImage(eventId, participant.id, previewOpen);
 
   const name = `${participant.title ? `${participant.title} ` : ""}${participant.name}`;
+  const facts = participant.attributes.filter(
+    (attribute) => attribute.value.trim() !== "",
+  );
   const isWalkIn = participant.walkInCode != null;
   const identityLocked =
     participant.managedBy?.overwritesDetails === true &&
@@ -370,25 +375,34 @@ export default function ParticipantDetailsDialog({
                   </Typography>
                 </Stack>
               ))}
-              {participant.attributes.map((attribute) => (
-                <Stack
-                  key={attribute.id}
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: "flex-start", minWidth: 0 }}
-                >
-                  <Typography variant="body1" color="text.secondary">
-                    {attribute.name}
-                  </Typography>
-                  <Typography
-                    variant="body1"
-                    sx={{ minWidth: 0, overflowWrap: "anywhere" }}
-                  >
-                    {attribute.value}
-                  </Typography>
-                </Stack>
-              ))}
             </Stack>
+            {facts.length > 0 && (
+              <>
+                <Divider sx={{ my: 1.5 }} />
+                <Box component="dl" sx={{ m: 0 }}>
+                  <Grid container spacing={1.5}>
+                    {facts.map((attribute) => (
+                      <Grid key={attribute.id} size={{ xs: 12, sm: 6 }}>
+                        <Typography
+                          component="dt"
+                          variant="caption"
+                          color="text.secondary"
+                        >
+                          {attribute.name}
+                        </Typography>
+                        <Typography
+                          component="dd"
+                          variant="body1"
+                          sx={{ m: 0, overflowWrap: "anywhere" }}
+                        >
+                          {attribute.value}
+                        </Typography>
+                      </Grid>
+                    ))}
+                  </Grid>
+                </Box>
+              </>
+            )}
           </Stack>
           {participant.managedBy && (
             <Alert
