@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   CardActionArea,
+  LinearProgress,
   MenuItem,
   Paper,
   Select,
@@ -26,11 +27,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
 import { ApiError, useApi } from "@/api";
+import { listAttributes } from "@/api/attributes";
+import { queryKeys } from "@/api/events";
 import TabIcon from "@mui/icons-material/Tab";
-import {
-  PARTICIPANT_FIELDS,
-  type ParticipantField,
-} from "@/components/participantFields";
+import { isBuiltInField, mappingTargets } from "@/components/participantFields";
 
 interface SheetPreview {
   columns: string[];
@@ -48,6 +48,7 @@ interface RowMapping {
   nameColumn?: string | null;
   rawPhoneColumn?: string | null;
   emailColumn?: string | null;
+  attributeColumns: { id: string; column: string }[];
 }
 
 const STEPS = [
@@ -82,14 +83,21 @@ export default function AddParticipantsBySpreadsheet() {
   });
   const eventName = eventQuery.data?.name ?? "...";
 
+  const attributesQuery = useQuery({
+    queryKey: queryKeys.attributes(eventId),
+    queryFn: () => listAttributes(api, eventId),
+    enabled: !!eventId,
+  });
+  const mappingOptions = mappingTargets(attributesQuery.data ?? []);
+
   const [activeStep, setActiveStep] = useState(0);
   const [preview, setPreview] = useState<SpreadsheetPreviewResponse | null>(
     null,
   );
   const [selectedSheet, setSelectedSheet] = useState<string | null>(null);
-  const [columnMapping, setColumnMapping] = useState<
-    Record<string, ParticipantField>
-  >({});
+  const [columnMapping, setColumnMapping] = useState<Record<string, string>>(
+    {},
+  );
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [conflictDetail, setConflictDetail] = useState<string | null>(null);
@@ -145,7 +153,7 @@ export default function AddParticipantsBySpreadsheet() {
         setUploading(false);
       }
     },
-    [eventId, api],
+    [eventId, api, setActiveStep],
   );
 
   const handleSheetSelect = (sheetName: string) => {
@@ -154,10 +162,7 @@ export default function AddParticipantsBySpreadsheet() {
     setActiveStep(2);
   };
 
-  const handleColumnMappingChange = (
-    columnName: string,
-    field: ParticipantField,
-  ) => {
+  const handleColumnMappingChange = (columnName: string, field: string) => {
     setColumnMapping((prev) => {
       const next = { ...prev };
       if (field !== "(Ignore)") {
@@ -174,7 +179,7 @@ export default function AddParticipantsBySpreadsheet() {
     });
   };
 
-  const getMappingAssignment = (field: ParticipantField): string | null => {
+  const getMappingAssignment = (field: string): string | null => {
     if (field === "(Ignore)") return null;
     return (
       Object.entries(columnMapping).find(([, f]) => f === field)?.[0] ?? null
@@ -183,7 +188,7 @@ export default function AddParticipantsBySpreadsheet() {
 
   const handleImport = () => {
     if (!preview || !selectedSheet) return;
-    const rowMapping: RowMapping = {};
+    const rowMapping: RowMapping = { attributeColumns: [] };
     const titleCol = getMappingAssignment("Title");
     const nameCol = getMappingAssignment("Name");
     const phoneCol = getMappingAssignment("Phone");
@@ -192,6 +197,10 @@ export default function AddParticipantsBySpreadsheet() {
     if (nameCol) rowMapping.nameColumn = nameCol;
     if (phoneCol) rowMapping.rawPhoneColumn = phoneCol;
     if (emailCol) rowMapping.emailColumn = emailCol;
+    rowMapping.attributeColumns = Object.entries(columnMapping).flatMap(
+      ([column, field]) =>
+        !isBuiltInField(field) ? [{ id: field, column }] : [],
+    );
     importMutation.mutate({
       taskId: preview.taskId,
       sheetName: selectedSheet,
@@ -300,92 +309,116 @@ export default function AddParticipantsBySpreadsheet() {
             first 5 data entries are shown for preview.
           </Typography>
 
-          {preview.sheets[selectedSheet].columns.length > 0 ? (
-            <TableContainer component={Paper} variant="outlined">
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    {(() => {
-                      const usedFields = new Set(
-                        Object.values(columnMapping).filter(
-                          (f) => f !== "(Ignore)",
-                        ),
-                      );
-                      return preview.sheets[selectedSheet].columns.map(
-                        (col) => {
-                          const assigned = columnMapping[col] || "(Ignore)";
-                          return (
-                            <TableCell
-                              key={col}
-                              sx={{ verticalAlign: "top", pb: 1 }}
-                            >
-                              <Select
-                                value={assigned}
-                                onChange={(
-                                  ev: SelectChangeEvent<ParticipantField>,
-                                ) =>
-                                  handleColumnMappingChange(
-                                    col,
-                                    ev.target.value as ParticipantField,
-                                  )
-                                }
-                                size="small"
-                                sx={{ minWidth: 100 }}
-                              >
-                                {PARTICIPANT_FIELDS.map((f) => (
-                                  <MenuItem
-                                    key={f}
-                                    value={f}
-                                    disabled={
-                                      f !== "(Ignore)" &&
-                                      f !== assigned &&
-                                      usedFields.has(f)
-                                    }
-                                  >
-                                    {f === "Name" ? "Name *" : f}
-                                  </MenuItem>
-                                ))}
-                              </Select>
-                            </TableCell>
-                          );
-                        },
-                      );
-                    })()}
-                  </TableRow>
-                  <TableRow>
-                    {preview.sheets[selectedSheet].columns.map((col) => (
-                      <TableCell key={col} sx={{ fontWeight: 600, pt: 1 }}>
-                        {col}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {preview.sheets[selectedSheet].heads.map((row, ri) => (
-                    <TableRow key={ri}>
-                      {preview.sheets[selectedSheet].columns.map((_, ci) => (
-                        <TableCell key={ci}>{row[ci] ?? ""}</TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+          {attributesQuery.isError ? (
+            <Alert
+              severity="error"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={() => attributesQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              Could not load additional attributes.
+            </Alert>
+          ) : !attributesQuery.data ? (
+            <LinearProgress />
           ) : (
-            <Typography variant="body1" color="textSecondary">
-              This sheet is empty.
-            </Typography>
-          )}
+            <>
+              {preview.sheets[selectedSheet].columns.length > 0 ? (
+                <TableContainer component={Paper} variant="outlined">
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        {(() => {
+                          const usedFields = new Set(
+                            Object.values(columnMapping).filter(
+                              (f) => f !== "(Ignore)",
+                            ),
+                          );
+                          return preview.sheets[selectedSheet].columns.map(
+                            (col) => {
+                              const assigned = columnMapping[col] || "(Ignore)";
+                              return (
+                                <TableCell
+                                  key={col}
+                                  sx={{ verticalAlign: "top", pb: 1 }}
+                                >
+                                  <Select
+                                    value={assigned}
+                                    onChange={(ev: SelectChangeEvent) =>
+                                      handleColumnMappingChange(
+                                        col,
+                                        ev.target.value,
+                                      )
+                                    }
+                                    size="small"
+                                    sx={{ minWidth: 100 }}
+                                    inputProps={{ "aria-label": `Map ${col}` }}
+                                  >
+                                    {mappingOptions.map(({ value, label }) => (
+                                      <MenuItem
+                                        key={value}
+                                        value={value}
+                                        disabled={
+                                          value !== "(Ignore)" &&
+                                          value !== assigned &&
+                                          usedFields.has(value)
+                                        }
+                                      >
+                                        {label}
+                                      </MenuItem>
+                                    ))}
+                                  </Select>
+                                </TableCell>
+                              );
+                            },
+                          );
+                        })()}
+                      </TableRow>
+                      <TableRow>
+                        {preview.sheets[selectedSheet].columns.map((col) => (
+                          <TableCell key={col} sx={{ fontWeight: 600, pt: 1 }}>
+                            {col}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {preview.sheets[selectedSheet].heads.map((row, ri) => (
+                        <TableRow key={ri}>
+                          {preview.sheets[selectedSheet].columns.map(
+                            (_, ci) => (
+                              <TableCell key={ci}>{row[ci] ?? ""}</TableCell>
+                            ),
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              ) : (
+                <Typography variant="body1" color="textSecondary">
+                  This sheet is empty.
+                </Typography>
+              )}
 
-          {isImportDisabled && (
-            <Alert severity="warning">Map a column to Name to continue.</Alert>
+              {isImportDisabled && (
+                <Alert severity="warning">
+                  Map a column to Name to continue.
+                </Alert>
+              )}
+            </>
           )}
 
           <Box>
             <Button
               variant="contained"
               onClick={() => setActiveStep(3)}
-              disabled={isImportDisabled}
+              disabled={!attributesQuery.data || isImportDisabled}
             >
               Next
             </Button>

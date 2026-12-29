@@ -40,6 +40,22 @@ def _load_spec(source_id: uuid.UUID) -> _Spec | None:
         )
         if row is None:
             return None
+        attribute_columns = tuple(
+            (attribute_id, column_name)
+            for attribute_id, column_name in session.execute(
+                select(
+                    schema.orm.DataSourceAttribute.attribute_id,
+                    schema.orm.DataSourceAttribute.column_name,
+                )
+                .join(
+                    schema.orm.EventAttribute,
+                    schema.orm.EventAttribute.id
+                    == schema.orm.DataSourceAttribute.attribute_id,
+                )
+                .where(schema.orm.DataSourceAttribute.data_source_id == row.id)
+                .order_by(schema.orm.EventAttribute.position)
+            ).all()
+        )
         return _Spec(
             id=row.id,
             event_id=row.event_id,
@@ -63,6 +79,7 @@ def _load_spec(source_id: uuid.UUID) -> _Spec | None:
             name_column=row.name_column,
             raw_phone_column=row.raw_phone_column,
             email_column=row.email_column,
+            attribute_columns=attribute_columns,
         )
 
 

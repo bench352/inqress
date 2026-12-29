@@ -1,18 +1,15 @@
 import { useRef, useState } from "react";
 import {
+  Alert,
   Button,
+  Card,
+  Grid,
   IconButton,
+  LinearProgress,
   MenuItem,
-  Paper,
-  Select,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   TextField,
+  Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -20,6 +17,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
 import { ApiError, useApi } from "@/api";
+import { listAttributes, type AttributeDefinition } from "@/api/attributes";
+import { queryKeys } from "@/api/events";
 import ConflictDialog from "@/components/ConflictDialog";
 import DataHandlingStep from "@/components/DataHandlingStep";
 import PageHeader from "@/components/PageHeader";
@@ -34,7 +33,10 @@ interface ParticipantInput {
   name: string;
   email: string;
   rawPhone: string;
+  attributes: Record<string, string>;
 }
+
+type AttributeDefinitionWithId = AttributeDefinition & { id: string };
 
 export default function AddParticipantsManually() {
   const { eventId } = useParams({
@@ -54,6 +56,7 @@ export default function AddParticipantsManually() {
       name: "",
       email: "",
       rawPhone: "",
+      attributes: {},
     };
   }
 
@@ -64,9 +67,19 @@ export default function AddParticipantsManually() {
   });
   const eventName = eventQuery.data?.name ?? "...";
 
+  const attributesQuery = useQuery({
+    queryKey: queryKeys.attributes(eventId),
+    queryFn: () => listAttributes(api, eventId),
+    enabled: !!eventId,
+  });
+  const attributeDefinitions = (attributesQuery.data ?? []).filter(
+    (attribute): attribute is AttributeDefinitionWithId =>
+      attribute.id !== null,
+  );
+
   const [activeStep, setActiveStep] = useState(0);
   const [rows, setRows] = useState<ParticipantInput[]>([
-    { key: 0, title: "Mr.", name: "", email: "", rawPhone: "" },
+    { key: 0, title: "Mr.", name: "", email: "", rawPhone: "", attributes: {} },
   ]);
   const [rowErrors, setRowErrors] = useState<
     Record<number, Record<string, string>>
@@ -83,6 +96,7 @@ export default function AddParticipantsManually() {
         name: string;
         email: string | null;
         rawPhone: string | null;
+        attributes: { id: string; value: string }[];
       }>,
     ) => {
       await api.post(`/api/events/${eventId}/participants`, {
@@ -109,11 +123,25 @@ export default function AddParticipantsManually() {
 
   const updateRow = (
     key: number,
-    field: keyof ParticipantInput,
+    field: "title" | "name" | "email" | "rawPhone",
     value: string,
   ) => {
     setRows((prev) =>
       prev.map((r) => (r.key === key ? { ...r, [field]: value } : r)),
+    );
+  };
+
+  const updateRowAttribute = (
+    key: number,
+    attributeId: string,
+    value: string,
+  ) => {
+    setRows((prev) =>
+      prev.map((r) =>
+        r.key === key
+          ? { ...r, attributes: { ...r.attributes, [attributeId]: value } }
+          : r,
+      ),
     );
   };
 
@@ -162,12 +190,18 @@ export default function AddParticipantsManually() {
       setActiveStep(0);
       return;
     }
-    const payload = rows.map(({ title, name, email, rawPhone }) => ({
-      title: title || null,
-      name,
-      email: email || null,
-      rawPhone: rawPhone || null,
-    }));
+    const payload = rows.map(
+      ({ title, name, email, rawPhone, attributes }) => ({
+        title: title || null,
+        name,
+        email: email || null,
+        rawPhone: rawPhone || null,
+        attributes: attributeDefinitions.flatMap((attribute) => {
+          const value = (attributes[attribute.id] ?? "").trim();
+          return value ? [{ id: attribute.id, value }] : [];
+        }),
+      }),
+    );
     mutation.mutate(payload);
   };
 
@@ -183,29 +217,55 @@ export default function AddParticipantsManually() {
 
       <ResponsiveStepper steps={STEPS} activeStep={activeStep} />
 
-      {activeStep === 0 && (
-        <Stack spacing={2}>
-          <TableContainer component={Paper} variant="outlined">
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ width: 100 }}>Title</TableCell>
-                  <TableCell>Name *</TableCell>
-                  <TableCell>Email</TableCell>
-                  <TableCell>Phone</TableCell>
-                  <TableCell sx={{ width: 48 }} />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.key}>
-                    <TableCell>
-                      <Select
+      {activeStep === 0 &&
+        (attributesQuery.isError ? (
+          <Alert
+            severity="error"
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => attributesQuery.refetch()}
+              >
+                Retry
+              </Button>
+            }
+          >
+            Could not load additional attributes.
+          </Alert>
+        ) : !attributesQuery.data ? (
+          <LinearProgress />
+        ) : (
+          <Stack spacing={2}>
+            {rows.map((row, index) => (
+              <Card key={row.key} variant="outlined" sx={{ p: 2 }}>
+                <Stack spacing={2}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <Typography variant="subtitle1" component="h2">
+                      Person {index + 1}
+                    </Typography>
+                    <IconButton
+                      aria-label={`Delete person ${index + 1}`}
+                      onClick={() => deleteRow(row.key)}
+                    >
+                      <DeleteIcon />
+                    </IconButton>
+                  </Stack>
+                  <Grid container spacing={2}>
+                    <Grid size={{ xs: 12, sm: 2 }}>
+                      <TextField
+                        select
+                        label="Title"
                         value={row.title}
                         onChange={(e) =>
                           updateRow(row.key, "title", e.target.value)
                         }
-                        size="small"
                         fullWidth
                       >
                         {TITLE_OPTIONS.map((t) => (
@@ -213,10 +273,11 @@ export default function AddParticipantsManually() {
                             {t}
                           </MenuItem>
                         ))}
-                      </Select>
-                    </TableCell>
-                    <TableCell>
+                      </TextField>
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 10 }}>
                       <TextField
+                        label="Name"
                         value={row.name}
                         onChange={(e) => {
                           updateRow(row.key, "name", e.target.value);
@@ -225,77 +286,79 @@ export default function AddParticipantsManually() {
                         error={!!rowErrors[row.key]?.name}
                         helperText={rowErrors[row.key]?.name}
                         required
-                        size="small"
                         fullWidth
-                        placeholder="Name *"
                       />
-                    </TableCell>
-                    <TableCell>
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
                       <TextField
+                        label="Email"
                         value={row.email}
                         onChange={(e) => {
                           updateRow(row.key, "email", e.target.value);
                           clearRowError(row.key, "email");
                         }}
                         error={!!rowErrors[row.key]?.email}
-                        size="small"
                         fullWidth
-                        placeholder="Optional"
                         type="email"
                       />
-                    </TableCell>
-                    <TableCell>
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
                       <TextField
+                        label="Phone"
                         value={row.rawPhone}
                         onChange={(e) => {
                           updateRow(row.key, "rawPhone", e.target.value);
                           clearRowError(row.key, "phone");
                         }}
                         error={!!rowErrors[row.key]?.phone}
-                        size="small"
                         fullWidth
-                        placeholder="Optional"
                         type="tel"
                       />
-                    </TableCell>
-                    <TableCell>
-                      <IconButton
-                        size="small"
-                        aria-label="Delete participant row"
-                        onClick={() => deleteRow(row.key)}
-                      >
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                    </Grid>
+                    {attributeDefinitions.map((attribute) => (
+                      <Grid key={attribute.id} size={{ xs: 12, sm: 6 }}>
+                        <TextField
+                          label={attribute.name}
+                          value={row.attributes[attribute.id] ?? ""}
+                          onChange={(e) =>
+                            updateRowAttribute(
+                              row.key,
+                              attribute.id,
+                              e.target.value,
+                            )
+                          }
+                          fullWidth
+                          slotProps={{ htmlInput: { maxLength: 200 } }}
+                        />
+                      </Grid>
+                    ))}
+                  </Grid>
+                </Stack>
+              </Card>
+            ))}
 
-          <Button
-            startIcon={<AddIcon />}
-            onClick={addRow}
-            variant="outlined"
-            size="small"
-            sx={{ alignSelf: "flex-start" }}
-          >
-            Add Row
-          </Button>
+            <Button
+              startIcon={<AddIcon />}
+              onClick={addRow}
+              variant="outlined"
+              sx={{ alignSelf: "flex-start" }}
+            >
+              Add person
+            </Button>
 
-          <Button
-            variant="contained"
-            sx={{ alignSelf: "flex-start" }}
-            onClick={() => {
-              if (validateRows()) {
-                setActiveStep(1);
-              }
-            }}
-          >
-            Next
-          </Button>
-        </Stack>
-      )}
+            <Button
+              variant="contained"
+              sx={{ alignSelf: "flex-start" }}
+              onClick={() => {
+                if (validateRows()) {
+                  setActiveStep(1);
+                }
+              }}
+            >
+              Next
+            </Button>
+          </Stack>
+        ))}
 
       {activeStep === 1 && (
         <Stack spacing={3}>

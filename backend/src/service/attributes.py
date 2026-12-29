@@ -1,7 +1,7 @@
 import typing
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.orm import Session
 
 import schema.enum
@@ -135,6 +135,71 @@ def replace_attributes(
             .all()
         )
         return [_to_definition(row) for row in rows]
+
+
+def write_mapped(
+    session: Session,
+    event_id: uuid.UUID,
+    participant_id: uuid.UUID,
+    values: list[tuple[uuid.UUID, str]],
+) -> bool:
+    """Upsert the mapped attribute values for one participant.
+
+    True when any stored value changed or a row was inserted.
+    """
+    if not values:
+        return False
+    valid_ids = set(
+        session.execute(
+            select(schema.orm.EventAttribute.id).where(
+                schema.orm.EventAttribute.event_id == event_id
+            )
+        ).scalars()
+    )
+    new_values: dict[uuid.UUID, str] = {}
+    for attribute_id, value in values:
+        if attribute_id in valid_ids:
+            new_values[attribute_id] = value[: schema.rest.ATTRIBUTE_VALUE_MAX_LENGTH]
+    if not new_values:
+        return False
+    existing = {
+        attribute_id: value
+        for attribute_id, value in session.execute(
+            select(
+                schema.orm.ParticipantAttribute.attribute_id,
+                schema.orm.ParticipantAttribute.value,
+            ).where(
+                schema.orm.ParticipantAttribute.participant_id == participant_id,
+                schema.orm.ParticipantAttribute.attribute_id.in_(new_values),
+            )
+        )
+    }
+    changed = False
+    for attribute_id, value in new_values.items():
+        if attribute_id in existing:
+            if existing[attribute_id] != value:
+                session.execute(
+                    update(schema.orm.ParticipantAttribute)
+                    .where(
+                        schema.orm.ParticipantAttribute.participant_id
+                        == participant_id,
+                        schema.orm.ParticipantAttribute.attribute_id == attribute_id,
+                    )
+                    .values(value=value)
+                )
+                changed = True
+        else:
+            if not value:
+                continue
+            session.execute(
+                insert(schema.orm.ParticipantAttribute).values(
+                    participant_id=participant_id,
+                    attribute_id=attribute_id,
+                    value=value,
+                )
+            )
+            changed = True
+    return changed
 
 
 def values_for(
