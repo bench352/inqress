@@ -11,9 +11,9 @@ The ticket card draws ticket attributes under the name, one line each.
 
 | File | Change |
 |---|---|
-| `backend/src/assets/ticket_template.html` | A block under the participant name. One line per ticket attribute that has a value. The label is uppercase, like PARTICIPANT. |
-| `backend/src/assets/ticket_template.css` | Each fact is one line at 40px. Overflow ends in an ellipsis. The name, date, and instruction keep their current sizes. |
-| `backend/src/service/ticket.py` | `_render_ticket_image` receives the lines from `generate_single_ticket_image` and `_export_zip_task`. Empty values and check-in-only attributes are omitted. The stored QR job is unchanged. |
+| `backend/src/assets/ticket_template.html` | `{{ ticketFacts }}` sits inside the participant pair after `{{ fullName }}`. |
+| `backend/src/assets/ticket_template.css` | `.fact` is one 40px line capped at 1296px, ending in an ellipsis. `.fact .k` uppercases the label at 40px. Other sizes unchanged. |
+| `backend/src/service/ticket.py` | `_ticket_fact_html` loads one query per render, in position order, skipping non-ticket and empty values, and escapes name and value into `.fact` lines. `_render_ticket_image` takes `ticket_facts` and injects it raw as `ticketFacts`. `generate_single_ticket_image` and `_export_zip_task` pass the lines from their existing sessions. |
 
 ## Verify
 
