@@ -19,6 +19,7 @@ import {
 import CropOriginalIcon from "@mui/icons-material/CropOriginal";
 import RoomPreferencesOutlinedIcon from "@mui/icons-material/RoomPreferencesOutlined";
 import DatasetLinkedIcon from "@mui/icons-material/DatasetLinked";
+import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import DownloadIcon from "@mui/icons-material/Download";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -184,6 +185,23 @@ export default function EventSettings() {
             <ListItemText
               primary="Walk-in guests"
               secondary="Configure whether the event accepts walk-in guests."
+            />
+          </ListItemButton>
+          <ListItemButton
+            disableGutters={true}
+            onClick={() =>
+              navigate({
+                to: "/admin/events/$eventId/attributes",
+                params: { eventId },
+              })
+            }
+          >
+            <ListItemIcon>
+              <LocalOfferOutlinedIcon />
+            </ListItemIcon>
+            <ListItemText
+              primary="Additional attributes"
+              secondary="Saved with each guest. Optionally shown on the ticket or at check-in."
             />
           </ListItemButton>
           <ListItemButton
