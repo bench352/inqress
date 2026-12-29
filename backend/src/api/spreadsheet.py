@@ -86,6 +86,7 @@ def spreadsheet_import(
         payload.row_mapping.name_column,
         payload.row_mapping.raw_phone_column,
         payload.row_mapping.email_column,
+        payload.row_mapping.attribute_columns,
     )
 
     registry = service.job_registry.job_registry

@@ -165,6 +165,7 @@ def map_rows(
     name_column: str | None,
     raw_phone_column: str | None,
     email_column: str | None,
+    attribute_columns: list[schema.rest.AttributeColumn] | None = None,
 ) -> list[schema.rest.ParticipantCreate]:
     if sheet_name not in workbook:
         raise ValueError(f"Sheet '{sheet_name}' not found in workbook")
@@ -178,6 +179,14 @@ def map_rows(
         idx_by_field["raw_phone"] = columns.index(raw_phone_column)
     if email_column is not None and email_column in columns:
         idx_by_field["email"] = columns.index(email_column)
+    attribute_indices = [
+        (attribute_id, columns.index(column))
+        for attribute_id, column in {
+            item.id: item.column
+            for item in attribute_columns or []
+            if item.column in columns
+        }.items()
+    ]
 
     def _get(row: list[str], idx: int) -> str:
         return row[idx] if idx < len(row) else ""
@@ -206,7 +215,16 @@ def map_rows(
             continue
         result.append(
             schema.rest.ParticipantCreate(
-                title=title, name=name, email=email, raw_phone=raw_phone
+                title=title,
+                name=name,
+                email=email,
+                raw_phone=raw_phone,
+                attributes=[
+                    schema.rest.AttributeWrite(
+                        id=attribute_id, value=_get(row, idx).strip()
+                    )
+                    for attribute_id, idx in attribute_indices
+                ],
             )
         )
     return result

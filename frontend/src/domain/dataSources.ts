@@ -25,6 +25,7 @@ export interface DataSourceResponse {
   nameColumn: string;
   rawPhoneColumn: string | null;
   emailColumn: string | null;
+  attributeColumns: { id: string; column: string }[];
   activated: boolean;
   lastAttemptAt: string | null;
   lastSuccessAt: string | null;

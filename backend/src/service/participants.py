@@ -704,7 +704,16 @@ def apply_participant_rows(
                         field_changed = _write_match(
                             session, dup, values, source_id, claimed_ids
                         )
-                        if field_changed:
+                        attributes_changed = service.attributes.write_mapped(
+                            session,
+                            event_id,
+                            dup.id,
+                            [
+                                (attribute.id, attribute.value)
+                                for attribute in p.attributes
+                            ],
+                        )
+                        if field_changed or attributes_changed:
                             row = _reload(session, dup.id)
                             response = _to_single_response(
                                 session, row, _managed_source(session, row)
@@ -723,7 +732,16 @@ def apply_participant_rows(
                         field_changed = _write_match(
                             session, dup, values, source_id, claimed_ids
                         )
-                        if field_changed:
+                        attributes_changed = service.attributes.write_mapped(
+                            session,
+                            event_id,
+                            dup.id,
+                            [
+                                (attribute.id, attribute.value)
+                                for attribute in p.attributes
+                            ],
+                        )
+                        if field_changed or attributes_changed:
                             row = _reload(session, dup.id)
                             response = _to_single_response(
                                 session, row, _managed_source(session, row)
@@ -770,6 +788,13 @@ def apply_participant_rows(
                         .returning(schema.orm.Participant)
                     )
                     row = db_result.scalars().one()
+                    service.attributes.write_mapped(
+                        session,
+                        event_id,
+                        participant_id,
+                        [(attribute.id, attribute.value) for attribute in p.attributes],
+                    )
+                    session.flush()
                     response = _to_single_response(
                         session, row, _managed_source(session, row)
                     )

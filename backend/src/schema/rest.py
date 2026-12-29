@@ -7,6 +7,9 @@ import pydantic.alias_generators
 import schema.enum
 
 
+ATTRIBUTE_VALUE_MAX_LENGTH = 200
+
+
 class RestModel(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(
         alias_generator=pydantic.alias_generators.to_camel,
@@ -104,8 +107,18 @@ class AttributesPut(RestModel):
 class AttributeValue(RestModel):
     id: uuid.UUID
     name: str
-    value: str = pydantic.Field(default="", max_length=200)
+    value: str = pydantic.Field(default="", max_length=ATTRIBUTE_VALUE_MAX_LENGTH)
     locked: bool = False
+
+
+class AttributeColumn(RestModel):
+    id: uuid.UUID
+    column: str
+
+
+class AttributeWrite(RestModel):
+    id: uuid.UUID
+    value: str = pydantic.Field(default="", max_length=ATTRIBUTE_VALUE_MAX_LENGTH)
 
 
 class ParticipantCreate(RestModel):
@@ -113,6 +126,7 @@ class ParticipantCreate(RestModel):
     name: str
     email: str | None = None
     raw_phone: str | None = None
+    attributes: list[AttributeWrite] = []
 
 
 class ParticipantPut(RestModel):
@@ -260,6 +274,7 @@ class RowMapping(RestModel):
     name_column: str | None = None
     raw_phone_column: str | None = None
     email_column: str | None = None
+    attribute_columns: list[AttributeColumn] = []
 
 
 class SpreadsheetImportRequest(RestModel):
@@ -288,14 +303,17 @@ class DataSourceBase(RestModel):
     name_column: str
     raw_phone_column: str | None = None
     email_column: str | None = None
+    attribute_columns: list[AttributeColumn] = []
 
 
 class DataSourceCreate(DataSourceBase):
     url: str
+    attribute_columns: list[AttributeColumn]
 
 
 class DataSourceUpdate(DataSourceBase):
     clear_row_links: bool = False
+    attribute_columns: list[AttributeColumn]
 
 
 class DataSourceActivatedUpdate(RestModel):

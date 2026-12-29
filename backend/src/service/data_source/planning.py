@@ -8,6 +8,7 @@ import config
 import schema.enum
 import schema.orm
 import schema.rest
+import service.attributes
 import service.db
 import service.normalize
 import service.participants
@@ -32,6 +33,7 @@ class _Spec:
     name_column: str
     raw_phone_column: str | None
     email_column: str | None
+    attribute_columns: tuple[tuple[uuid.UUID, str], ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -43,6 +45,7 @@ class MappedRow:
     name: str
     email: str | None
     raw_phone: str | None
+    attributes: tuple[tuple[uuid.UUID, str], ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -53,6 +56,7 @@ class RowValues:
     raw_phone: str | None
     country_code: str | None
     phone: str | None
+    attributes: tuple[tuple[uuid.UUID, str], ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -79,6 +83,7 @@ class ExistingRow:
     country_code: str | None
     phone: str | None
     detached: bool
+    attributes: tuple[tuple[uuid.UUID, str], ...] = ()
 
 
 def _differs(stored: ExistingRow, values: RowValues) -> bool:
@@ -89,10 +94,17 @@ def _differs(stored: ExistingRow, values: RowValues) -> bool:
         return True
     if values.email is not None and stored.email != (values.email or None):
         return True
-    return values.raw_phone is not None and (
+    if values.raw_phone is not None and (
         stored.raw_phone != (values.raw_phone or None)
         or stored.country_code != values.country_code
         or stored.phone != values.phone
+    ):
+        return True
+    stored_attributes = dict(stored.attributes)
+    return any(
+        stored_attributes.get(attribute_id, "")
+        != value[: schema.rest.ATTRIBUTE_VALUE_MAX_LENGTH]
+        for attribute_id, value in values.attributes
     )
 
 
@@ -141,6 +153,11 @@ def map_numbered_rows(
         if spec.raw_phone_column in columns
         else None
     )
+    attribute_indices = [
+        (attribute_id, columns.index(column_name))
+        for attribute_id, column_name in spec.attribute_columns
+        if column_name in columns
+    ]
 
     def _cell(row: list[str], index: int | None) -> str | None:
         if index is None:
@@ -157,6 +174,10 @@ def map_numbered_rows(
                 name=_cell(row, name_index) or "",
                 email=_cell(row, email_index),
                 raw_phone=_cell(row, phone_index),
+                attributes=tuple(
+                    (attribute_id, _cell(row, index) or "")
+                    for attribute_id, index in attribute_indices
+                ),
             )
         )
     return mapped
@@ -194,6 +215,7 @@ def plan_row_tracking(
             raw_phone=row.raw_phone,
             country_code=country_code,
             phone=phone,
+            attributes=row.attributes,
         )
         if stored is None:
             creates.append(RowCreate(row_number=row.row_number, values=values))
@@ -223,6 +245,41 @@ def _apply_row_tracking(
 ) -> tuple[schema.rest.DataSourceSummary, list[uuid.UUID]]:
     default_region = config.get_config().app.default_country_code
     with service.db.get_session() as session:
+        stored_rows = session.execute(
+            select(
+                schema.orm.DataSourceRow.row_number,
+                schema.orm.DataSourceRow.participant_id,
+                schema.orm.Participant.title,
+                schema.orm.Participant.name,
+                schema.orm.Participant.email,
+                schema.orm.Participant.raw_phone,
+                schema.orm.Participant.country_code,
+                schema.orm.Participant.phone,
+                schema.orm.Participant.detached,
+            )
+            .join(
+                schema.orm.Participant,
+                schema.orm.Participant.id == schema.orm.DataSourceRow.participant_id,
+            )
+            .where(schema.orm.DataSourceRow.data_source_id == spec.id)
+        ).all()
+        mapped_ids = [attribute_id for attribute_id, _ in spec.attribute_columns]
+        participant_ids = [row[1] for row in stored_rows]
+        stored_attributes: dict[uuid.UUID, list[tuple[uuid.UUID, str]]] = {}
+        if participant_ids and mapped_ids:
+            for participant_id, attribute_id, value in session.execute(
+                select(
+                    schema.orm.ParticipantAttribute.participant_id,
+                    schema.orm.ParticipantAttribute.attribute_id,
+                    schema.orm.ParticipantAttribute.value,
+                ).where(
+                    schema.orm.ParticipantAttribute.participant_id.in_(participant_ids),
+                    schema.orm.ParticipantAttribute.attribute_id.in_(mapped_ids),
+                )
+            ):
+                stored_attributes.setdefault(participant_id, []).append(
+                    (attribute_id, value)
+                )
         existing = {
             row_number: ExistingRow(
                 participant_id=participant_id,
@@ -233,6 +290,7 @@ def _apply_row_tracking(
                 country_code=country_code,
                 phone=phone,
                 detached=detached,
+                attributes=tuple(stored_attributes.get(participant_id, [])),
             )
             for (
                 row_number,
@@ -244,25 +302,7 @@ def _apply_row_tracking(
                 country_code,
                 phone,
                 detached,
-            ) in session.execute(
-                select(
-                    schema.orm.DataSourceRow.row_number,
-                    schema.orm.DataSourceRow.participant_id,
-                    schema.orm.Participant.title,
-                    schema.orm.Participant.name,
-                    schema.orm.Participant.email,
-                    schema.orm.Participant.raw_phone,
-                    schema.orm.Participant.country_code,
-                    schema.orm.Participant.phone,
-                    schema.orm.Participant.detached,
-                )
-                .join(
-                    schema.orm.Participant,
-                    schema.orm.Participant.id
-                    == schema.orm.DataSourceRow.participant_id,
-                )
-                .where(schema.orm.DataSourceRow.data_source_id == spec.id)
-            ).all()
+            ) in stored_rows
         }
     plan = plan_row_tracking(existing, rows, default_region)
 
@@ -302,12 +342,21 @@ def _apply_row_tracking(
                     participant_id=participant_id,
                 )
             )
+            service.attributes.write_mapped(
+                session, spec.event_id, participant_id, list(values.attributes)
+            )
             created_ids.append(participant_id)
         for row_update in plan.updates:
             session.execute(
                 update(schema.orm.Participant)
                 .where(schema.orm.Participant.id == row_update.participant_id)
                 .values(**_update_values(row_update.values))
+            )
+            service.attributes.write_mapped(
+                session,
+                spec.event_id,
+                row_update.participant_id,
+                list(row_update.values.attributes),
             )
         # Rows whose values matched still belong to this source — unless the
         # admin detached them; a detached participant is never (re-)claimed.
@@ -362,6 +411,10 @@ def _apply_match(
             name=row.name.strip(),
             email=row.email or None,
             raw_phone=row.raw_phone or None,
+            attributes=[
+                schema.rest.AttributeWrite(id=attribute_id, value=value)
+                for attribute_id, value in row.attributes
+            ],
         )
         for row in named
     ]

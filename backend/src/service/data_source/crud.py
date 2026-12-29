@@ -1,7 +1,7 @@
 import uuid
 
 import sqlalchemy.orm
-from sqlalchemy import delete, select
+from sqlalchemy import delete, insert, select
 
 import schema.enum
 import schema.orm
@@ -9,8 +9,72 @@ import schema.rest
 import service.db
 
 
-def _to_response(row: schema.orm.DataSource) -> schema.rest.DataSourceResponse:
-    return schema.rest.DataSourceResponse.model_validate(row)
+def _to_response(
+    row: schema.orm.DataSource,
+    attribute_columns: list[schema.rest.AttributeColumn],
+) -> schema.rest.DataSourceResponse:
+    response = schema.rest.DataSourceResponse.model_validate(row)
+    response.attribute_columns = attribute_columns
+    return response
+
+
+def _attribute_columns(
+    session: sqlalchemy.orm.Session, source_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[schema.rest.AttributeColumn]]:
+    result: dict[uuid.UUID, list[schema.rest.AttributeColumn]] = {}
+    if not source_ids:
+        return result
+    for source_id, attribute_id, column_name in session.execute(
+        select(
+            schema.orm.DataSourceAttribute.data_source_id,
+            schema.orm.DataSourceAttribute.attribute_id,
+            schema.orm.DataSourceAttribute.column_name,
+        )
+        .join(
+            schema.orm.EventAttribute,
+            schema.orm.EventAttribute.id == schema.orm.DataSourceAttribute.attribute_id,
+        )
+        .where(schema.orm.DataSourceAttribute.data_source_id.in_(source_ids))
+        .order_by(schema.orm.EventAttribute.position)
+    ):
+        result.setdefault(source_id, []).append(
+            schema.rest.AttributeColumn(id=attribute_id, column=column_name)
+        )
+    return result
+
+
+def _replace_attribute_columns(
+    session: sqlalchemy.orm.Session,
+    event_id: uuid.UUID,
+    source_id: uuid.UUID,
+    columns: list[schema.rest.AttributeColumn],
+) -> None:
+    valid_ids = set(
+        session.execute(
+            select(schema.orm.EventAttribute.id).where(
+                schema.orm.EventAttribute.event_id == event_id
+            )
+        ).scalars()
+    )
+    session.execute(
+        delete(schema.orm.DataSourceAttribute).where(
+            schema.orm.DataSourceAttribute.data_source_id == source_id
+        )
+    )
+    values = [
+        {
+            "data_source_id": source_id,
+            "attribute_id": attribute_id,
+            "column_name": column,
+        }
+        for attribute_id, column in {
+            item.id: item.column
+            for item in columns
+            if item.column.strip() and item.id in valid_ids
+        }.items()
+    ]
+    if values:
+        session.execute(insert(schema.orm.DataSourceAttribute).values(values))
 
 
 def list_sources(event_id: uuid.UUID) -> list[schema.rest.DataSourceResponse]:
@@ -24,7 +88,8 @@ def list_sources(event_id: uuid.UUID) -> list[schema.rest.DataSourceResponse]:
             .scalars()
             .all()
         )
-        return [_to_response(row) for row in rows]
+        columns = _attribute_columns(session, [row.id for row in rows])
+        return [_to_response(row, columns.get(row.id, [])) for row in rows]
 
 
 def get_source(
@@ -41,7 +106,10 @@ def get_source(
             .scalars()
             .first()
         )
-        return _to_response(row) if row is not None else None
+        if row is None:
+            return None
+        columns = _attribute_columns(session, [row.id])
+        return _to_response(row, columns.get(row.id, []))
 
 
 def has_row_links(source_id: uuid.UUID) -> bool:
@@ -73,7 +141,7 @@ def _ensure_name_free(
 
 
 def _values(payload: schema.rest.DataSourceBase) -> dict:
-    values = payload.model_dump(exclude={"clear_row_links"})
+    values = payload.model_dump(exclude={"clear_row_links", "attribute_columns"})
     values["name"] = values["name"].strip()
     values["sheet_name"] = values["sheet_name"].strip()
     if values["tracking"] == schema.enum.DataSourceTracking.ROW:
@@ -92,7 +160,9 @@ def create_source(
         row = schema.orm.DataSource(id=uuid.uuid4(), event_id=event_id, **values)
         session.add(row)
         session.flush()
-        return _to_response(row)
+        _replace_attribute_columns(session, event_id, row.id, payload.attribute_columns)
+        columns = _attribute_columns(session, [row.id])
+        return _to_response(row, columns.get(row.id, []))
 
 
 def update_source(
@@ -121,8 +191,12 @@ def update_source(
             )
         for key, value in values.items():
             setattr(row, key, value)
+        _replace_attribute_columns(
+            session, event_id, source_id, payload.attribute_columns
+        )
         session.flush()
-        return _to_response(row)
+        columns = _attribute_columns(session, [row.id])
+        return _to_response(row, columns.get(row.id, []))
 
 
 def delete_source(event_id: uuid.UUID, source_id: uuid.UUID) -> bool:
@@ -161,4 +235,5 @@ def set_activated(
             return None
         row.activated = activated
         session.flush()
-        return _to_response(row)
+        columns = _attribute_columns(session, [row.id])
+        return _to_response(row, columns.get(row.id, []))

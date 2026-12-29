@@ -17,6 +17,7 @@ export interface DataSourcePayload {
   nameColumn: string;
   rawPhoneColumn: string | null;
   emailColumn: string | null;
+  attributeColumns: { id: string; column: string }[];
   url?: string;
   clearRowLinks?: boolean;
 }

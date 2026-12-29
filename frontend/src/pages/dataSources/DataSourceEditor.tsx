@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  LinearProgress,
   MenuItem,
   Paper,
   Select,
@@ -30,14 +31,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
 import { ApiError, useApi } from "@/api";
+import { listAttributes } from "@/api/attributes";
+import { queryKeys } from "@/api/events";
 import DataHandlingStep from "@/components/DataHandlingStep";
 import PageHeader from "@/components/PageHeader";
 import ResponsiveStepper from "@/components/ResponsiveStepper";
 import { useDebounce } from "@/hooks/useDebounce";
-import {
-  PARTICIPANT_FIELDS,
-  type ParticipantField,
-} from "@/components/participantFields";
+import { isBuiltInField, mappingTargets } from "@/components/participantFields";
 import type {
   DataSourceHeader,
   DataSourceResponse,
@@ -56,12 +56,15 @@ const STEPS = [
 ];
 
 function initialMapping(source?: DataSourceResponse) {
-  const mapping: Record<string, ParticipantField> = {};
+  const mapping: Record<string, string> = {};
   if (!source) return mapping;
   if (source.titleColumn) mapping[source.titleColumn] = "Title";
   if (source.nameColumn) mapping[source.nameColumn] = "Name";
   if (source.rawPhoneColumn) mapping[source.rawPhoneColumn] = "Phone";
   if (source.emailColumn) mapping[source.emailColumn] = "Email";
+  for (const { id, column } of source.attributeColumns ?? []) {
+    mapping[column] = id;
+  }
   return mapping;
 }
 
@@ -118,9 +121,9 @@ function DataSourceEditorForm({
   const [selectedSheet, setSelectedSheet] = useState<string | null>(
     source?.sheetName ?? null,
   );
-  const [columnMapping, setColumnMapping] = useState<
-    Record<string, ParticipantField>
-  >(initialMapping(source));
+  const [columnMapping, setColumnMapping] = useState<Record<string, string>>(
+    initialMapping(source),
+  );
   const [tracking, setTracking] = useState<string>(source?.tracking ?? "row");
   const [strategy, setStrategy] = useState(source?.strategy ?? "smartMerge");
   const [nameMatchMode, setNameMatchMode] = useState(
@@ -143,9 +146,17 @@ function DataSourceEditorForm({
 
   const columns = selectedSheet ? (sheets?.[selectedSheet]?.columns ?? []) : [];
 
+  const attributesQuery = useQuery({
+    queryKey: queryKeys.attributes(eventId),
+    queryFn: () => listAttributes(api, eventId),
+    enabled: !!eventId,
+  });
+  const mappingOptions = mappingTargets(attributesQuery.data ?? []);
+
   const keepSheetColumns = useCallback(
     (sheetName: string, preview: Record<string, SheetPreview>) => {
       const sheetColumns = preview[sheetName]?.columns ?? [];
+      if (sheetColumns.length === 0) return;
       setColumnMapping((prev) =>
         Object.fromEntries(
           Object.entries(prev).filter(([column]) =>
@@ -191,17 +202,14 @@ function DataSourceEditorForm({
     void fetchPreview();
   };
 
-  const getMappingAssignment = (field: ParticipantField): string | null => {
+  const getMappingAssignment = (field: string): string | null => {
     if (field === "(Ignore)") return null;
     return (
       Object.entries(columnMapping).find(([, f]) => f === field)?.[0] ?? null
     );
   };
 
-  const handleColumnMappingChange = (
-    columnName: string,
-    field: ParticipantField,
-  ) => {
+  const handleColumnMappingChange = (columnName: string, field: string) => {
     setColumnMapping((prev) => {
       const next = { ...prev };
       if (field !== "(Ignore)") {
@@ -232,6 +240,10 @@ function DataSourceEditorForm({
         nameColumn: getMappingAssignment("Name"),
         rawPhoneColumn: getMappingAssignment("Phone"),
         emailColumn: getMappingAssignment("Email"),
+        attributeColumns: Object.entries(columnMapping).flatMap(
+          ([column, field]) =>
+            !isBuiltInField(field) ? [{ id: field, column }] : [],
+        ),
       };
       if (source) {
         return api.put<DataSourceResponse>(
@@ -494,86 +506,108 @@ function DataSourceEditorForm({
             shown for preview.
           </Typography>
 
-          {columns.length > 0 ? (
-            <TableContainer component={Paper} variant="outlined">
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    {(() => {
-                      const usedFields = new Set(
-                        Object.values(columnMapping).filter(
-                          (f) => f !== "(Ignore)",
-                        ),
-                      );
-                      return columns.map((col) => {
-                        const assigned = columnMapping[col] || "(Ignore)";
-                        return (
-                          <TableCell
-                            key={col}
-                            sx={{ verticalAlign: "top", pb: 1 }}
-                          >
-                            <Select
-                              value={assigned}
-                              onChange={(
-                                ev: SelectChangeEvent<ParticipantField>,
-                              ) =>
-                                handleColumnMappingChange(
-                                  col,
-                                  ev.target.value as ParticipantField,
-                                )
-                              }
-                              size="small"
-                              sx={{ minWidth: 100 }}
-                            >
-                              {PARTICIPANT_FIELDS.map((f) => (
-                                <MenuItem
-                                  key={f}
-                                  value={f}
-                                  disabled={
-                                    f !== "(Ignore)" &&
-                                    f !== assigned &&
-                                    usedFields.has(f)
+          {attributesQuery.isError ? (
+            <Alert
+              severity="error"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={() => attributesQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              Could not load additional attributes.
+            </Alert>
+          ) : !attributesQuery.data ? (
+            <LinearProgress />
+          ) : (
+            <>
+              {columns.length > 0 ? (
+                <TableContainer component={Paper} variant="outlined">
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        {(() => {
+                          const usedFields = new Set(
+                            Object.values(columnMapping).filter(
+                              (f) => f !== "(Ignore)",
+                            ),
+                          );
+                          return columns.map((col) => {
+                            const assigned = columnMapping[col] || "(Ignore)";
+                            return (
+                              <TableCell
+                                key={col}
+                                sx={{ verticalAlign: "top", pb: 1 }}
+                              >
+                                <Select
+                                  value={assigned}
+                                  onChange={(ev: SelectChangeEvent) =>
+                                    handleColumnMappingChange(
+                                      col,
+                                      ev.target.value,
+                                    )
                                   }
+                                  size="small"
+                                  sx={{ minWidth: 100 }}
+                                  inputProps={{ "aria-label": `Map ${col}` }}
                                 >
-                                  {f === "Name" ? "Name *" : f}
-                                </MenuItem>
-                              ))}
-                            </Select>
+                                  {mappingOptions.map(({ value, label }) => (
+                                    <MenuItem
+                                      key={value}
+                                      value={value}
+                                      disabled={
+                                        value !== "(Ignore)" &&
+                                        value !== assigned &&
+                                        usedFields.has(value)
+                                      }
+                                    >
+                                      {label}
+                                    </MenuItem>
+                                  ))}
+                                </Select>
+                              </TableCell>
+                            );
+                          });
+                        })()}
+                      </TableRow>
+                      <TableRow>
+                        {columns.map((col) => (
+                          <TableCell key={col} sx={{ fontWeight: 600, pt: 1 }}>
+                            {col}
                           </TableCell>
-                        );
-                      });
-                    })()}
-                  </TableRow>
-                  <TableRow>
-                    {columns.map((col) => (
-                      <TableCell key={col} sx={{ fontWeight: 600, pt: 1 }}>
-                        {col}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {(sheets?.[selectedSheet ?? ""]?.heads ?? []).map(
-                    (row, ri) => (
-                      <TableRow key={ri}>
-                        {columns.map((_, ci) => (
-                          <TableCell key={ci}>{row[ci] ?? ""}</TableCell>
                         ))}
                       </TableRow>
-                    ),
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          ) : (
-            <Alert severity="warning">
-              This sheet has no columns, so the column mapping cannot be changed
-              now. The saved column mapping is kept.
-            </Alert>
-          )}
+                    </TableHead>
+                    <TableBody>
+                      {(sheets?.[selectedSheet ?? ""]?.heads ?? []).map(
+                        (row, ri) => (
+                          <TableRow key={ri}>
+                            {columns.map((_, ci) => (
+                              <TableCell key={ci}>{row[ci] ?? ""}</TableCell>
+                            ))}
+                          </TableRow>
+                        ),
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              ) : (
+                <Alert severity="warning">
+                  This sheet has no columns, so the column mapping cannot be
+                  changed now. The saved column mapping is kept.
+                </Alert>
+              )}
 
-          {!nameMapped && (
-            <Alert severity="warning">Map a column to Name to continue.</Alert>
+              {!nameMapped && (
+                <Alert severity="warning">
+                  Map a column to Name to continue.
+                </Alert>
+              )}
+            </>
           )}
 
           <Stack direction="row" spacing={2}>
@@ -587,7 +621,7 @@ function DataSourceEditorForm({
             </Button>
             <Button
               variant="contained"
-              disabled={!nameMapped}
+              disabled={!attributesQuery.data || !nameMapped}
               onClick={() => setActiveStep(3)}
             >
               Next
