@@ -326,7 +326,7 @@ def _load_ticket_css() -> str:
     return css
 
 
-def _ticket_fact_html(
+def _ticket_facts_html(
     session: Session,
     event_id: uuid.UUID,
     participant_ids: list[uuid.UUID],
@@ -352,13 +352,16 @@ def _ticket_fact_html(
         )
         .order_by(schema.orm.EventAttribute.position)
     ).all()
-    lines: dict[uuid.UUID, list[str]] = {}
+    fragments: dict[uuid.UUID, list[str]] = {}
     for participant_id, name, value in rows:
-        lines.setdefault(participant_id, []).append(
+        shown = value if value.strip() else "-"
+        fragments.setdefault(participant_id, []).append(
             f'<div class="fact"><span class="k">{html.escape(name)}</span> '
-            f"{html.escape(value)}</div>"
+            f"{html.escape(shown)}</div>"
         )
-    return {participant_id: "".join(parts) for participant_id, parts in lines.items()}
+    return {
+        participant_id: "".join(parts) for participant_id, parts in fragments.items()
+    }
 
 
 def _render_ticket_image(
@@ -369,7 +372,7 @@ def _render_ticket_image(
     participant_title: str | None,
     ticket_token: str,
     organization_name: str,
-    ticket_facts: str,
+    ticket_facts_html: str,
 ) -> io.BytesIO:
     # @font-face rules reach FontConfiguration only when the CSS sits inside the
     # document; a standalone CSS() object is parsed before the fonts register.
@@ -411,7 +414,7 @@ def _render_ticket_image(
                 "eventName": event_name,
                 "fullName": display_name,
                 "eventDate": event_date,
-                "ticketFacts": ticket_facts,
+                "ticketFacts": ticket_facts_html,
             },
             raw=frozenset({"ticketFacts"}),
         )
@@ -471,7 +474,7 @@ def generate_single_ticket_image(
         p_id, p_name, p_title, p_token = participant
         if not p_token:
             raise ValueError("Participant has no ticket token")
-        ticket_facts = _ticket_fact_html(session, event_id, [p_id]).get(p_id, "")
+        ticket_facts_html = _ticket_facts_html(session, event_id, [p_id]).get(p_id, "")
 
     cfg = config.get_config()
     organization_name = cfg.app.organization_name or ""
@@ -485,7 +488,7 @@ def generate_single_ticket_image(
         p_title,
         p_token,
         organization_name,
-        ticket_facts,
+        ticket_facts_html=ticket_facts_html,
     )
 
     return img_bytes, safe_name
@@ -570,7 +573,7 @@ def _export_zip_task(event_id: uuid.UUID) -> None:
                 schema.orm.Participant.ticket_token,
             ).where(schema.orm.Participant.event_id == event_id)
         ).all()
-        facts = _ticket_fact_html(
+        html_by_participant = _ticket_facts_html(
             session, event_id, [row[0] for row in participant_rows]
         )
 
@@ -648,7 +651,7 @@ def _export_zip_task(event_id: uuid.UUID) -> None:
                         participant_title,
                         ticket_token,
                         organization_name,
-                        facts.get(participant_id, ""),
+                        ticket_facts_html=html_by_participant.get(participant_id, ""),
                     )
                     filename = f"{service.filenames.safe_name(participant_name)} - {participant_id}.png"
                     # Stream the PNG into the archive: no second copy in memory.

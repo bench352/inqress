@@ -13,7 +13,7 @@ The ticket card draws ticket attributes under the name, one line each.
 |---|---|
 | `backend/src/assets/ticket_template.html` | `{{ ticketFacts }}` sits inside the participant pair after `{{ fullName }}`. |
 | `backend/src/assets/ticket_template.css` | `.fact` is one 40px line capped at 1296px, ending in an ellipsis. `.fact .k` uppercases the label at 40px. Other sizes unchanged. |
-| `backend/src/service/ticket.py` | `_ticket_fact_html` loads one query per render, in position order, skipping non-ticket and empty values, and escapes name and value into `.fact` lines. `_render_ticket_image` takes `ticket_facts` and injects it raw as `ticketFacts`. `generate_single_ticket_image` and `_export_zip_task` pass the lines from their existing sessions. |
+| `backend/src/service/ticket.py` | `_ticket_facts_html` loads one query per render, in position order, skipping non-ticket and empty values, showing `-` for whitespace-only values, and escapes name and value into `.fact` lines. `_render_ticket_image` takes `ticket_facts_html` and injects it raw as `ticketFacts`. `generate_single_ticket_image` and `_export_zip_task` pass the lines from their existing sessions. |
 
 ## Verify
 

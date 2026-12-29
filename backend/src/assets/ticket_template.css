@@ -93,11 +93,6 @@
   text-overflow: ellipsis;
 }
 
-.fact .k {
-  line-height: 40px;
-  text-transform: uppercase;
-}
-
 .v + .fact {
   margin-top: 14px;
 }
@@ -107,6 +102,11 @@
   font-size: 40px;
   line-height: 1.2;
   font-weight: normal;
+}
+
+.fact .k {
+  line-height: 40px;
+  text-transform: uppercase;
 }
 
 .v {

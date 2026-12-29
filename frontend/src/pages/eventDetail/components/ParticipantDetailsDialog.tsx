@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   Alert,
   AlertTitle,
-  Box,
   Button,
   Chip,
   Dialog,
@@ -105,9 +104,6 @@ export default function ParticipantDetailsDialog({
   const ticket = useTicketImage(eventId, participant.id, previewOpen);
 
   const name = `${participant.title ? `${participant.title} ` : ""}${participant.name}`;
-  const facts = participant.attributes.filter(
-    (attribute) => attribute.value.trim() !== "",
-  );
   const isWalkIn = participant.walkInCode != null;
   const identityLocked =
     participant.managedBy?.overwritesDetails === true &&
@@ -376,12 +372,13 @@ export default function ParticipantDetailsDialog({
                 </Stack>
               ))}
             </Stack>
-            {facts.length > 0 && (
+            {participant.attributes.length > 0 && (
               <>
                 <Divider sx={{ my: 1.5 }} />
-                <Box component="dl" sx={{ m: 0 }}>
-                  <Grid container spacing={1.5}>
-                    {facts.map((attribute) => (
+                <Grid component="dl" container spacing={1.5} sx={{ m: 0 }}>
+                  {participant.attributes.map((attribute) => {
+                    const empty = attribute.value.trim() === "";
+                    return (
                       <Grid key={attribute.id} size={{ xs: 12, sm: 6 }}>
                         <Typography
                           component="dt"
@@ -393,14 +390,15 @@ export default function ParticipantDetailsDialog({
                         <Typography
                           component="dd"
                           variant="body1"
+                          color={empty ? "text.secondary" : undefined}
                           sx={{ m: 0, overflowWrap: "anywhere" }}
                         >
-                          {attribute.value}
+                          {empty ? "-" : attribute.value}
                         </Typography>
                       </Grid>
-                    ))}
-                  </Grid>
-                </Box>
+                    );
+                  })}
+                </Grid>
               </>
             )}
           </Stack>

@@ -1,5 +1,11 @@
 import { type FormEvent, useState } from "react";
-import { Box, Button, Stack, TextField } from "@mui/material";
+import {
+  Box,
+  Button,
+  DialogContentText,
+  Stack,
+  TextField,
+} from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
 import { useApi } from "../../../api";
@@ -27,6 +33,9 @@ export default function EditParticipantDialog({
     participant.managedBy?.overwritesDetails === true &&
     participant.detached !== true;
   const sourceName = participant.managedBy?.name ?? "the data source";
+  const editableAttributes = participant.attributes.filter(
+    (attribute) => !attribute.locked,
+  );
   const [title, setTitle] = useState(participant.title ?? "");
   const [name, setName] = useState(participant.name);
   const [email, setEmail] = useState(participant.email ?? "");
@@ -51,12 +60,10 @@ export default function EditParticipantDialog({
         name,
         email: email || null,
         rawPhone: rawPhone || null,
-        attributes: participant.attributes
-          .filter((attribute) => !attribute.locked)
-          .map((attribute) => ({
-            id: attribute.id,
-            value: attributeValues[attribute.id] ?? attribute.value,
-          })),
+        attributes: editableAttributes.map((attribute) => ({
+          id: attribute.id,
+          value: attributeValues[attribute.id] ?? attribute.value,
+        })),
       });
     },
     onSuccess: () => {
@@ -74,7 +81,7 @@ export default function EditParticipantDialog({
   const handleSave = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!name.trim()) return;
+    if (!identityLocked && !name.trim()) return;
     mutation.mutate();
   };
 
@@ -104,52 +111,53 @@ export default function EditParticipantDialog({
         onSubmit={handleSave}
         noValidate
       >
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          <TextField
-            label="Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            fullWidth
-            disabled={identityLocked}
-            placeholder="e.g. Mr., Mrs., Dr."
-            slotProps={{ inputLabel: { shrink: true } }}
-          />
-          <TextField
-            label="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            fullWidth
-            required
-            disabled={identityLocked}
-            error={nameError}
-            helperText={
-              nameError
-                ? "Enter the participant's name."
-                : identityLocked
-                  ? `Managed by ${sourceName}. Detach to edit.`
-                  : undefined
-            }
-          />
-          <TextField
-            label="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            fullWidth
-            type="email"
-            disabled={identityLocked}
-            placeholder="Optional"
-            slotProps={{ inputLabel: { shrink: true } }}
-          />
-          <TextField
-            label="Phone"
-            value={rawPhone}
-            onChange={(e) => setRawPhone(e.target.value)}
-            fullWidth
-            disabled={identityLocked}
-            placeholder="Optional"
-            slotProps={{ inputLabel: { shrink: true } }}
-          />
-          {participant.attributes.map((attribute) => (
+        <Stack spacing={2} sx={{ mt: identityLocked ? 0 : 1 }}>
+          {identityLocked && (
+            <DialogContentText>
+              Attributes not managed by {sourceName} can be edited here.
+            </DialogContentText>
+          )}
+          {!identityLocked && (
+            <>
+              <TextField
+                label="Title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                fullWidth
+                placeholder="e.g. Mr., Mrs., Dr."
+                slotProps={{ inputLabel: { shrink: true } }}
+              />
+              <TextField
+                label="Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                fullWidth
+                required
+                error={nameError}
+                helperText={
+                  nameError ? "Enter the participant's name." : undefined
+                }
+              />
+              <TextField
+                label="Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                fullWidth
+                type="email"
+                placeholder="Optional"
+                slotProps={{ inputLabel: { shrink: true } }}
+              />
+              <TextField
+                label="Phone"
+                value={rawPhone}
+                onChange={(e) => setRawPhone(e.target.value)}
+                fullWidth
+                placeholder="Optional"
+                slotProps={{ inputLabel: { shrink: true } }}
+              />
+            </>
+          )}
+          {editableAttributes.map((attribute) => (
             <TextField
               key={attribute.id}
               label={attribute.name}
@@ -161,15 +169,7 @@ export default function EditParticipantDialog({
                 }))
               }
               fullWidth
-              disabled={attribute.locked}
               placeholder="Optional"
-              helperText={
-                attribute.locked
-                  ? `From ${sourceName}. Detach to edit.`
-                  : identityLocked
-                    ? "Not in the sheet."
-                    : undefined
-              }
               slotProps={{
                 inputLabel: { shrink: true },
                 htmlInput: { maxLength: 200 },
