@@ -23,10 +23,24 @@ export default function EditParticipantDialog({
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
 
+  const identityLocked =
+    participant.managedBy?.overwritesDetails === true &&
+    participant.detached !== true;
+  const sourceName = participant.managedBy?.name ?? "the data source";
   const [title, setTitle] = useState(participant.title ?? "");
   const [name, setName] = useState(participant.name);
   const [email, setEmail] = useState(participant.email ?? "");
   const [rawPhone, setRawPhone] = useState(participant.rawPhone ?? "");
+  const [attributeValues, setAttributeValues] = useState<
+    Record<string, string>
+  >(() =>
+    Object.fromEntries(
+      participant.attributes.map((attribute) => [
+        attribute.id,
+        attribute.value,
+      ]),
+    ),
+  );
   const [submitted, setSubmitted] = useState(false);
   const nameError = submitted && !name.trim();
 
@@ -37,6 +51,12 @@ export default function EditParticipantDialog({
         name,
         email: email || null,
         rawPhone: rawPhone || null,
+        attributes: participant.attributes
+          .filter((attribute) => !attribute.locked)
+          .map((attribute) => ({
+            id: attribute.id,
+            value: attributeValues[attribute.id] ?? attribute.value,
+          })),
       });
     },
     onSuccess: () => {
@@ -90,6 +110,7 @@ export default function EditParticipantDialog({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             fullWidth
+            disabled={identityLocked}
             placeholder="e.g. Mr., Mrs., Dr."
             slotProps={{ inputLabel: { shrink: true } }}
           />
@@ -99,8 +120,15 @@ export default function EditParticipantDialog({
             onChange={(e) => setName(e.target.value)}
             fullWidth
             required
+            disabled={identityLocked}
             error={nameError}
-            helperText={nameError ? "Enter the participant's name." : undefined}
+            helperText={
+              nameError
+                ? "Enter the participant's name."
+                : identityLocked
+                  ? `Managed by ${sourceName}. Detach to edit.`
+                  : undefined
+            }
           />
           <TextField
             label="Email"
@@ -108,6 +136,7 @@ export default function EditParticipantDialog({
             onChange={(e) => setEmail(e.target.value)}
             fullWidth
             type="email"
+            disabled={identityLocked}
             placeholder="Optional"
             slotProps={{ inputLabel: { shrink: true } }}
           />
@@ -116,9 +145,37 @@ export default function EditParticipantDialog({
             value={rawPhone}
             onChange={(e) => setRawPhone(e.target.value)}
             fullWidth
+            disabled={identityLocked}
             placeholder="Optional"
             slotProps={{ inputLabel: { shrink: true } }}
           />
+          {participant.attributes.map((attribute) => (
+            <TextField
+              key={attribute.id}
+              label={attribute.name}
+              value={attributeValues[attribute.id] ?? attribute.value}
+              onChange={(e) =>
+                setAttributeValues((current) => ({
+                  ...current,
+                  [attribute.id]: e.target.value,
+                }))
+              }
+              fullWidth
+              disabled={attribute.locked}
+              placeholder="Optional"
+              helperText={
+                attribute.locked
+                  ? `From ${sourceName}. Detach to edit.`
+                  : identityLocked
+                    ? "Not in the sheet."
+                    : undefined
+              }
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { maxLength: 200 },
+              }}
+            />
+          ))}
         </Stack>
       </Box>
     </AppDialog>

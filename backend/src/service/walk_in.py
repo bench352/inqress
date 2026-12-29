@@ -12,6 +12,7 @@ import schema.enum
 import schema.orm
 import schema.rest
 import schema.sse
+import service.attributes
 import service.checkin
 import service.companion_stream
 import service.db
@@ -48,9 +49,24 @@ def get_form(event_id: uuid.UUID) -> schema.rest.WalkInFormResponse:
         if row is None:
             raise service.errors.NotFound("Event not found")
         name, enabled, mode = row
+        attributes = session.execute(
+            select(
+                schema.orm.EventAttribute.id,
+                schema.orm.EventAttribute.name,
+            )
+            .where(
+                schema.orm.EventAttribute.event_id == event_id,
+                schema.orm.EventAttribute.ask_on_walk_in.is_(True),
+            )
+            .order_by(schema.orm.EventAttribute.position)
+        ).all()
         return schema.rest.WalkInFormResponse(
             event_name=name,
             open=bool(enabled) and mode == schema.enum.EventMode.LIVE,
+            attributes=[
+                schema.rest.WalkInFormAttribute(id=attribute_id, name=attribute_name)
+                for attribute_id, attribute_name in attributes
+            ],
         )
 
 
@@ -139,6 +155,14 @@ def create_signup(
         # shortcut: two submits of the same email in one moment can both insert, upgrade with a unique index if that shows up
         if _duplicate(session, event_id, email, raw_phone, phone_info):
             raise service.errors.Conflict("Please ask reception for help.")
+        asked_ids = set(
+            session.execute(
+                select(schema.orm.EventAttribute.id).where(
+                    schema.orm.EventAttribute.event_id == event_id,
+                    schema.orm.EventAttribute.ask_on_walk_in.is_(True),
+                )
+            ).scalars()
+        )
 
         country_code, phone = phone_info if phone_info else (None, None)
         participant_id = uuid.uuid4()
@@ -165,6 +189,16 @@ def create_signup(
                 walk_in_code=code,
                 walk_in_waiting=False,
             )
+        )
+        service.attributes.write_mapped(
+            session,
+            event_id,
+            participant_id,
+            [
+                (attribute.id, attribute.value)
+                for attribute in payload.attributes
+                if attribute.id in asked_ids
+            ],
         )
 
     service.event_stream.event_stream_manager.send(

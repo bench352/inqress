@@ -104,6 +104,12 @@ export default function ParticipantDetailsDialog({
 
   const name = `${participant.title ? `${participant.title} ` : ""}${participant.name}`;
   const isWalkIn = participant.walkInCode != null;
+  const identityLocked =
+    participant.managedBy?.overwritesDetails === true &&
+    participant.detached !== true;
+  const canEditDetails =
+    !identityLocked ||
+    participant.attributes.some((attribute) => !attribute.locked);
 
   const refresh = () => {
     queryClient.invalidateQueries({
@@ -364,6 +370,24 @@ export default function ParticipantDetailsDialog({
                   </Typography>
                 </Stack>
               ))}
+              {participant.attributes.map((attribute) => (
+                <Stack
+                  key={attribute.id}
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: "flex-start", minWidth: 0 }}
+                >
+                  <Typography variant="body1" color="text.secondary">
+                    {attribute.name}
+                  </Typography>
+                  <Typography
+                    variant="body1"
+                    sx={{ minWidth: 0, overflowWrap: "anywhere" }}
+                  >
+                    {attribute.value}
+                  </Typography>
+                </Stack>
+              ))}
             </Stack>
           </Stack>
           {participant.managedBy && (
@@ -394,7 +418,7 @@ export default function ParticipantDetailsDialog({
               {participant.detached
                 ? "Your edits stay. Delete becomes available once the data source is removed."
                 : participant.managedBy.overwritesDetails
-                  ? "Details cannot be edited while this data source is active."
+                  ? "Name and contact details cannot be edited while this data source is active."
                   : "Details can be edited because this data source does not write them. Delete becomes available once it is removed."}
             </Alert>
           )}
@@ -446,10 +470,7 @@ export default function ParticipantDetailsDialog({
           <List dense disablePadding>
             <ListItemButton
               onClick={() => onStep("edit")}
-              disabled={
-                participant.managedBy?.overwritesDetails === true &&
-                participant.detached !== true
-              }
+              disabled={!canEditDetails}
               disableGutters
             >
               <ListItemIcon>
@@ -457,7 +478,7 @@ export default function ParticipantDetailsDialog({
               </ListItemIcon>
               <ListItemText
                 primary="Edit details"
-                secondary="Title, name, email, or phone."
+                secondary="Title, name, email, phone, or attributes."
               />
             </ListItemButton>
             {!isWalkIn && (

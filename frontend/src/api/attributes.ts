@@ -6,6 +6,7 @@ export interface AttributeDefinition {
   position: number;
   showOnTicket: boolean;
   showAtCheckin: boolean;
+  askOnWalkIn: boolean;
 }
 
 export function listAttributes(

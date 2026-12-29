@@ -19,8 +19,11 @@ import {
   TextField,
   ToggleButton,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
@@ -66,6 +69,7 @@ interface Row {
   name: string;
   showOnTicket: boolean;
   showAtCheckin: boolean;
+  askOnWalkIn: boolean;
 }
 
 function toRow(item: AttributeDefinition): Row {
@@ -75,6 +79,7 @@ function toRow(item: AttributeDefinition): Row {
     name: item.name,
     showOnTicket: item.showOnTicket,
     showAtCheckin: item.showAtCheckin,
+    askOnWalkIn: item.askOnWalkIn,
   };
 }
 
@@ -85,6 +90,7 @@ function toPayload(rows: Row[]): AttributeDefinition[] {
     position,
     showOnTicket: row.showOnTicket,
     showAtCheckin: row.showAtCheckin,
+    askOnWalkIn: row.askOnWalkIn,
   }));
 }
 
@@ -144,7 +150,8 @@ export default function GuestAttributes() {
       </SectionHeading>
       <Typography variant="body2" color="textSecondary">
         Additional information to be saved alongside guest registration. Can be
-        optionally presented on guest's ticket or during check in.
+        optionally asked on the walk-in form, presented on guest's ticket, or
+        during check in.
       </Typography>
       <AttributesForm
         eventId={eventId}
@@ -170,6 +177,7 @@ function AttributesForm({
   const [focusTicket, setFocusTicket] = useState(0);
   const pendingFocusRef = useRef<string | "add" | null>(null);
   const dialogFocusRef = useRef<string | "add" | null>(null);
+  const focusedKeyRef = useRef<string | null>(null);
   const inputRefs = useRef(new Map<string, HTMLInputElement>());
   const actionsRefs = useRef(new Map<string, HTMLButtonElement>());
   const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -182,6 +190,8 @@ function AttributesForm({
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
   );
+  const theme = useTheme();
+  const compact = useMediaQuery(theme.breakpoints.down("sm"));
 
   const saveMutation = useMutation({
     mutationFn: (payload: AttributeDefinition[]) =>
@@ -204,6 +214,16 @@ function AttributesForm({
       target === "add" ? addButtonRef.current : actionsRefs.current.get(target);
     node?.focus();
   }, [focusTicket]);
+
+  useEffect(() => {
+    const key = focusedKeyRef.current;
+    if (key) inputRefs.current.get(key)?.focus();
+  }, [compact]);
+
+  const handleNameFocusChange = (key: string, focused: boolean) => {
+    if (focused) focusedKeyRef.current = key;
+    else if (focusedKeyRef.current === key) focusedKeyRef.current = null;
+  };
 
   const focusAfter = (target: string | "add") => {
     pendingFocusRef.current = target;
@@ -243,11 +263,15 @@ function AttributesForm({
       ),
     );
 
-  const toggle = (key: string, field: "showOnTicket" | "showAtCheckin") => {
+  const toggle = (
+    key: string,
+    field: "showOnTicket" | "showAtCheckin" | "askOnWalkIn",
+  ) => {
     setRows((previous) => {
       const row = previous.find((item) => item.key === key);
       if (!row) return previous;
       if (
+        field !== "askOnWalkIn" &&
         !row[field] &&
         previous.filter((item) => item[field]).length >= MARK_CAP
       ) {
@@ -286,6 +310,7 @@ function AttributesForm({
         name: "",
         showOnTicket: false,
         showAtCheckin: false,
+        askOnWalkIn: false,
       },
     ]);
   };
@@ -361,9 +386,57 @@ function AttributesForm({
     saveMutation.mutate(toPayload(trimmed));
   };
 
+  const attributeRows = rows.map((row, index) => (
+    <AttributeRow
+      key={row.key}
+      row={row}
+      compact={compact}
+      disabled={saving}
+      error={errors[row.key]}
+      autoFocus={row.key === focusKey}
+      ticketLocked={!row.showOnTicket && ticketCount >= MARK_CAP}
+      checkinLocked={!row.showAtCheckin && checkinCount >= MARK_CAP}
+      onRename={rename}
+      onTrimName={trimName}
+      onNameFocusChange={handleNameFocusChange}
+      onToggle={toggle}
+      onMove={move}
+      onOpenMenu={(anchor) => setMenu({ anchor, key: row.key })}
+      setInputRef={(node) => {
+        if (node) inputRefs.current.set(row.key, node);
+        else inputRefs.current.delete(row.key);
+      }}
+      setActionsRef={(node) => {
+        if (node) actionsRefs.current.set(row.key, node);
+        else actionsRefs.current.delete(row.key);
+      }}
+      first={index === 0}
+      last={index === rows.length - 1}
+    />
+  ));
+  const addButton = (
+    <Button
+      ref={addButtonRef}
+      startIcon={<AddIcon />}
+      onClick={add}
+      disabled={saving}
+      sx={{ justifyContent: "flex-start", width: "100%" }}
+    >
+      Add an attribute
+    </Button>
+  );
+
   return (
     <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate>
-      <Stack direction="row" spacing={2} sx={{ color: "text.secondary" }}>
+      <Stack
+        direction={compact ? "column" : "row"}
+        spacing={compact ? 1 : 2}
+        sx={{ color: "text.secondary", flexWrap: "wrap" }}
+      >
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+          <AssignmentOutlinedIcon fontSize="small" />
+          <Typography variant="body2">Ask on walk-in</Typography>
+        </Stack>
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           <ConfirmationNumberOutlinedIcon fontSize="small" />
           <Typography variant="body2">
@@ -392,63 +465,43 @@ function AttributesForm({
         }}
         onDragEnd={onDragEnd}
       >
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Attribute</TableCell>
-              <TableCell sx={markCellSx}>Ticket</TableCell>
-              <TableCell sx={markCellSx}>Check-in</TableCell>
-              <TableCell sx={iconCellSx} />
-              <TableCell sx={iconCellSx} />
-            </TableRow>
-          </TableHead>
-          <TableBody>
+        {compact ? (
+          <Stack spacing={1}>
             <SortableContext
               items={rows.map((row) => row.key)}
               strategy={verticalListSortingStrategy}
             >
-              {rows.map((row, index) => (
-                <AttributeRow
-                  key={row.key}
-                  row={row}
-                  disabled={saving}
-                  error={errors[row.key]}
-                  autoFocus={row.key === focusKey}
-                  ticketLocked={!row.showOnTicket && ticketCount >= MARK_CAP}
-                  checkinLocked={!row.showAtCheckin && checkinCount >= MARK_CAP}
-                  onRename={rename}
-                  onTrimName={trimName}
-                  onToggle={toggle}
-                  onMove={move}
-                  onOpenMenu={(anchor) => setMenu({ anchor, key: row.key })}
-                  setInputRef={(node) => {
-                    if (node) inputRefs.current.set(row.key, node);
-                    else inputRefs.current.delete(row.key);
-                  }}
-                  setActionsRef={(node) => {
-                    if (node) actionsRefs.current.set(row.key, node);
-                    else actionsRefs.current.delete(row.key);
-                  }}
-                  first={index === 0}
-                  last={index === rows.length - 1}
-                />
-              ))}
+              {attributeRows}
             </SortableContext>
-            <TableRow>
-              <TableCell colSpan={5} sx={{ px: 0 }}>
-                <Button
-                  ref={addButtonRef}
-                  startIcon={<AddIcon />}
-                  onClick={add}
-                  disabled={saving}
-                  sx={{ justifyContent: "flex-start", width: "100%" }}
-                >
-                  Add an attribute
-                </Button>
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+            {addButton}
+          </Stack>
+        ) : (
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>Attribute</TableCell>
+                <TableCell sx={markCellSx}>Walk-in</TableCell>
+                <TableCell sx={markCellSx}>Ticket</TableCell>
+                <TableCell sx={markCellSx}>Check-in</TableCell>
+                <TableCell sx={iconCellSx} />
+                <TableCell sx={iconCellSx} />
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              <SortableContext
+                items={rows.map((row) => row.key)}
+                strategy={verticalListSortingStrategy}
+              >
+                {attributeRows}
+              </SortableContext>
+              <TableRow>
+                <TableCell colSpan={6} sx={{ px: 0 }}>
+                  {addButton}
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        )}
       </DndContext>
       <Button
         type="submit"
@@ -516,11 +569,18 @@ function AttributesForm({
   );
 }
 
-const markCellSx = { width: "1%", whiteSpace: "nowrap", px: 0.5 } as const;
+const markCellSx = {
+  width: "1%",
+  minWidth: 60,
+  whiteSpace: "nowrap",
+  px: 0.5,
+  textAlign: "center",
+} as const;
 const iconCellSx = { width: "1%", whiteSpace: "nowrap", px: 0.5 } as const;
 
 function AttributeRow({
   row,
+  compact,
   disabled,
   error,
   autoFocus,
@@ -528,6 +588,7 @@ function AttributeRow({
   checkinLocked,
   onRename,
   onTrimName,
+  onNameFocusChange,
   onToggle,
   onMove,
   onOpenMenu,
@@ -537,6 +598,7 @@ function AttributeRow({
   last,
 }: {
   row: Row;
+  compact: boolean;
   disabled: boolean;
   error?: string;
   autoFocus: boolean;
@@ -544,7 +606,11 @@ function AttributeRow({
   checkinLocked: boolean;
   onRename: (key: string, name: string) => void;
   onTrimName: (key: string) => void;
-  onToggle: (key: string, field: "showOnTicket" | "showAtCheckin") => void;
+  onNameFocusChange: (key: string, focused: boolean) => void;
+  onToggle: (
+    key: string,
+    field: "showOnTicket" | "showAtCheckin" | "askOnWalkIn",
+  ) => void;
   onMove: (key: string, delta: number) => void;
   onOpenMenu: (anchor: HTMLElement) => void;
   setInputRef: (node: HTMLInputElement | null) => void;
@@ -562,111 +628,163 @@ function AttributeRow({
     isDragging,
   } = useSortable({ id: row.key });
   const name = row.name.trim() || "attribute";
+  const dragStyle = {
+    transform: transform
+      ? `translate3d(0, ${Math.round(transform.y)}px, 0)`
+      : undefined,
+    transition,
+  };
+  const draggingSx = isDragging
+    ? { bgcolor: "background.paper", position: "relative", zIndex: 1 }
+    : undefined;
+  const nameField = (
+    <TextField
+      value={row.name}
+      placeholder="Name"
+      size="small"
+      fullWidth
+      autoFocus={autoFocus}
+      disabled={disabled}
+      error={Boolean(error)}
+      helperText={error}
+      inputRef={setInputRef}
+      onChange={(event) => onRename(row.key, event.target.value)}
+      onFocus={() => onNameFocusChange(row.key, true)}
+      onBlur={() => {
+        onNameFocusChange(row.key, false);
+        onTrimName(row.key);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        event.currentTarget.blur();
+      }}
+      slotProps={{
+        htmlInput: { maxLength: 40, "aria-label": "Attribute name" },
+      }}
+    />
+  );
+  const walkinToggle = (
+    <ToggleButton
+      value="walkin"
+      size="small"
+      selected={row.askOnWalkIn}
+      color="primary"
+      disabled={disabled}
+      aria-label={`${name} ${row.askOnWalkIn ? "asked" : "not asked"} on the walk-in form`}
+      onChange={() => onToggle(row.key, "askOnWalkIn")}
+      sx={toggleSx}
+    >
+      <AssignmentOutlinedIcon />
+    </ToggleButton>
+  );
+  const ticketToggle = (
+    <ToggleButton
+      value="ticket"
+      size="small"
+      selected={row.showOnTicket}
+      color="primary"
+      disabled={disabled || ticketLocked}
+      aria-label={
+        ticketLocked
+          ? `${name} cannot show on the ticket; ${MARK_CAP} already do`
+          : `${name} ${row.showOnTicket ? "shown" : "hidden"} on the ticket`
+      }
+      onChange={() => onToggle(row.key, "showOnTicket")}
+      sx={toggleSx}
+    >
+      <ConfirmationNumberOutlinedIcon />
+    </ToggleButton>
+  );
+  const checkinToggle = (
+    <ToggleButton
+      value="checkin"
+      size="small"
+      selected={row.showAtCheckin}
+      color="primary"
+      disabled={disabled || checkinLocked}
+      aria-label={
+        checkinLocked
+          ? `${name} cannot show at check-in; ${MARK_CAP} already do`
+          : `${name} ${row.showAtCheckin ? "shown" : "hidden"} at check-in`
+      }
+      onChange={() => onToggle(row.key, "showAtCheckin")}
+      sx={toggleSx}
+    >
+      <PersonOutlinedIcon />
+    </ToggleButton>
+  );
+  const dragHandle = (
+    <IconButton
+      ref={setActivatorNodeRef}
+      {...attributes}
+      {...listeners}
+      size="small"
+      disabled={disabled}
+      aria-label={`Reorder ${name}`}
+      sx={{ touchAction: "none" }}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        if (event.key === "ArrowUp" && !first) onMove(row.key, -1);
+        if (event.key === "ArrowDown" && !last) onMove(row.key, 1);
+      }}
+    >
+      <DragIndicatorIcon />
+    </IconButton>
+  );
+  const menuButton = (
+    <IconButton
+      ref={setActionsRef}
+      size="small"
+      disabled={disabled}
+      aria-label={`Actions for ${name}`}
+      onClick={(event) => onOpenMenu(event.currentTarget)}
+    >
+      <MoreVertIcon />
+    </IconButton>
+  );
+
+  if (compact) {
+    return (
+      <Stack
+        ref={setNodeRef}
+        style={dragStyle}
+        spacing={1}
+        sx={{
+          py: 1,
+          borderBottom: 1,
+          borderColor: "divider",
+          ...draggingSx,
+        }}
+      >
+        {nameField}
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center", justifyContent: "space-between" }}
+        >
+          <Stack direction="row" spacing={0.5}>
+            {walkinToggle}
+            {ticketToggle}
+            {checkinToggle}
+          </Stack>
+          <Stack direction="row" spacing={0.5}>
+            {dragHandle}
+            {menuButton}
+          </Stack>
+        </Stack>
+      </Stack>
+    );
+  }
 
   return (
-    <TableRow
-      ref={setNodeRef}
-      style={{
-        transform: transform
-          ? `translate3d(0, ${Math.round(transform.y)}px, 0)`
-          : undefined,
-        transition,
-      }}
-      sx={
-        isDragging
-          ? { bgcolor: "background.paper", position: "relative", zIndex: 1 }
-          : undefined
-      }
-    >
-      <TableCell sx={{ px: 0.5 }}>
-        <TextField
-          value={row.name}
-          placeholder="Name"
-          size="small"
-          fullWidth
-          autoFocus={autoFocus}
-          disabled={disabled}
-          error={Boolean(error)}
-          helperText={error}
-          inputRef={setInputRef}
-          onChange={(event) => onRename(row.key, event.target.value)}
-          onBlur={() => onTrimName(row.key)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            event.currentTarget.blur();
-          }}
-          slotProps={{
-            htmlInput: { maxLength: 40, "aria-label": "Attribute name" },
-          }}
-        />
-      </TableCell>
-      <TableCell sx={markCellSx}>
-        <ToggleButton
-          value="ticket"
-          size="small"
-          selected={row.showOnTicket}
-          color="primary"
-          disabled={disabled || ticketLocked}
-          aria-label={
-            ticketLocked
-              ? `${name} cannot show on the ticket; ${MARK_CAP} already do`
-              : `${name} ${row.showOnTicket ? "shown" : "hidden"} on the ticket`
-          }
-          onChange={() => onToggle(row.key, "showOnTicket")}
-          sx={toggleSx}
-        >
-          <ConfirmationNumberOutlinedIcon />
-        </ToggleButton>
-      </TableCell>
-      <TableCell sx={markCellSx}>
-        <ToggleButton
-          value="checkin"
-          size="small"
-          selected={row.showAtCheckin}
-          color="primary"
-          disabled={disabled || checkinLocked}
-          aria-label={
-            checkinLocked
-              ? `${name} cannot show at check-in; ${MARK_CAP} already do`
-              : `${name} ${row.showAtCheckin ? "shown" : "hidden"} at check-in`
-          }
-          onChange={() => onToggle(row.key, "showAtCheckin")}
-          sx={toggleSx}
-        >
-          <PersonOutlinedIcon />
-        </ToggleButton>
-      </TableCell>
-      <TableCell sx={iconCellSx}>
-        <IconButton
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          size="small"
-          disabled={disabled}
-          aria-label={`Reorder ${name}`}
-          sx={{ touchAction: "none" }}
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-            event.preventDefault();
-            if (event.key === "ArrowUp" && !first) onMove(row.key, -1);
-            if (event.key === "ArrowDown" && !last) onMove(row.key, 1);
-          }}
-        >
-          <DragIndicatorIcon />
-        </IconButton>
-      </TableCell>
-      <TableCell sx={iconCellSx}>
-        <IconButton
-          ref={setActionsRef}
-          size="small"
-          disabled={disabled}
-          aria-label={`Actions for ${name}`}
-          onClick={(event) => onOpenMenu(event.currentTarget)}
-        >
-          <MoreVertIcon />
-        </IconButton>
-      </TableCell>
+    <TableRow ref={setNodeRef} style={dragStyle} sx={draggingSx}>
+      <TableCell sx={{ pl: 0.5, pr: 1.25 }}>{nameField}</TableCell>
+      <TableCell sx={markCellSx}>{walkinToggle}</TableCell>
+      <TableCell sx={markCellSx}>{ticketToggle}</TableCell>
+      <TableCell sx={markCellSx}>{checkinToggle}</TableCell>
+      <TableCell sx={iconCellSx}>{dragHandle}</TableCell>
+      <TableCell sx={iconCellSx}>{menuButton}</TableCell>
     </TableRow>
   );
 }

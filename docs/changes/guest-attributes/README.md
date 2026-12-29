@@ -51,9 +51,9 @@ Key: an arrow is a write or a read. SQLite holds the definition and each guest v
 
 Settled screens are in [assets/mockups.html](assets/mockups.html).
 
-Event settings gains a Guest attributes row beside Data sources. The page is a table. A key above the table names the ticket icon and the check-in icon. Each row is a name, two toggle buttons, a drag grip, and a menu with Move up, Move down, and Remove. Add is the last row. Remove asks before it deletes stored values.
+Event settings gains a Guest attributes row beside Data sources. A key above the list names the walk-in, ticket, and check-in icons. From `sm` up the page is a one-line table. On a phone each attribute stacks: the name uses the full width, then the three toggles sit at the left and the drag grip and menu at the right. Ask on walk-in starts off and has no count cap. Add is the last item. Remove asks before it deletes stored values.
 
-The edit dialog keeps today's fields. A locked attribute is disabled, with the source name. An unmapped attribute stays editable on that same form. Save still succeeds when only an unlocked attribute changed.
+The edit dialog keeps today's fields. A locked attribute is disabled, with the source name. An unmapped attribute stays editable on that same form. Save still succeeds when only an unlocked attribute changed. The public walk-in signup form shows only attributes marked Ask on walk-in as optional fields under email. The walk-in approval dialog shows asked attribute values as read-only text and every unasked attribute as an optional field. Approve saves those fields before admitting.
 
 The ticket keeps the QR square, the event, the name, the date, and the instruction. Ticket attributes are one line each under the name. A long line ends in an ellipsis. The kiosk success screen places check-in attributes in one centered row. The label is above the value. A vertical divider separates attributes. The phone result uses pair lines. The small kiosk notice stays name-only.
 
@@ -72,7 +72,8 @@ The ticket keeps the QR square, the event, the name, the date, and the instructi
 - Chose facts under the name, one line, cut the rest, over name-sized pairs, because four name-sized pairs overflow the ticket text block.
 - Chose the guest record over list columns, because the phone list is already full.
 - Chose no redraw of a sent ticket over a regen job, because the card is drawn at send and download.
-- Chose an unchanged walk-in signup form over asking the guest, because staff assign these facts on review.
+- Chose a per-attribute Ask on walk-in mark, off by default, over asking every attribute, because guests cannot know staff-assigned facts like a table.
+- Chose a read-only recap of asked values plus leftover fields on approve over editing every attribute there, because staff only complete what the guest could not answer.
 - Chose today's conflict picker fields over door attributes, because the booth card already shows name and masked contact.
 
 ## Tasks
@@ -80,7 +81,7 @@ The ticket keeps the QR square, the event, the name, the date, and the instructi
 - [x] [01 — Schema and values](tasks/01-schema.md)
 - [x] [02 — Settings page](tasks/02-settings-page.md)
 - [x] [03 — Import and sync](tasks/03-import-sync.md)
-- [ ] [04 — Edit values](tasks/04-edit-values.md)
+- [x] [04 — Edit values](tasks/04-edit-values.md)
 - [ ] [05 — Ticket image](tasks/05-ticket.md)
 - [ ] [06 — Door display](tasks/06-door.md)
 

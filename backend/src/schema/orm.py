@@ -279,6 +279,12 @@ class EventAttribute(Base):
         default=False,
         server_default=sqlalchemy.false(),
     )
+    ask_on_walk_in: Mapped[bool] = mapped_column(
+        sqlalchemy.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sqlalchemy.false(),
+    )
 
 
 class ParticipantAttribute(Base):

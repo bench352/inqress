@@ -35,6 +35,7 @@ def _to_definition(
         position=row.position,
         show_on_ticket=row.show_on_ticket,
         show_at_checkin=row.show_at_checkin,
+        ask_on_walk_in=row.ask_on_walk_in,
     )
 
 
@@ -113,6 +114,7 @@ def replace_attributes(
                 row.position = position
                 row.show_on_ticket = item.show_on_ticket
                 row.show_at_checkin = item.show_at_checkin
+                row.ask_on_walk_in = item.ask_on_walk_in
             else:
                 session.add(
                     schema.orm.EventAttribute(
@@ -122,6 +124,7 @@ def replace_attributes(
                         position=position,
                         show_on_ticket=item.show_on_ticket,
                         show_at_checkin=item.show_at_checkin,
+                        ask_on_walk_in=item.ask_on_walk_in,
                     )
                 )
         session.flush()
@@ -266,6 +269,7 @@ def values_for(
                 name=attribute.name,
                 value=stored.get((participant.id, attribute.id), ""),
                 locked=attribute.id in locked_ids,
+                ask_on_walk_in=attribute.ask_on_walk_in,
             )
             for attribute in definitions.get(participant.event_id, [])
         ]

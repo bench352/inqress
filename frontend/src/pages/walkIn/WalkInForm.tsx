@@ -25,6 +25,7 @@ const TITLE_OPTIONS = ["Mr.", "Mrs.", "Ms.", "Dr.", "Prof."];
 interface WalkInFormData {
   eventName: string;
   open: boolean;
+  attributes: { id: string; name: string }[];
 }
 
 function errorText(err: unknown, fallback: string): string {
@@ -47,6 +48,9 @@ export default function WalkInForm() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [attributeValues, setAttributeValues] = useState<
+    Record<string, string>
+  >({});
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +92,10 @@ export default function WalkInForm() {
         name: name.trim(),
         phone: phone.trim() || null,
         email: email.trim() || null,
+        attributes: (form?.attributes ?? []).flatMap((attribute) => {
+          const value = (attributeValues[attribute.id] ?? "").trim();
+          return value ? [{ id: attribute.id, value }] : [];
+        }),
       });
       rememberWalkInCode(eventId, result);
       setSaved(result);
@@ -205,6 +213,25 @@ export default function WalkInForm() {
               }}
               sx={{ mb: 2 }}
             />
+            {form.attributes.map((attribute) => (
+              <TextField
+                key={attribute.id}
+                label={attribute.name}
+                value={attributeValues[attribute.id] ?? ""}
+                onChange={(e) =>
+                  setAttributeValues((current) => ({
+                    ...current,
+                    [attribute.id]: e.target.value,
+                  }))
+                }
+                fullWidth
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  htmlInput: { maxLength: 200 },
+                }}
+                sx={{ mb: 2 }}
+              />
+            ))}
             {error && (
               <Alert severity="error" sx={{ mb: 2 }}>
                 {error}

@@ -98,6 +98,7 @@ class AttributeDefinition(RestModel):
     position: int = 0
     show_on_ticket: bool = False
     show_at_checkin: bool = False
+    ask_on_walk_in: bool = False
 
 
 class AttributesPut(RestModel):
@@ -109,6 +110,7 @@ class AttributeValue(RestModel):
     name: str
     value: str = pydantic.Field(default="", max_length=ATTRIBUTE_VALUE_MAX_LENGTH)
     locked: bool = False
+    ask_on_walk_in: bool = False
 
 
 class AttributeColumn(RestModel):
@@ -134,6 +136,7 @@ class ParticipantPut(RestModel):
     name: str
     email: str | None = None
     raw_phone: str | None = None
+    attributes: list[AttributeWrite] = []
 
 
 class ParticipantActivatedUpdate(RestModel):
@@ -400,11 +403,18 @@ class WalkInSignupRequest(RestModel):
     name: str = pydantic.Field(max_length=200)
     phone: str | None = pydantic.Field(default=None, max_length=32)
     email: str | None = pydantic.Field(default=None, max_length=320)
+    attributes: list[AttributeWrite] = []
+
+
+class WalkInFormAttribute(RestModel):
+    id: uuid.UUID
+    name: str
 
 
 class WalkInFormResponse(RestModel):
     event_name: str
     open: bool
+    attributes: list[WalkInFormAttribute] = []
 
 
 class WalkInCodeResponse(RestModel):
