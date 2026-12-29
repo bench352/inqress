@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -6,6 +6,7 @@ import {
   CircularProgress,
   Dialog,
   DialogContent,
+  Divider,
   Snackbar,
   Stack,
   Typography,
@@ -24,6 +25,12 @@ import { useBootHold } from "@/components/bootHold";
 import scannedBeep from "@/assets/soundEffects/scanner_beep.aac";
 import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
 import { playSound, useSounds } from "./sounds";
+import {
+  type CheckinAttribute,
+  type CheckinResponse,
+  isErrorDetail,
+  isSuccessDetail,
+} from "./kiosk/types";
 import CompanionAdminSessionAlert from "./CompanionAdminSessionAlert";
 import useClearAdminSession from "./useClearAdminSession";
 import BatteryIndicator, { LowBatteryAlert } from "./BatteryIndicator";
@@ -33,6 +40,7 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 
 const CAMERA_KEY = "settings.webcamDeviceId";
 const RESULT_MS = 6000;
+const RESULT_WITH_ATTRIBUTES_MS = 10000;
 const RESULT_ICON_SIZE = 60;
 // A tracker drops the library's idle rate to 33ms. Stay at the idle pace so a
 // result dialog does not keep the decoder hot.
@@ -73,6 +81,7 @@ type ScanOutcome = {
   title?: string | null;
   name?: string;
   reason?: string;
+  attributes?: CheckinAttribute[];
 } | null;
 
 // Shared bottom bar, so a closed scanner keeps the event name and the status
@@ -341,9 +350,12 @@ export default function CompanionScanner() {
     resultRef.current = outcome;
     setResult(outcome);
     if (resultTimer.current !== null) window.clearTimeout(resultTimer.current);
-    resultLeftRef.current = RESULT_MS;
-    resultDeadlineRef.current = Date.now() + RESULT_MS;
-    resultTimer.current = window.setTimeout(dismissResult, RESULT_MS);
+    const delay = outcome.attributes?.length
+      ? RESULT_WITH_ATTRIBUTES_MS
+      : RESULT_MS;
+    resultLeftRef.current = delay;
+    resultDeadlineRef.current = Date.now() + delay;
+    resultTimer.current = window.setTimeout(dismissResult, delay);
   };
 
   const onScan = async (codes: unknown) => {
@@ -370,24 +382,27 @@ export default function CompanionScanner() {
     // Same moment as the beep. A held ticket returns above, so it stays still.
     navigator.vibrate?.(200);
     try {
-      const res = await api.post<{
-        success: boolean;
-        detail?: { title?: string | null; name?: string; reason?: string };
-      }>(`/api/events/${eventId}/companion/scan`, { ticket: text });
+      const res = await api.post<CheckinResponse>(
+        `/api/events/${eventId}/companion/scan`,
+        { ticket: text },
+      );
       // Check-in may have closed while the scan was in flight.
       if (!cameraOnRef.current) return;
-      if (res.success) {
+      if (res.success && isSuccessDetail(res.detail)) {
         showResult({
           ok: true,
-          title: res.detail?.title ?? null,
-          name: res.detail?.name ?? "",
+          title: res.detail.title,
+          name: res.detail.name,
+          attributes: res.detail.attributes ?? [],
         });
       } else {
+        const detail = isErrorDetail(res.detail) ? res.detail : null;
         showResult({
           ok: false,
-          reason: res.detail?.reason ?? "Check-in failed",
-          title: res.detail?.title ?? null,
-          name: res.detail?.name,
+          reason: detail?.reason ?? "Check-in failed",
+          title: detail?.title ?? null,
+          name: detail?.name ?? undefined,
+          attributes: detail?.attributes ?? [],
         });
       }
     } catch (e: unknown) {
@@ -555,11 +570,13 @@ export default function CompanionScanner() {
         onClose={dismissResult}
         maxWidth="xs"
         fullWidth
-        slotProps={{ paper: { onClick: dismissResult } }}
+        slotProps={{
+          paper: { onClick: dismissResult, sx: { overflow: "hidden" } },
+        }}
       >
         {result && (
           <>
-            <DialogContent>
+            <DialogContent sx={{ overflow: "hidden" }}>
               <Stack
                 spacing={2}
                 sx={{ alignItems: "center", textAlign: "center" }}
@@ -585,6 +602,61 @@ export default function CompanionScanner() {
                     {result.title ? `${result.title} ` : ""}
                     {result.name}
                   </Typography>
+                )}
+                {result.attributes && result.attributes.length > 0 && (
+                  <Stack sx={{ width: "100%" }}>
+                    <Divider />
+                    {/* Grid keeps each key next to its value in the DOM; the
+                        key column hugs the widest key and stops at 40%. */}
+                    <Box
+                      sx={{
+                        display: "grid",
+                        gridTemplateColumns:
+                          "fit-content(40%) auto minmax(0, 1fr)",
+                      }}
+                    >
+                      <Divider
+                        orientation="vertical"
+                        sx={{
+                          gridColumn: 2,
+                          gridRow: `1 / span ${result.attributes.length}`,
+                        }}
+                      />
+                      {result.attributes.map((attribute) => (
+                        <Fragment key={attribute.name}>
+                          <Typography
+                            variant="body1"
+                            noWrap
+                            sx={{
+                              gridColumn: 1,
+                              // minWidth 0 lets the fit-content(40%) cap beat a
+                              // long nowrap key, so its ellipsis lands at the
+                              // end (right), not the start.
+                              minWidth: 0,
+                              textAlign: "right",
+                              color: "text.secondary",
+                              pr: 1,
+                              unicodeBidi: "plaintext",
+                            }}
+                          >
+                            {attribute.name}
+                          </Typography>
+                          <Typography
+                            variant="body1"
+                            noWrap
+                            sx={{
+                              gridColumn: 3,
+                              minWidth: 0,
+                              fontWeight: 700,
+                              pl: 1,
+                            }}
+                          >
+                            {attribute.value}
+                          </Typography>
+                        </Fragment>
+                      ))}
+                    </Box>
+                  </Stack>
                 )}
                 <Typography variant="body1" color="textSecondary">
                   Tap to dismiss

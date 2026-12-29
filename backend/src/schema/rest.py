@@ -186,9 +186,15 @@ class ScanRequest(RestModel):
     ticket: str
 
 
+class CheckinAttribute(RestModel):
+    name: str
+    value: str
+
+
 class CheckinSuccessDetail(RestModel):
     title: str | None = None
     name: str
+    attributes: list[CheckinAttribute] = []
 
 
 class CheckinErrorDetail(RestModel):
@@ -196,6 +202,7 @@ class CheckinErrorDetail(RestModel):
     # Set when the refused scan identified the guest. Other check-in errors omit these.
     title: str | None = None
     name: str | None = None
+    attributes: list[CheckinAttribute] = []
 
 
 class ConflictParticipant(RestModel):

@@ -1,6 +1,12 @@
+export interface CheckinAttribute {
+  name: string;
+  value: string;
+}
+
 export interface CheckinSuccessDetail {
   title: string | null;
   name: string;
+  attributes?: CheckinAttribute[];
 }
 
 export interface WalkInGuest {
@@ -30,6 +36,7 @@ export interface CheckinErrorDetail {
   // relayed to the kiosk). Other check-in errors carry the reason alone.
   title?: string | null;
   name?: string | null;
+  attributes?: CheckinAttribute[];
 }
 
 export interface CheckinResponse {

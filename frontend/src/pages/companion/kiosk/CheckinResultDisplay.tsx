@@ -1,12 +1,23 @@
-import { useEffect } from "react";
-import { Box, CircularProgress, Typography } from "@mui/material";
+import { useEffect, useRef } from "react";
+import {
+  Box,
+  CircularProgress,
+  Divider,
+  Stack,
+  Typography,
+} from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
 import successSound from "@/assets/soundEffects/kiosk_checkin_success.aac";
 import failSound from "@/assets/soundEffects/kiosk_error.aac";
 import { useConfetti } from "@/hooks/useConfetti";
 import { playSound } from "../sounds";
-import { type CheckinResponse, isErrorDetail, isSuccessDetail } from "./types";
+import {
+  type CheckinAttribute,
+  type CheckinResponse,
+  isErrorDetail,
+  isSuccessDetail,
+} from "./types";
 import { accentOnSurface } from "./kioskStyles";
 
 interface Props {
@@ -20,8 +31,10 @@ interface Props {
 const RESULT_ICON_SIZE = 128;
 const LOADING_SIZE = 96;
 const DISMISS_DELAY_MS = 5000;
-const RESULT_CONTAINER_SX = {
-  height: "100%",
+const BAND_DISMISS_DELAY_MS = 10000;
+const TOP_SX = {
+  flex: 1,
+  minHeight: 0,
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
@@ -30,6 +43,45 @@ const RESULT_CONTAINER_SX = {
   gap: 4,
   p: 4,
 } as const;
+
+function KioskAttributes({ attributes }: { attributes: CheckinAttribute[] }) {
+  if (attributes.length === 0) return null;
+  return (
+    <>
+      <Divider />
+      <Stack
+        direction="row"
+        divider={<Divider orientation="vertical" flexItem />}
+        sx={{ flex: "none", alignItems: "stretch", textAlign: "center" }}
+      >
+        {attributes.map((attribute) => (
+          <Stack
+            key={attribute.name}
+            spacing={0.5}
+            sx={{ flex: 1, minWidth: 0, alignItems: "center", px: 3, py: 2 }}
+          >
+            <Typography
+              noWrap
+              sx={{
+                alignSelf: "stretch",
+                fontSize: 32,
+                color: "text.secondary",
+              }}
+            >
+              {attribute.name}
+            </Typography>
+            <Typography
+              noWrap
+              sx={{ alignSelf: "stretch", fontSize: 60, fontWeight: 700 }}
+            >
+              {attribute.value}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+    </>
+  );
+}
 
 export default function CheckinResultDisplay({
   phase,
@@ -48,12 +100,6 @@ export default function CheckinResultDisplay({
     if (phase === "error") playSound(failSound);
   }, [phase, fireConfetti]);
 
-  useEffect(() => {
-    if (phase === "loading") return;
-    const timer = setTimeout(onDismiss, DISMISS_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [phase, onDismiss]);
-
   const errorDetail =
     phase === "error" &&
     result &&
@@ -61,54 +107,80 @@ export default function CheckinResultDisplay({
     isErrorDetail(result.detail)
       ? result.detail
       : null;
+  const successDetail =
+    phase === "success" && result?.success && isSuccessDetail(result.detail)
+      ? result.detail
+      : null;
+  const attributes = successDetail?.attributes ?? errorDetail?.attributes ?? [];
+  const hasBand = attributes.length > 0;
+
+  // A parent re-render must not restart the dismiss timer.
+  const onDismissRef = useRef(onDismiss);
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
+
+  useEffect(() => {
+    if (phase === "loading") return;
+    const timer = setTimeout(
+      () => onDismissRef.current(),
+      hasBand ? BAND_DISMISS_DELAY_MS : DISMISS_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [phase, hasBand]);
 
   return (
     <Box
       sx={{
-        ...RESULT_CONTAINER_SX,
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
         cursor: phase === "loading" ? "default" : "pointer",
       }}
       onClick={phase === "loading" ? undefined : onDismiss}
     >
-      {phase === "loading" && (
-        <>
-          <CircularProgress
-            size={LOADING_SIZE}
-            sx={{
-              color: accentColor ? accentOnSurface(accentColor) : undefined,
-            }}
-          />
-          <Typography variant="kioskResultTitle">Just a moment...</Typography>
-        </>
-      )}
-      {phase === "success" &&
-        result?.success &&
-        isSuccessDetail(result.detail) && (
+      <Box sx={TOP_SX}>
+        {phase === "loading" && (
+          <>
+            <CircularProgress
+              size={LOADING_SIZE}
+              sx={{
+                color: accentColor ? accentOnSurface(accentColor) : undefined,
+              }}
+            />
+            <Typography variant="kioskResultTitle">Just a moment...</Typography>
+          </>
+        )}
+        {successDetail && (
           <>
             <CheckCircleIcon
               sx={{ fontSize: RESULT_ICON_SIZE, color: "success.main" }}
             />
             <Typography variant="kioskResultTitle">Welcome</Typography>
             <Typography variant="kioskName">
-              {result.detail.title ? `${result.detail.title} ` : ""}
-              {result.detail.name}
+              {successDetail.title ? `${successDetail.title} ` : ""}
+              {successDetail.name}
             </Typography>
           </>
         )}
-      {phase === "error" && (
-        <>
-          <ErrorIcon sx={{ fontSize: RESULT_ICON_SIZE, color: "error.main" }} />
-          <Typography variant="kioskResultHeading">
-            {errorDetail?.reason ?? (errorMessage || "Unknown error")}
-          </Typography>
-          {errorDetail?.name && (
-            <Typography variant="kioskName">
-              {errorDetail.title ? `${errorDetail.title} ` : ""}
-              {errorDetail.name}
+        {phase === "error" && (
+          <>
+            <ErrorIcon
+              sx={{ fontSize: RESULT_ICON_SIZE, color: "error.main" }}
+            />
+            <Typography variant="kioskResultHeading">
+              {errorDetail?.reason ?? (errorMessage || "Unknown error")}
             </Typography>
-          )}
-        </>
-      )}
+            {errorDetail?.name && (
+              <Typography variant="kioskName">
+                {errorDetail.title ? `${errorDetail.title} ` : ""}
+                {errorDetail.name}
+              </Typography>
+            )}
+          </>
+        )}
+      </Box>
+      <KioskAttributes attributes={attributes} />
     </Box>
   );
 }

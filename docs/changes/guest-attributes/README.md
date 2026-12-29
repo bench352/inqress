@@ -53,9 +53,9 @@ Settled screens are in [assets/mockups.html](assets/mockups.html).
 
 Event settings gains a Guest attributes row beside Data sources. A key above the list names the walk-in, ticket, and check-in icons. From `sm` up the page is a one-line table. On a phone each attribute stacks: the name uses the full width, then the three toggles sit at the left and the drag grip and menu at the right. Ask on walk-in starts off and has no count cap. Add is the last item. Remove asks before it deletes stored values.
 
-The edit dialog keeps today's fields. A locked attribute is disabled, with the source name. An unmapped attribute stays editable on that same form. Save still succeeds when only an unlocked attribute changed. The public walk-in signup form shows only attributes marked Ask on walk-in as optional fields under email. The walk-in approval dialog shows asked attribute values as read-only text and every unasked attribute as an optional field. Approve saves those fields before admitting.
+The edit dialog keeps today's fields. A locked attribute is disabled, with the source name. An unmapped attribute stays editable on that same form. Save still succeeds when only an unlocked attribute changed. The public walk-in signup form shows only attributes marked Ask on walk-in as optional fields under email. The walk-in approval dialog shows asked attributes under a divider in a two-column grid, label above value, with a dash for a blank value. Every unasked attribute is an optional field. Approve saves those fields before admitting.
 
-The ticket keeps the QR square, the event, the name, the date, and the instruction. Ticket attributes are one line each under the name. A long line ends in an ellipsis. The kiosk success screen places check-in attributes in one centered row. The label is above the value. A vertical divider separates attributes. The phone result uses pair lines. The small kiosk notice stays name-only.
+The ticket keeps the QR square, the event, the name, the date, and the instruction. Ticket attributes are one line each under the name. A long line ends in an ellipsis. The kiosk success screen pins check-in attributes in a band on the bottom edge. A horizontal divider sits above the band and the vertical dividers between attributes meet it. The label is above the value. A blank kiosk attribute shows a dash. The band holds the result for 10 seconds; a result without one closes after 5 seconds. The phone result shows attributes in a key-value split under a horizontal divider, with one vertical divider between right-aligned keys and left-aligned values; the key column stops at 40%. The phone result holds for 10 seconds with attributes, 6 without. The small kiosk notice stays name-only.
 
 ## Decisions
 
@@ -83,7 +83,7 @@ The ticket keeps the QR square, the event, the name, the date, and the instructi
 - [x] [03 — Import and sync](tasks/03-import-sync.md)
 - [x] [04 — Edit values](tasks/04-edit-values.md)
 - [x] [05 — Ticket image](tasks/05-ticket.md)
-- [ ] [06 — Door display](tasks/06-door.md)
+- [x] [06 — Door display](tasks/06-door.md)
 
 ## References
 

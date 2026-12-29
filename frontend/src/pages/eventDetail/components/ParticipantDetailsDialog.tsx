@@ -10,7 +10,6 @@ import {
   DialogContentText,
   DialogTitle,
   Divider,
-  Grid,
   IconButton,
   List,
   ListItemButton,
@@ -55,6 +54,7 @@ import { useFullScreenDialog } from "@/hooks/useFullScreenDialog";
 import type { ParticipantItem } from "../useEventDetail";
 import type { ParticipantStep } from "../types";
 import { useTicketImage } from "../useTicketImage";
+import AttributeValueGrid from "./AttributeValueGrid";
 import EmailTicketDialog from "./EmailTicketDialog";
 import EditParticipantDialog from "./EditParticipantDialog";
 import ShareTicketDialog from "./ShareTicketDialog";
@@ -373,33 +373,7 @@ export default function ParticipantDetailsDialog({
               ))}
             </Stack>
             {participant.attributes.length > 0 && (
-              <>
-                <Divider sx={{ my: 1.5 }} />
-                <Grid component="dl" container spacing={1.5} sx={{ m: 0 }}>
-                  {participant.attributes.map((attribute) => {
-                    const empty = attribute.value.trim() === "";
-                    return (
-                      <Grid key={attribute.id} size={{ xs: 12, sm: 6 }}>
-                        <Typography
-                          component="dt"
-                          variant="caption"
-                          color="text.secondary"
-                        >
-                          {attribute.name}
-                        </Typography>
-                        <Typography
-                          component="dd"
-                          variant="body1"
-                          color={empty ? "text.secondary" : undefined}
-                          sx={{ m: 0, overflowWrap: "anywhere" }}
-                        >
-                          {empty ? "-" : attribute.value}
-                        </Typography>
-                      </Grid>
-                    );
-                  })}
-                </Grid>
-              </>
+              <AttributeValueGrid attributes={participant.attributes} />
             )}
           </Stack>
           {participant.managedBy && (
