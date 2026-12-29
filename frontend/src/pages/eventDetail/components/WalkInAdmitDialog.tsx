@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
 import AppDialog from "@/components/AppDialog";
 import { ApiError, useApi } from "@/api";
+import AttributeValueGrid from "./AttributeValueGrid";
 import type { ParticipantItem } from "../useEventDetail";
 
 interface Props {
@@ -131,25 +132,10 @@ export default function WalkInAdmitDialog({
                 {phone}
               </Typography>
             </Stack>
-            {askedAttributes.map((attribute) => (
-              <Stack
-                key={attribute.id}
-                direction="row"
-                spacing={1}
-                sx={{ alignItems: "flex-start", minWidth: 0 }}
-              >
-                <Typography variant="body1" color="text.secondary">
-                  {attribute.name}
-                </Typography>
-                <Typography
-                  variant="body1"
-                  sx={{ minWidth: 0, overflowWrap: "anywhere" }}
-                >
-                  {attribute.value}
-                </Typography>
-              </Stack>
-            ))}
           </Stack>
+          {askedAttributes.length > 0 && (
+            <AttributeValueGrid attributes={askedAttributes} />
+          )}
         </Stack>
 
         {leftoverAttributes.length > 0 && (

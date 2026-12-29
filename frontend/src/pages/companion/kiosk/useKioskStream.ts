@@ -144,7 +144,11 @@ export function useKioskStream(options: KioskStreamOptions): void {
         }
         const result: CheckinResponse = {
           success: true,
-          detail: { title: data.title ?? null, name: data.name },
+          detail: {
+            title: data.title ?? null,
+            name: data.name,
+            attributes: data.attributes ?? [],
+          },
         };
         if (ownCheckinInflightRef.current) {
           // Our own result lands with the HTTP response; holding the stream
@@ -168,6 +172,7 @@ export function useKioskStream(options: KioskStreamOptions): void {
             reason: data.reason,
             title: data.title ?? null,
             name: data.name ?? null,
+            attributes: data.attributes ?? [],
           },
         };
         const confirm = pendingConfirmRef.current;

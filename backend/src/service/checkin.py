@@ -2,7 +2,7 @@ import datetime
 import logging
 import uuid
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import and_, delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -35,13 +35,66 @@ def _inactive_reason(activated: bool | None) -> str | None:
     return "Participant is not yet admitted."
 
 
+def _kiosk_attributes(
+    event_id: uuid.UUID,
+    participant_id: uuid.UUID,
+    session: Session | None = None,
+) -> list[schema.rest.CheckinAttribute]:
+    """Check-in attributes in position order; a blank value becomes a dash."""
+    if session is None:
+        with service.db.get_session() as own:
+            return _query_kiosk_attributes(event_id, participant_id, own)
+    return _query_kiosk_attributes(event_id, participant_id, session)
+
+
+def _query_kiosk_attributes(
+    event_id: uuid.UUID,
+    participant_id: uuid.UUID,
+    session: Session,
+) -> list[schema.rest.CheckinAttribute]:
+    rows = session.execute(
+        select(
+            schema.orm.EventAttribute.name,
+            schema.orm.ParticipantAttribute.value,
+        )
+        .outerjoin(
+            schema.orm.ParticipantAttribute,
+            and_(
+                schema.orm.ParticipantAttribute.attribute_id
+                == schema.orm.EventAttribute.id,
+                schema.orm.ParticipantAttribute.participant_id == participant_id,
+            ),
+        )
+        .where(
+            schema.orm.EventAttribute.event_id == event_id,
+            schema.orm.EventAttribute.show_at_checkin.is_(True),
+        )
+        .order_by(schema.orm.EventAttribute.position)
+    ).all()
+    return [
+        schema.rest.CheckinAttribute(
+            name=name,
+            value=value if value and value.strip() else "-",
+        )
+        for name, value in rows
+    ]
+
+
 def refuse(
-    reason: str, title: str | None = None, name: str | None = None
+    reason: str,
+    title: str | None = None,
+    name: str | None = None,
+    attributes: list[schema.rest.CheckinAttribute] | None = None,
 ) -> schema.rest.CheckinResponse:
-    """Build a failed check-in response; only scan refusals carry title and name."""
+    """Build a failed check-in response; only scan refusals carry title, name and attributes."""
     return schema.rest.CheckinResponse(
         success=False,
-        detail=schema.rest.CheckinErrorDetail(reason=reason, title=title, name=name),
+        detail=schema.rest.CheckinErrorDetail(
+            reason=reason,
+            title=title,
+            name=name,
+            attributes=attributes or [],
+        ),
     )
 
 
@@ -105,7 +158,8 @@ def emit_attendance(
     name: str,
     method: str,
     checked_in_at: str,
-) -> None:
+) -> list[schema.rest.CheckinAttribute]:
+    attributes = _kiosk_attributes(event_id, participant_id)
     evt = schema.sse.SseEvent[schema.sse.AttendanceNotificationData](
         event_type=schema.sse.SseEventType.ATTENDANCE,
         type=schema.sse.SseType.NOTIFICATION,
@@ -115,11 +169,13 @@ def emit_attendance(
             name=name,
             check_in_method=method,
             check_in_at=checked_in_at,
+            attributes=attributes,
         ),
     )
     service.event_stream.event_stream_manager.send(event_id, evt)
     # Also deliver attendance to companion devices (kiosk shows scanner success etc.)
     service.companion_stream.companion_stream_manager.send(event_id, evt)
+    return attributes
 
 
 def _emit_scan_refusal(
@@ -127,12 +183,18 @@ def _emit_scan_refusal(
     reason: str,
     title: str | None = None,
     name: str | None = None,
+    attributes: list[schema.rest.CheckinAttribute] | None = None,
 ) -> None:
     """Show a refused scan on the kiosks. Success stays on the attendance event."""
     evt = schema.sse.SseEvent[schema.sse.ScanRefusalData](
         event_type=schema.sse.SseEventType.SCAN_REFUSAL,
         type=schema.sse.SseType.NOTIFICATION,
-        data=schema.sse.ScanRefusalData(reason=reason, title=title, name=name),
+        data=schema.sse.ScanRefusalData(
+            reason=reason,
+            title=title,
+            name=name,
+            attributes=attributes or [],
+        ),
     )
     service.companion_stream.companion_stream_manager.send(
         event_id, evt, modes={"kiosk"}
@@ -174,7 +236,7 @@ def _checkin_participant(
     if checked_in_at is None:
         return refuse("Already checked in")
 
-    emit_attendance(
+    attributes = emit_attendance(
         event_id,
         participant_id,
         participant_title,
@@ -188,16 +250,26 @@ def _checkin_participant(
         detail=schema.rest.CheckinSuccessDetail(
             title=participant_title,
             name=participant_name,
+            attributes=attributes,
         ),
     )
 
 
 def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinResponse:
     def scan_refuse(
-        reason: str, title: str | None = None, name: str | None = None
+        reason: str,
+        title: str | None = None,
+        name: str | None = None,
+        participant_id: uuid.UUID | None = None,
+        session: Session | None = None,
     ) -> schema.rest.CheckinResponse:
-        _emit_scan_refusal(event_id, reason, title, name)
-        return refuse(reason, title, name)
+        attributes = (
+            _kiosk_attributes(event_id, participant_id, session)
+            if participant_id is not None
+            else []
+        )
+        _emit_scan_refusal(event_id, reason, title, name, attributes)
+        return refuse(reason, title, name, attributes)
 
     with service.db.get_session() as session:
         event = (
@@ -249,12 +321,22 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
         )
         if already_checked_in:
             return scan_refuse(
-                "Already checked in.", participant.title, participant.name
+                "Already checked in.",
+                participant.title,
+                participant.name,
+                participant.id,
+                session=session,
             )
 
         inactive = _inactive_reason(participant.activated)
         if inactive is not None:
-            return scan_refuse(inactive, participant.title, participant.name)
+            return scan_refuse(
+                inactive,
+                participant.title,
+                participant.name,
+                participant.id,
+                session=session,
+            )
 
         is_test = 1 if event.mode == schema.enum.EventMode.TEST else 0
         participant_title = participant.title
@@ -263,9 +345,16 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
 
     checked_in_at = insert_attendance(event_id, participant_id, "scan", is_test)
     if checked_in_at is None:
-        return scan_refuse("Already checked in.", participant_title, participant_name)
+        # The scan session above is closed here; attributes open their own.
+        return scan_refuse(
+            "Already checked in.",
+            participant_title,
+            participant_name,
+            participant_id,
+            session=None,
+        )
 
-    emit_attendance(
+    attributes = emit_attendance(
         event_id,
         participant_id,
         participant_title,
@@ -279,6 +368,7 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
         detail=schema.rest.CheckinSuccessDetail(
             title=participant_title,
             name=participant_name,
+            attributes=attributes,
         ),
     )
 
@@ -392,7 +482,7 @@ def checkin_manual(
     if checked_in_at is None:
         return refuse("Participant is already checked in")
 
-    emit_attendance(
+    attributes = emit_attendance(
         event_id,
         participant_id,
         info.participant_title,
@@ -406,6 +496,7 @@ def checkin_manual(
         detail=schema.rest.CheckinSuccessDetail(
             title=info.participant_title,
             name=info.participant_name,
+            attributes=attributes,
         ),
     )
 

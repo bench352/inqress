@@ -77,6 +77,7 @@ class AttendanceNotificationData(schema.rest.RestModel):
     name: str
     check_in_method: str
     check_in_at: str
+    attributes: list[schema.rest.CheckinAttribute] = []
 
 
 class AttendanceClearedData(schema.rest.RestModel):
@@ -100,6 +101,7 @@ class ScanRefusalData(schema.rest.RestModel):
     reason: str
     title: str | None = None
     name: str | None = None
+    attributes: list[schema.rest.CheckinAttribute] = []
 
 
 class GenerateTicketQrProgressData(schema.rest.RestModel):
