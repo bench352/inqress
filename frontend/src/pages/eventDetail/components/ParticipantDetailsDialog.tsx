@@ -375,12 +375,17 @@ export default function ParticipantDetailsDialog({
                   key={attribute.id}
                   direction="row"
                   spacing={1}
-                  sx={{ alignItems: "center" }}
+                  sx={{ alignItems: "flex-start", minWidth: 0 }}
                 >
                   <Typography variant="body1" color="text.secondary">
                     {attribute.name}
                   </Typography>
-                  <Typography variant="body1">{attribute.value}</Typography>
+                  <Typography
+                    variant="body1"
+                    sx={{ minWidth: 0, overflowWrap: "anywhere" }}
+                  >
+                    {attribute.value}
+                  </Typography>
                 </Stack>
               ))}
             </Stack>

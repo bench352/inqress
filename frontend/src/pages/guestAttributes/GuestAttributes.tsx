@@ -177,6 +177,7 @@ function AttributesForm({
   const [focusTicket, setFocusTicket] = useState(0);
   const pendingFocusRef = useRef<string | "add" | null>(null);
   const dialogFocusRef = useRef<string | "add" | null>(null);
+  const focusedKeyRef = useRef<string | null>(null);
   const inputRefs = useRef(new Map<string, HTMLInputElement>());
   const actionsRefs = useRef(new Map<string, HTMLButtonElement>());
   const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -213,6 +214,16 @@ function AttributesForm({
       target === "add" ? addButtonRef.current : actionsRefs.current.get(target);
     node?.focus();
   }, [focusTicket]);
+
+  useEffect(() => {
+    const key = focusedKeyRef.current;
+    if (key) inputRefs.current.get(key)?.focus();
+  }, [compact]);
+
+  const handleNameFocusChange = (key: string, focused: boolean) => {
+    if (focused) focusedKeyRef.current = key;
+    else if (focusedKeyRef.current === key) focusedKeyRef.current = null;
+  };
 
   const focusAfter = (target: string | "add") => {
     pendingFocusRef.current = target;
@@ -387,6 +398,7 @@ function AttributesForm({
       checkinLocked={!row.showAtCheckin && checkinCount >= MARK_CAP}
       onRename={rename}
       onTrimName={trimName}
+      onNameFocusChange={handleNameFocusChange}
       onToggle={toggle}
       onMove={move}
       onOpenMenu={(anchor) => setMenu({ anchor, key: row.key })}
@@ -576,6 +588,7 @@ function AttributeRow({
   checkinLocked,
   onRename,
   onTrimName,
+  onNameFocusChange,
   onToggle,
   onMove,
   onOpenMenu,
@@ -593,6 +606,7 @@ function AttributeRow({
   checkinLocked: boolean;
   onRename: (key: string, name: string) => void;
   onTrimName: (key: string) => void;
+  onNameFocusChange: (key: string, focused: boolean) => void;
   onToggle: (
     key: string,
     field: "showOnTicket" | "showAtCheckin" | "askOnWalkIn",
@@ -635,7 +649,11 @@ function AttributeRow({
       helperText={error}
       inputRef={setInputRef}
       onChange={(event) => onRename(row.key, event.target.value)}
-      onBlur={() => onTrimName(row.key)}
+      onFocus={() => onNameFocusChange(row.key, true)}
+      onBlur={() => {
+        onNameFocusChange(row.key, false);
+        onTrimName(row.key);
+      }}
       onKeyDown={(event) => {
         if (event.key !== "Enter") return;
         event.preventDefault();

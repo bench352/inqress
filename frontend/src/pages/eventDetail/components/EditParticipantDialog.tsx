@@ -153,7 +153,7 @@ export default function EditParticipantDialog({
             <TextField
               key={attribute.id}
               label={attribute.name}
-              value={attributeValues[attribute.id] ?? ""}
+              value={attributeValues[attribute.id] ?? attribute.value}
               onChange={(e) =>
                 setAttributeValues((current) => ({
                   ...current,
