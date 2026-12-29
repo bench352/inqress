@@ -80,11 +80,33 @@
   gap: 6px;
 }
 
+.fact {
+  width: 100%;
+  max-width: 1296px;
+  min-width: 0;
+  font-family: "RobotoCondensed";
+  font-size: 40px;
+  line-height: 40px;
+  font-weight: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v + .fact {
+  margin-top: 14px;
+}
+
 .k {
   font-family: "RobotoCondensedBold";
   font-size: 40px;
   line-height: 1.2;
   font-weight: normal;
+}
+
+.fact .k {
+  line-height: 40px;
+  text-transform: uppercase;
 }
 
 .v {

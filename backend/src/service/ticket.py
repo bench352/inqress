@@ -1,5 +1,6 @@
 import config
 import datetime
+import html
 import io
 import json
 import logging
@@ -19,6 +20,7 @@ import qrcode
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 from weasyprint import HTML  # type: ignore[import-untyped]
 from weasyprint.text.fonts import FontConfiguration  # type: ignore[import-untyped]
 
@@ -324,6 +326,44 @@ def _load_ticket_css() -> str:
     return css
 
 
+def _ticket_facts_html(
+    session: Session,
+    event_id: uuid.UUID,
+    participant_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, str]:
+    if not participant_ids:
+        return {}
+    rows = session.execute(
+        select(
+            schema.orm.ParticipantAttribute.participant_id,
+            schema.orm.EventAttribute.name,
+            schema.orm.ParticipantAttribute.value,
+        )
+        .join(
+            schema.orm.EventAttribute,
+            schema.orm.EventAttribute.id
+            == schema.orm.ParticipantAttribute.attribute_id,
+        )
+        .where(
+            schema.orm.EventAttribute.event_id == event_id,
+            schema.orm.EventAttribute.show_on_ticket.is_(True),
+            schema.orm.ParticipantAttribute.value != "",
+            schema.orm.ParticipantAttribute.participant_id.in_(participant_ids),
+        )
+        .order_by(schema.orm.EventAttribute.position)
+    ).all()
+    fragments: dict[uuid.UUID, list[str]] = {}
+    for participant_id, name, value in rows:
+        shown = value if value.strip() else "-"
+        fragments.setdefault(participant_id, []).append(
+            f'<div class="fact"><span class="k">{html.escape(name)}</span> '
+            f"{html.escape(shown)}</div>"
+        )
+    return {
+        participant_id: "".join(parts) for participant_id, parts in fragments.items()
+    }
+
+
 def _render_ticket_image(
     event_name: str,
     event_date: str,
@@ -332,6 +372,7 @@ def _render_ticket_image(
     participant_title: str | None,
     ticket_token: str,
     organization_name: str,
+    ticket_facts_html: str,
 ) -> io.BytesIO:
     # @font-face rules reach FontConfiguration only when the CSS sits inside the
     # document; a standalone CSS() object is parsed before the fonts register.
@@ -373,7 +414,9 @@ def _render_ticket_image(
                 "eventName": event_name,
                 "fullName": display_name,
                 "eventDate": event_date,
+                "ticketFacts": ticket_facts_html,
             },
+            raw=frozenset({"ticketFacts"}),
         )
 
         # PNG has no writer in WeasyPrint, so the page is rasterised instead.
@@ -431,6 +474,7 @@ def generate_single_ticket_image(
         p_id, p_name, p_title, p_token = participant
         if not p_token:
             raise ValueError("Participant has no ticket token")
+        ticket_facts_html = _ticket_facts_html(session, event_id, [p_id]).get(p_id, "")
 
     cfg = config.get_config()
     organization_name = cfg.app.organization_name or ""
@@ -444,6 +488,7 @@ def generate_single_ticket_image(
         p_title,
         p_token,
         organization_name,
+        ticket_facts_html=ticket_facts_html,
     )
 
     return img_bytes, safe_name
@@ -528,6 +573,9 @@ def _export_zip_task(event_id: uuid.UUID) -> None:
                 schema.orm.Participant.ticket_token,
             ).where(schema.orm.Participant.event_id == event_id)
         ).all()
+        html_by_participant = _ticket_facts_html(
+            session, event_id, [row[0] for row in participant_rows]
+        )
 
     cfg = config.get_config()
     organization_name = cfg.app.organization_name or ""
@@ -603,6 +651,7 @@ def _export_zip_task(event_id: uuid.UUID) -> None:
                         participant_title,
                         ticket_token,
                         organization_name,
+                        ticket_facts_html=html_by_participant.get(participant_id, ""),
                     )
                     filename = f"{service.filenames.safe_name(participant_name)} - {participant_id}.png"
                     # Stream the PNG into the archive: no second copy in memory.

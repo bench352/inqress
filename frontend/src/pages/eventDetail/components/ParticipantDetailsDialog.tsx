@@ -10,6 +10,7 @@ import {
   DialogContentText,
   DialogTitle,
   Divider,
+  Grid,
   IconButton,
   List,
   ListItemButton,
@@ -370,25 +371,36 @@ export default function ParticipantDetailsDialog({
                   </Typography>
                 </Stack>
               ))}
-              {participant.attributes.map((attribute) => (
-                <Stack
-                  key={attribute.id}
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: "flex-start", minWidth: 0 }}
-                >
-                  <Typography variant="body1" color="text.secondary">
-                    {attribute.name}
-                  </Typography>
-                  <Typography
-                    variant="body1"
-                    sx={{ minWidth: 0, overflowWrap: "anywhere" }}
-                  >
-                    {attribute.value}
-                  </Typography>
-                </Stack>
-              ))}
             </Stack>
+            {participant.attributes.length > 0 && (
+              <>
+                <Divider sx={{ my: 1.5 }} />
+                <Grid component="dl" container spacing={1.5} sx={{ m: 0 }}>
+                  {participant.attributes.map((attribute) => {
+                    const empty = attribute.value.trim() === "";
+                    return (
+                      <Grid key={attribute.id} size={{ xs: 12, sm: 6 }}>
+                        <Typography
+                          component="dt"
+                          variant="caption"
+                          color="text.secondary"
+                        >
+                          {attribute.name}
+                        </Typography>
+                        <Typography
+                          component="dd"
+                          variant="body1"
+                          color={empty ? "text.secondary" : undefined}
+                          sx={{ m: 0, overflowWrap: "anywhere" }}
+                        >
+                          {empty ? "-" : attribute.value}
+                        </Typography>
+                      </Grid>
+                    );
+                  })}
+                </Grid>
+              </>
+            )}
           </Stack>
           {participant.managedBy && (
             <Alert
