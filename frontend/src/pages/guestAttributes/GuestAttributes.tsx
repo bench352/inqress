@@ -606,7 +606,7 @@ function AttributeRow({
           : undefined
       }
     >
-      <TableCell sx={{ px: 0.5 }}>
+      <TableCell sx={{ pl: 0.5, pr: 1.25 }}>
         <TextField
           value={row.name}
           placeholder="Name"
