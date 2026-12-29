@@ -51,7 +51,7 @@ Key: an arrow is a write or a read. SQLite holds the definition and each guest v
 
 Settled screens are in [assets/mockups.html](assets/mockups.html).
 
-Event settings gains a Guest attributes row beside Data sources. The page is a table. A key above the table names the walk-in, ticket, and check-in icons. Each row is a name, three toggle buttons, a drag grip, and a menu with Move up, Move down, and Remove. Ask on walk-in starts off and has no count cap. Add is the last row. Remove asks before it deletes stored values.
+Event settings gains a Guest attributes row beside Data sources. A key above the list names the walk-in, ticket, and check-in icons. From `sm` up the page is a one-line table. On a phone each attribute stacks: the name uses the full width, then the three toggles sit at the left and the drag grip and menu at the right. Ask on walk-in starts off and has no count cap. Add is the last item. Remove asks before it deletes stored values.
 
 The edit dialog keeps today's fields. A locked attribute is disabled, with the source name. An unmapped attribute stays editable on that same form. Save still succeeds when only an unlocked attribute changed. The public walk-in signup form shows only attributes marked Ask on walk-in as optional fields under email. The walk-in approval dialog shows asked attribute values as read-only text and every unasked attribute as an optional field. Approve saves those fields before admitting.
 
