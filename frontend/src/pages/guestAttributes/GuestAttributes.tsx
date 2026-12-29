@@ -535,7 +535,13 @@ function AttributesForm({
   );
 }
 
-const markCellSx = { width: "1%", whiteSpace: "nowrap", px: 0.5 } as const;
+const markCellSx = {
+  width: "1%",
+  minWidth: 60,
+  whiteSpace: "nowrap",
+  px: 0.5,
+  textAlign: "center",
+} as const;
 const iconCellSx = { width: "1%", whiteSpace: "nowrap", px: 0.5 } as const;
 
 function AttributeRow({
