@@ -98,6 +98,10 @@
   text-transform: uppercase;
 }
 
+.v + .fact {
+  margin-top: 14px;
+}
+
 .k {
   font-family: "RobotoCondensedBold";
   font-size: 40px;
