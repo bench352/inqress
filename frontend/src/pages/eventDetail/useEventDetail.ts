@@ -25,6 +25,12 @@ export interface ParticipantItem {
     name: string;
     overwritesDetails: boolean;
   } | null;
+  attributes: {
+    id: string;
+    name: string;
+    value: string;
+    locked: boolean;
+  }[];
 }
 
 export interface EventPutPayload {

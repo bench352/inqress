@@ -134,6 +134,7 @@ class ParticipantPut(RestModel):
     name: str
     email: str | None = None
     raw_phone: str | None = None
+    attributes: list[AttributeWrite] = []
 
 
 class ParticipantActivatedUpdate(RestModel):
@@ -400,11 +401,18 @@ class WalkInSignupRequest(RestModel):
     name: str = pydantic.Field(max_length=200)
     phone: str | None = pydantic.Field(default=None, max_length=32)
     email: str | None = pydantic.Field(default=None, max_length=320)
+    attributes: list[AttributeWrite] = []
+
+
+class WalkInFormAttribute(RestModel):
+    id: uuid.UUID
+    name: str
 
 
 class WalkInFormResponse(RestModel):
     event_name: str
     open: bool
+    attributes: list[WalkInFormAttribute] = []
 
 
 class WalkInCodeResponse(RestModel):

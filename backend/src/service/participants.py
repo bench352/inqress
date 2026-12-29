@@ -424,10 +424,31 @@ def update_participant(
             and _managed_by(source).overwrites_details
             and not current.detached
         ):
-            raise service.errors.Conflict(
-                f"Managed by data source {source.name}. "
-                "Detach the participant to edit it."
+            identity_unchanged = (
+                (payload.title or None) == (current.title or None)
+                and payload.name == current.name
+                and (payload.email or None) == (current.email or None)
+                and (payload.raw_phone or None) == (current.raw_phone or None)
             )
+            locked_changed = False
+            if identity_unchanged:
+                stored = {
+                    value.id: value
+                    for value in service.attributes.values_for(
+                        session, [current.id]
+                    ).get(current.id, [])
+                }
+                locked_changed = any(
+                    stored.get(attribute.id) is not None
+                    and stored[attribute.id].locked
+                    and attribute.value != stored[attribute.id].value
+                    for attribute in payload.attributes
+                )
+            if not identity_unchanged or locked_changed:
+                raise service.errors.Conflict(
+                    f"Managed by data source {source.name}. "
+                    "Detach the participant to edit it."
+                )
         result = session.execute(
             update(schema.orm.Participant)
             .where(
@@ -444,11 +465,15 @@ def update_participant(
             .returning(schema.orm.Participant)
         )
         row = result.scalars().first()
-        return (
-            _to_single_response(session, row, _managed_source(session, row))
-            if row
-            else None
+        if row is None:
+            return None
+        service.attributes.write_mapped(
+            session,
+            event_id,
+            participant_id,
+            [(attribute.id, attribute.value) for attribute in payload.attributes],
         )
+        return _to_single_response(session, row, _managed_source(session, row))
 
 
 def notify_participant_changed(
