@@ -54,7 +54,10 @@ def get_form(event_id: uuid.UUID) -> schema.rest.WalkInFormResponse:
                 schema.orm.EventAttribute.id,
                 schema.orm.EventAttribute.name,
             )
-            .where(schema.orm.EventAttribute.event_id == event_id)
+            .where(
+                schema.orm.EventAttribute.event_id == event_id,
+                schema.orm.EventAttribute.ask_on_walk_in.is_(True),
+            )
             .order_by(schema.orm.EventAttribute.position)
         ).all()
         return schema.rest.WalkInFormResponse(
@@ -152,6 +155,14 @@ def create_signup(
         # shortcut: two submits of the same email in one moment can both insert, upgrade with a unique index if that shows up
         if _duplicate(session, event_id, email, raw_phone, phone_info):
             raise service.errors.Conflict("Please ask reception for help.")
+        asked_ids = set(
+            session.execute(
+                select(schema.orm.EventAttribute.id).where(
+                    schema.orm.EventAttribute.event_id == event_id,
+                    schema.orm.EventAttribute.ask_on_walk_in.is_(True),
+                )
+            ).scalars()
+        )
 
         country_code, phone = phone_info if phone_info else (None, None)
         participant_id = uuid.uuid4()
@@ -183,7 +194,11 @@ def create_signup(
             session,
             event_id,
             participant_id,
-            [(attribute.id, attribute.value) for attribute in payload.attributes],
+            [
+                (attribute.id, attribute.value)
+                for attribute in payload.attributes
+                if attribute.id in asked_ids
+            ],
         )
 
     service.event_stream.event_stream_manager.send(

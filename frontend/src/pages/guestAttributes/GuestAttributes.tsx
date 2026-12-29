@@ -21,6 +21,7 @@ import {
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
@@ -66,6 +67,7 @@ interface Row {
   name: string;
   showOnTicket: boolean;
   showAtCheckin: boolean;
+  askOnWalkIn: boolean;
 }
 
 function toRow(item: AttributeDefinition): Row {
@@ -75,6 +77,7 @@ function toRow(item: AttributeDefinition): Row {
     name: item.name,
     showOnTicket: item.showOnTicket,
     showAtCheckin: item.showAtCheckin,
+    askOnWalkIn: item.askOnWalkIn,
   };
 }
 
@@ -85,6 +88,7 @@ function toPayload(rows: Row[]): AttributeDefinition[] {
     position,
     showOnTicket: row.showOnTicket,
     showAtCheckin: row.showAtCheckin,
+    askOnWalkIn: row.askOnWalkIn,
   }));
 }
 
@@ -144,7 +148,8 @@ export default function GuestAttributes() {
       </SectionHeading>
       <Typography variant="body2" color="textSecondary">
         Additional information to be saved alongside guest registration. Can be
-        optionally presented on guest's ticket or during check in.
+        optionally asked on the walk-in form, presented on guest's ticket, or
+        during check in.
       </Typography>
       <AttributesForm
         eventId={eventId}
@@ -243,11 +248,15 @@ function AttributesForm({
       ),
     );
 
-  const toggle = (key: string, field: "showOnTicket" | "showAtCheckin") => {
+  const toggle = (
+    key: string,
+    field: "showOnTicket" | "showAtCheckin" | "askOnWalkIn",
+  ) => {
     setRows((previous) => {
       const row = previous.find((item) => item.key === key);
       if (!row) return previous;
       if (
+        field !== "askOnWalkIn" &&
         !row[field] &&
         previous.filter((item) => item[field]).length >= MARK_CAP
       ) {
@@ -286,6 +295,7 @@ function AttributesForm({
         name: "",
         showOnTicket: false,
         showAtCheckin: false,
+        askOnWalkIn: false,
       },
     ]);
   };
@@ -363,7 +373,15 @@ function AttributesForm({
 
   return (
     <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate>
-      <Stack direction="row" spacing={2} sx={{ color: "text.secondary" }}>
+      <Stack
+        direction="row"
+        spacing={2}
+        sx={{ color: "text.secondary", flexWrap: "wrap" }}
+      >
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+          <AssignmentOutlinedIcon fontSize="small" />
+          <Typography variant="body2">Ask on walk-in</Typography>
+        </Stack>
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           <ConfirmationNumberOutlinedIcon fontSize="small" />
           <Typography variant="body2">
@@ -396,6 +414,7 @@ function AttributesForm({
           <TableHead>
             <TableRow>
               <TableCell>Attribute</TableCell>
+              <TableCell sx={markCellSx}>Walk-in</TableCell>
               <TableCell sx={markCellSx}>Ticket</TableCell>
               <TableCell sx={markCellSx}>Check-in</TableCell>
               <TableCell sx={iconCellSx} />
@@ -435,7 +454,7 @@ function AttributesForm({
               ))}
             </SortableContext>
             <TableRow>
-              <TableCell colSpan={5} sx={{ px: 0 }}>
+              <TableCell colSpan={6} sx={{ px: 0 }}>
                 <Button
                   ref={addButtonRef}
                   startIcon={<AddIcon />}
@@ -544,7 +563,10 @@ function AttributeRow({
   checkinLocked: boolean;
   onRename: (key: string, name: string) => void;
   onTrimName: (key: string) => void;
-  onToggle: (key: string, field: "showOnTicket" | "showAtCheckin") => void;
+  onToggle: (
+    key: string,
+    field: "showOnTicket" | "showAtCheckin" | "askOnWalkIn",
+  ) => void;
   onMove: (key: string, delta: number) => void;
   onOpenMenu: (anchor: HTMLElement) => void;
   setInputRef: (node: HTMLInputElement | null) => void;
@@ -600,6 +622,20 @@ function AttributeRow({
             htmlInput: { maxLength: 40, "aria-label": "Attribute name" },
           }}
         />
+      </TableCell>
+      <TableCell sx={markCellSx}>
+        <ToggleButton
+          value="walkin"
+          size="small"
+          selected={row.askOnWalkIn}
+          color="primary"
+          disabled={disabled}
+          aria-label={`${name} ${row.askOnWalkIn ? "asked" : "not asked"} on the walk-in form`}
+          onChange={() => onToggle(row.key, "askOnWalkIn")}
+          sx={toggleSx}
+        >
+          <AssignmentOutlinedIcon />
+        </ToggleButton>
       </TableCell>
       <TableCell sx={markCellSx}>
         <ToggleButton

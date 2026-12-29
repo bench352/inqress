@@ -1,4 +1,5 @@
-import { Box, Button, Chip, Stack, Typography } from "@mui/material";
+import { useState } from "react";
+import { Box, Button, Chip, Stack, TextField, Typography } from "@mui/material";
 import EmailIcon from "@mui/icons-material/Email";
 import PhoneIcon from "@mui/icons-material/Phone";
 import VerifiedIcon from "@mui/icons-material/Verified";
@@ -22,10 +23,37 @@ export default function WalkInAdmitDialog({
   const api = useApi();
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
+  const askedAttributes = participant.attributes.filter(
+    (attribute) => attribute.askOnWalkIn && attribute.value,
+  );
+  const leftoverAttributes = participant.attributes.filter(
+    (attribute) => !attribute.askOnWalkIn,
+  );
+  const [leftoverValues, setLeftoverValues] = useState<Record<string, string>>(
+    () =>
+      Object.fromEntries(
+        leftoverAttributes.map((attribute) => [attribute.id, attribute.value]),
+      ),
+  );
 
   const mutation = useMutation({
-    mutationFn: (action: "admit" | "dismiss") =>
-      api.post(`/api/events/${eventId}/walkIn/${participant.id}/${action}`),
+    mutationFn: async (action: "admit" | "dismiss") => {
+      if (action === "admit" && leftoverAttributes.length > 0) {
+        await api.put(`/api/events/${eventId}/participants/${participant.id}`, {
+          title: participant.title,
+          name: participant.name,
+          email: participant.email,
+          rawPhone: participant.rawPhone,
+          attributes: leftoverAttributes.map((attribute) => ({
+            id: attribute.id,
+            value: leftoverValues[attribute.id] ?? "",
+          })),
+        });
+      }
+      return api.post(
+        `/api/events/${eventId}/walkIn/${participant.id}/${action}`,
+      );
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["participants", eventId] });
       onClose();
@@ -89,8 +117,46 @@ export default function WalkInAdmitDialog({
                 {phone}
               </Typography>
             </Stack>
+            {askedAttributes.map((attribute) => (
+              <Stack
+                key={attribute.id}
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: "center" }}
+              >
+                <Typography variant="body1" color="text.secondary">
+                  {attribute.name}
+                </Typography>
+                <Typography variant="body1">{attribute.value}</Typography>
+              </Stack>
+            ))}
           </Stack>
         </Stack>
+
+        {leftoverAttributes.length > 0 && (
+          <Stack spacing={2}>
+            {leftoverAttributes.map((attribute) => (
+              <TextField
+                key={attribute.id}
+                label={attribute.name}
+                value={leftoverValues[attribute.id] ?? ""}
+                onChange={(e) =>
+                  setLeftoverValues((current) => ({
+                    ...current,
+                    [attribute.id]: e.target.value,
+                  }))
+                }
+                fullWidth
+                disabled={busy || attribute.locked}
+                placeholder="Optional"
+                slotProps={{
+                  inputLabel: { shrink: true },
+                  htmlInput: { maxLength: 200 },
+                }}
+              />
+            ))}
+          </Stack>
+        )}
 
         <Box
           sx={{

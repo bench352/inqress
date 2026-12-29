@@ -30,6 +30,7 @@ export interface ParticipantItem {
     name: string;
     value: string;
     locked: boolean;
+    askOnWalkIn: boolean;
   }[];
 }
 

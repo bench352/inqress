@@ -34,15 +34,15 @@
   <main>
     <section class="phone">
       <h2>Guest attributes</h2>
-      <p class="key"><span>Ticket icon: On the ticket</span><span>Person icon: At check-in</span></p>
-      <p class="note">4 of 4 show at check-in. Definitions have no count cap.</p>
+      <p class="key"><span>Form icon: Ask on walk-in</span><span>Ticket icon: On the ticket</span><span>Person icon: At check-in</span></p>
+      <p class="note">Ask on walk-in starts off and has no count cap. 4 of 4 show at check-in.</p>
       <table>
-        <tr><th>Attribute</th><th>Ticket</th><th>Door</th></tr>
-        <tr><td>Club</td><td><button class="off" type="button" aria-pressed="false" aria-label="Club hidden on the ticket">T</button></td><td><button class="on" type="button" aria-pressed="true" aria-label="Club shown at check-in">D</button></td></tr>
-        <tr><td>Area</td><td><button class="on" type="button" aria-pressed="true">T</button></td><td><button class="on" type="button" aria-pressed="true">D</button></td></tr>
-        <tr><td>Table</td><td><button class="off" type="button" aria-pressed="false">T</button></td><td><button class="on" type="button" aria-pressed="true">D</button></td></tr>
-        <tr><td>Seat</td><td><button class="off" type="button" aria-pressed="false">T</button></td><td><button class="on" type="button" aria-pressed="true">D</button></td></tr>
-        <tr><td>Meal</td><td><button class="on" type="button" aria-pressed="true">T</button></td><td><button class="off" type="button" disabled aria-label="4 already show at check-in">D</button></td></tr>
+        <tr><th>Attribute</th><th>Walk-in</th><th>Ticket</th><th>Door</th></tr>
+        <tr><td>Club</td><td><button class="on" type="button" aria-pressed="true" aria-label="Club asked on walk-in">W</button></td><td><button class="off" type="button" aria-pressed="false" aria-label="Club hidden on the ticket">T</button></td><td><button class="on" type="button" aria-pressed="true" aria-label="Club shown at check-in">D</button></td></tr>
+        <tr><td>Area</td><td><button class="off" type="button" aria-pressed="false" aria-label="Area not asked on walk-in">W</button></td><td><button class="on" type="button" aria-pressed="true">T</button></td><td><button class="on" type="button" aria-pressed="true">D</button></td></tr>
+        <tr><td>Table</td><td><button class="off" type="button" aria-pressed="false" aria-label="Table not asked on walk-in">W</button></td><td><button class="off" type="button" aria-pressed="false">T</button></td><td><button class="on" type="button" aria-pressed="true">D</button></td></tr>
+        <tr><td>Seat</td><td><button class="off" type="button" aria-pressed="false" aria-label="Seat not asked on walk-in">W</button></td><td><button class="off" type="button" aria-pressed="false">T</button></td><td><button class="on" type="button" aria-pressed="true">D</button></td></tr>
+        <tr><td>Meal</td><td><button class="on" type="button" aria-pressed="true" aria-label="Meal asked on walk-in">W</button></td><td><button class="on" type="button" aria-pressed="true">T</button></td><td><button class="off" type="button" disabled aria-label="4 already show at check-in">D</button></td></tr>
       </table>
       <p>Add an attribute is the last row. The grip drags. The menu has Move up, Move down, and Remove.</p>
     </section>
@@ -57,6 +57,24 @@
       <p>Table</p>
       <div class="open">12</div>
       <p class="note">Not in the sheet.</p>
+    </section>
+    <section class="phone">
+      <h2>Walk-in signup</h2>
+      <p>Name</p>
+      <div class="open">Ada Lovelace</div>
+      <p>Email</p>
+      <div class="open">ada@example.com</div>
+      <p>Club</p>
+      <div class="open">North</div>
+      <p class="note">Table is not asked. Ask on walk-in is off.</p>
+    </section>
+    <section class="phone">
+      <h2>Walk-in approval</h2>
+      <p>Ada Lovelace</p>
+      <p><span style="color:#757575">Club</span> North</p>
+      <p>Table</p>
+      <div class="open"></div>
+      <p class="note">Approve saves Table, then admits.</p>
     </section>
     <section class="scanner">
       <h2>Check-in successful</h2>
