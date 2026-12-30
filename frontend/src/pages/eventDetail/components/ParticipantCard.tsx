@@ -12,20 +12,28 @@ import EmailIcon from "@mui/icons-material/Email";
 import PhoneIcon from "@mui/icons-material/Phone";
 import SyncLockIcon from "@mui/icons-material/SyncLock";
 import SyncDisabledIcon from "@mui/icons-material/SyncDisabled";
-import type { ParticipantItem } from "../useEventDetail";
+import { findSessionCheckIn, type ParticipantItem } from "../useEventDetail";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import dayjs from "dayjs";
 import { maskEmail, maskPhone } from "@/utils/masking";
 
 interface Props {
   participant: ParticipantItem;
+  activeSessionId?: string | null;
+  attended?: boolean;
   onOpen: (participantId: string) => void;
 }
 
 export const ParticipantCard = memo(function ParticipantCard({
   participant,
+  activeSessionId,
+  attended,
   onOpen,
 }: Props) {
+  const checkedInAt =
+    attended && activeSessionId
+      ? findSessionCheckIn(participant, activeSessionId)
+      : null;
   return (
     <Card
       variant="outlined"
@@ -95,7 +103,7 @@ export const ParticipantCard = memo(function ParticipantCard({
             </Stack>
           </Stack>
         </Box>
-        {participant.checkedInAt && (
+        {checkedInAt && (
           <>
             <Divider />
             <Stack
@@ -109,9 +117,11 @@ export const ParticipantCard = memo(function ParticipantCard({
               }}
             >
               <CheckCircleIcon fontSize="small" color="success" />
-              <Typography variant="body1" color="success">
-                {dayjs(participant.checkedInAt).format("MMM D, YYYY h:mm A")}
-              </Typography>
+              <Stack spacing={0}>
+                <Typography variant="body1" color="success">
+                  {dayjs(checkedInAt).format("MMM D, YYYY h:mm A")}
+                </Typography>
+              </Stack>
             </Stack>
           </>
         )}

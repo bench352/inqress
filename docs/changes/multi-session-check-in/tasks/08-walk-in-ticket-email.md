@@ -33,5 +33,5 @@ Acceptance, one per Deliverable:
 - Open the guest dialog → an empty session shows `-`, and Mark attended on that row records a time.
 - Open an event that existed before this change → it has one Admission session, and its prior check-in is attached.
 - Two sessions on different dates → events home shows the date range with `2 sessions` on the next line. A one-session event has no count line.
-- Open the walk-in form, submit a signup, then reach the kiosk wait screen and approval dialog → each shows the active session name and date.
+- Open the walk-in form, submit a signup, then reach the kiosk wait screen and approval dialog → the form and wait screen show the active session name and date.
 - Submit the walk-in form, enter the code at the kiosk, and approve → the guest receives the ticket email and scans that ticket at the next session.

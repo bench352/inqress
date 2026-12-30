@@ -5,6 +5,7 @@ export const queryKeys = {
   events: ["events"] as const,
   event: (eventId: string) => ["event", eventId] as const,
   participants: (eventId: string) => ["participants", eventId] as const,
+  sessions: (eventId: string) => ["sessions", eventId] as const,
   dataSources: (eventId: string) => ["dataSources", eventId] as const,
   attributes: (eventId: string) => ["attributes", eventId] as const,
 };
@@ -13,6 +14,17 @@ export interface EventPayload {
   name: string;
   description: string;
   date: string;
+}
+
+export interface EventSession {
+  id: string;
+  name: string;
+  date: string;
+}
+
+export interface EventSessionList {
+  sessions: EventSession[];
+  activeSessionId: string;
 }
 
 export function listEvents(api: ApiClient): Promise<EventItem[]> {
@@ -51,6 +63,21 @@ export function deleteEvent(
   eventId: string,
 ): Promise<EventItem> {
   return api.del(`/api/events/${eventId}`);
+}
+
+export function getEventSessions(
+  api: ApiClient,
+  eventId: string,
+): Promise<EventSessionList> {
+  return api.get(`/api/events/${eventId}/sessions`);
+}
+
+export function setActiveEventSession(
+  api: ApiClient,
+  eventId: string,
+  sessionId: string,
+): Promise<EventSessionList> {
+  return api.put(`/api/events/${eventId}/sessions/active`, { sessionId });
 }
 
 export function getCompanionToken(

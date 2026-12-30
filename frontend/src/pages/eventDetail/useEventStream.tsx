@@ -9,6 +9,8 @@ import { useAuth } from "../../providers/useAuth";
 import type { DataSourceSyncState } from "../../providers/useDataSourceSync";
 import { summaryParts } from "../../domain/dataSources";
 import { useSseStream } from "../../hooks/useSseStream";
+import { queryKeys, type EventSessionList } from "@/api/events";
+import type { ParticipantItem } from "./useEventDetail";
 import { useTicketZipDownload } from "./useTicketZipDownload";
 
 export interface ProgressState {
@@ -42,6 +44,7 @@ interface SseErrorData {
 
 interface SseAttendanceData {
   participantId: string;
+  sessionId: string;
   title: string | null;
   name: string;
   checkInMethod: string;
@@ -50,6 +53,7 @@ interface SseAttendanceData {
 
 interface SseAttendanceClearedData {
   participantId: string;
+  sessionId: string;
 }
 
 interface SseWalkInWaitingData {
@@ -114,7 +118,12 @@ export function useEventStream(
     navigate,
   });
   useEffect(() => {
-    refs.current = { queryClient, enqueueSnackbar, closeSnackbar, navigate };
+    refs.current = {
+      queryClient,
+      enqueueSnackbar,
+      closeSnackbar,
+      navigate,
+    };
   });
 
   const [createParticipantProgress, setCreateParticipantProgress] =
@@ -157,6 +166,40 @@ export function useEventStream(
     refs.current.queryClient.invalidateQueries({
       queryKey: ["participants", eventId],
     });
+
+  const patchAttendance = (
+    participantId: string,
+    sessionId: string,
+    checkedInAt: string | null,
+  ) => {
+    const activeId = refs.current.queryClient.getQueryData<EventSessionList>(
+      queryKeys.sessions(eventId),
+    )?.activeSessionId;
+    refs.current.queryClient.setQueryData(
+      ["participants", eventId],
+      (old: ParticipantItem[] | undefined) => {
+        if (!old) return old;
+        return old.map((a) => {
+          if (a.id !== participantId) return a;
+          const sessions = a.sessions.map((s) =>
+            s.id === sessionId ? { ...s, checkedInAt } : s,
+          );
+          return {
+            ...a,
+            sessions,
+            checkedInAt:
+              activeId === undefined
+                ? a.checkedInAt
+                : (sessions.find((s) => s.id === activeId)?.checkedInAt ??
+                  null),
+          };
+        });
+      },
+    );
+    // The sessions query has not loaded yet, so the active session is unknown:
+    // refetch to reconcile instead of leaving the top-level field stale.
+    if (activeId === undefined) invalidateParticipants();
+  };
 
   function handleMessage(ev: SseRawEvent) {
     /** Icon-only action: the label stays as the tooltip and the accessible name. */
@@ -351,19 +394,7 @@ export function useEventStream(
     } else if (ev.eventType === "ATTENDANCE") {
       if (ev.type === "NOTIFICATION") {
         const data = ev.data as SseAttendanceData;
-        refs.current.queryClient.setQueryData(
-          ["participants", eventId],
-          (old: object[] | undefined) => {
-            if (!old) return old;
-            return (
-              old as Array<{ id: string; checkedInAt: string | null }>
-            ).map((a) =>
-              a.id === data.participantId
-                ? { ...a, checkedInAt: data.checkInAt }
-                : a,
-            );
-          },
-        );
+        patchAttendance(data.participantId, data.sessionId, data.checkInAt);
         refs.current.enqueueSnackbar(
           `${data.title ? data.title + " " : ""}${data.name} checked in`,
           { variant: "success" },
@@ -372,17 +403,7 @@ export function useEventStream(
     } else if (ev.eventType === "ATTENDANCE_CLEARED") {
       if (ev.type === "NOTIFICATION") {
         const data = ev.data as SseAttendanceClearedData;
-        refs.current.queryClient.setQueryData(
-          ["participants", eventId],
-          (old: object[] | undefined) => {
-            if (!old) return old;
-            return (
-              old as Array<{ id: string; checkedInAt: string | null }>
-            ).map((a) =>
-              a.id === data.participantId ? { ...a, checkedInAt: null } : a,
-            );
-          },
-        );
+        patchAttendance(data.participantId, data.sessionId, null);
       }
     }
   }

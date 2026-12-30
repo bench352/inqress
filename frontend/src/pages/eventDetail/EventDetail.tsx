@@ -15,17 +15,28 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import BlockIcon from "@mui/icons-material/Block";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import ClearIcon from "@mui/icons-material/Clear";
 import GroupIcon from "@mui/icons-material/Group";
 import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import PhonelinkIcon from "@mui/icons-material/Phonelink";
+import PlayCircleOutlineOutlinedIcon from "@mui/icons-material/PlayCircleOutlineOutlined";
+import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import SettingsIcon from "@mui/icons-material/Settings";
+import SyncAltIcon from "@mui/icons-material/SyncAlt";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
-import type { ParticipantItem } from "./useEventDetail";
+import {
+  findSessionCheckIn,
+  latestOtherSessionCheckIn,
+  type ParticipantItem,
+} from "./useEventDetail";
 import { useEventLayout } from "./useEventLayout";
 import type { EventSearch } from "./types";
 import AddParticipantsButton from "./components/AddParticipantsButton";
@@ -35,6 +46,7 @@ import AttendanceSummary from "./components/AttendanceSummary";
 import ImportResultDialog from "./components/ImportResultDialog";
 import ModeDialog from "./components/ModeDialog";
 import PairCompanionDialog from "./components/PairCompanionDialog";
+import SessionPickerDialog from "./components/SessionPickerDialog";
 import WalkInSection from "./components/WalkInSection";
 import WalkInAdmitDialog from "./components/WalkInAdmitDialog";
 import ParticipantGrid from "./components/ParticipantGrid";
@@ -58,6 +70,12 @@ export default function EventDetail() {
       participants,
       attended,
       isParticipantsLoading,
+      sessions,
+      activeSession,
+      isSessionsLoading,
+      sessionsError,
+      refetchSessions,
+      setActiveSession,
       updateMode,
       isUpdatingMode,
     },
@@ -77,8 +95,11 @@ export default function EventDetail() {
     },
   } = useEventLayout();
 
+  const theme = useTheme();
+  const isWide = useMediaQuery(theme.breakpoints.up("sm"));
   const [modeDialogOpen, setModeDialogOpen] = useState(false);
   const [pendingMode, setPendingMode] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [companionToken, setCompanionToken] = useState<string | null>(null);
   const [participantSearchQuery, setParticipantSearchQuery] = useState("");
   const debouncedParticipantSearchQuery = useDebounce(
@@ -205,6 +226,11 @@ export default function EventDetail() {
     }
   };
 
+  const handleSelectSession = (sessionId: string) => {
+    setPickerOpen(false);
+    if (sessionId !== activeSession?.id) setActiveSession(sessionId);
+  };
+
   const handleRotateToken = async () => {
     try {
       const t = await api.post<{ token: string }>(
@@ -229,9 +255,11 @@ export default function EventDetail() {
 
   const totalCount = participants.length;
   const attendedCount = attended.length;
+  const activeSessionId = activeSession?.id ?? null;
 
   const {
     attended: filteredAttended,
+    checkedOther: filteredCheckedOther,
     walkIns: filteredWalkIns,
     pending: filteredPending,
     notAttended: filteredNotAttended,
@@ -242,7 +270,7 @@ export default function EventDetail() {
     const query = debouncedParticipantSearchQuery.toLowerCase();
     const byName = (a: ParticipantItem, b: ParticipantItem) =>
       a.name.localeCompare(b.name);
-    const attended: ParticipantItem[] = [];
+    const checkedOther: ParticipantItem[] = [];
     const walkIns: ParticipantItem[] = [];
     const pending: ParticipantItem[] = [];
     const notAttended: ParticipantItem[] = [];
@@ -251,17 +279,24 @@ export default function EventDetail() {
     const deactivated: ParticipantItem[] = [];
     for (const p of participants) {
       if (!p.name.toLowerCase().includes(query)) continue;
-      if (p.checkedInAt != null) attended.push(p);
-      else if (p.walkInCode != null) walkIns.push(p);
+      if (activeSessionId && findSessionCheckIn(p, activeSessionId) != null) {
+        continue;
+      }
+      const otherCheckIn = activeSessionId
+        ? latestOtherSessionCheckIn(p, activeSessionId)
+        : null;
+      if (otherCheckIn?.checkedInAt) {
+        checkedOther.push(p);
+        continue;
+      }
+      if (p.walkInCode != null) walkIns.push(p);
       else if (p.activated == null) pending.push(p);
       else if (p.activated === false) deactivated.push(p);
       else if (!p.isTicketReady) ticketUndelivered.push(p);
       else if (!p.isTicketDelivered) notDelivered.push(p);
       else notAttended.push(p);
     }
-    attended.sort((a, b) =>
-      (b.checkedInAt ?? "").localeCompare(a.checkedInAt ?? ""),
-    );
+    checkedOther.sort(byName);
     walkIns.sort(byName);
     pending.sort(byName);
     notAttended.sort(byName);
@@ -269,7 +304,8 @@ export default function EventDetail() {
     ticketUndelivered.sort(byName);
     deactivated.sort(byName);
     return {
-      attended,
+      attended: attended.filter((p) => p.name.toLowerCase().includes(query)),
+      checkedOther,
       walkIns,
       pending,
       notAttended,
@@ -277,7 +313,12 @@ export default function EventDetail() {
       ticketUndelivered,
       deactivated,
     };
-  }, [participants, debouncedParticipantSearchQuery]);
+  }, [
+    participants,
+    attended,
+    activeSessionId,
+    debouncedParticipantSearchQuery,
+  ]);
 
   const undeliveredReadyCount = participants.filter(
     (a) =>
@@ -289,14 +330,12 @@ export default function EventDetail() {
   const pendingCount = participants.filter(
     (a) => a.activated == null && a.walkInCode == null,
   ).length;
-  const notReadyCount = participants.filter(
-    (a) => !a.isTicketReady && a.walkInCode == null,
-  ).length;
-  const notReadyIds = participants
-    .filter(
-      (a) => a.checkedInAt == null && !a.isTicketReady && a.walkInCode == null,
-    )
-    .map((a) => a.id);
+  const isTicketNotReady = (a: ParticipantItem) =>
+    !a.sessions.some((s) => s.checkedInAt != null) &&
+    !a.isTicketReady &&
+    a.walkInCode == null;
+  const notReadyCount = participants.filter(isTicketNotReady).length;
+  const notReadyIds = participants.filter(isTicketNotReady).map((a) => a.id);
 
   const hasActionsContent =
     filteredPending.length > 0 ||
@@ -308,12 +347,19 @@ export default function EventDetail() {
     !!exportTicketZipProgress?.inProgress ||
     !!ticketZipDownloadId;
 
-  if (eventError) {
+  if (eventError || sessionsError) {
     return (
       <Alert
         severity="error"
         action={
-          <Button color="inherit" size="small" onClick={() => refetchEvent()}>
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => {
+              refetchEvent();
+              refetchSessions();
+            }}
+          >
             Retry
           </Button>
         }
@@ -323,23 +369,81 @@ export default function EventDetail() {
     );
   }
 
-  if (isEventLoading || !event) {
+  if (isEventLoading || isSessionsLoading || !event || !activeSession) {
     return <LinearProgress />;
   }
 
-  const actionButtonWidth = { xs: "100%", sm: "auto" };
+  const actionButtons = isWide ? (
+    <>
+      <Button
+        variant="outlined"
+        startIcon={<PhonelinkIcon />}
+        onClick={() => go({ pair: true })}
+      >
+        Link companion
+      </Button>
+      <Button
+        variant="contained"
+        startIcon={<SettingsIcon />}
+        onClick={() =>
+          navigate({
+            to: "/admin/events/$eventId/settings",
+            params: { eventId },
+            search: {},
+          })
+        }
+      >
+        Settings
+      </Button>
+    </>
+  ) : (
+    <>
+      <IconButton
+        aria-label="Link companion"
+        onClick={() => go({ pair: true })}
+      >
+        <PhonelinkIcon />
+      </IconButton>
+      <IconButton
+        aria-label="Settings"
+        onClick={() =>
+          navigate({
+            to: "/admin/events/$eventId/settings",
+            params: { eventId },
+            search: {},
+          })
+        }
+      >
+        <SettingsIcon />
+      </IconButton>
+    </>
+  );
 
   return (
     <Stack spacing={2} sx={{ pb: 10 }}>
-      <Card variant="outlined">
+      <Card variant="outlined" sx={{ overflow: "hidden" }}>
         <Box sx={{ p: 2 }}>
           <Stack spacing={2}>
-            <Typography variant="h4" component="h1">
-              {event.name}
-            </Typography>
-            <Typography variant="body1">
-              {event.description || "(No description)"}
-            </Typography>
+            <Stack spacing={0.5}>
+              <Stack
+                direction="row"
+                spacing={2}
+                sx={{
+                  alignItems: "flex-start",
+                  justifyContent: "space-between",
+                }}
+              >
+                <Typography variant="h4" component="h1" sx={{ minWidth: 0 }}>
+                  {event.name}
+                </Typography>
+                <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+                  {actionButtons}
+                </Stack>
+              </Stack>
+              <Typography variant="body1">
+                {event.description || "(No description)"}
+              </Typography>
+            </Stack>
             <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
               <Chip
                 icon={<CalendarTodayIcon sx={{ pl: "4px" }} />}
@@ -352,62 +456,119 @@ export default function EventDetail() {
                 // variant="outlined"
               />
             </Stack>
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              spacing={2}
-              sx={{
-                justifyContent: "space-between",
-                alignItems: { xs: "stretch", sm: "center" },
-              }}
-            >
-              <Stack
-                direction="row"
-                spacing={1}
-                sx={{ alignItems: "center", flexWrap: "wrap" }}
-              >
-                <ToggleButtonGroup
-                  color="primary"
-                  exclusive
-                  value={event.mode}
-                  onChange={handleModeChange}
-                  disabled={isUpdatingMode}
-                  size="small"
-                >
-                  <ToggleButton value="disabled">Disabled</ToggleButton>
-                  <ToggleButton value="test">Test</ToggleButton>
-                  <ToggleButton value="live">Live</ToggleButton>
-                </ToggleButtonGroup>
-                <Typography variant="body1" color="textSecondary">
-                  Attendance mode
-                </Typography>
-              </Stack>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                <Button
-                  variant="outlined"
-                  startIcon={<PhonelinkIcon />}
-                  onClick={() => go({ pair: true })}
-                  sx={{ width: actionButtonWidth }}
-                >
-                  Link companion
-                </Button>
-                <Button
-                  variant="contained"
-                  startIcon={<SettingsIcon />}
-                  onClick={() =>
-                    navigate({
-                      to: "/admin/events/$eventId/settings",
-                      params: { eventId },
-                      search: {},
-                    })
-                  }
-                  sx={{ width: actionButtonWidth }}
-                >
-                  Settings
-                </Button>
-              </Stack>
-            </Stack>
           </Stack>
         </Box>
+        <Divider />
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          sx={{ alignItems: "stretch" }}
+          divider={
+            <>
+              <Divider
+                orientation="vertical"
+                flexItem
+                sx={{ display: { xs: "none", sm: "block" } }}
+              />
+              <Divider sx={{ display: { xs: "block", sm: "none" } }} />
+            </>
+          }
+        >
+          <Button
+            variant="text"
+            color="inherit"
+            onClick={() => setPickerOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={`Active session: ${activeSession.name} · ${activeSession.date}. Switch session.`}
+            sx={{
+              px: 2,
+              py: 1.5,
+              gap: 1.5,
+              justifyContent: "flex-start",
+              textAlign: "left",
+              textTransform: "none",
+              width: { xs: "100%", sm: "40%" },
+              flexShrink: 0,
+              borderRadius: 0,
+            }}
+          >
+            <AccessTimeIcon color="primary" />
+            <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+              <Typography
+                variant="subtitle1"
+                component="span"
+                noWrap
+                sx={{ display: "block" }}
+              >
+                {activeSession.name}
+              </Typography>
+              <Typography
+                variant="body2"
+                component="span"
+                color="text.secondary"
+                sx={{ display: "block" }}
+              >
+                {activeSession.date}
+              </Typography>
+            </Box>
+            <SyncAltIcon color="action" />
+          </Button>
+          <ToggleButtonGroup
+            exclusive
+            value={event.mode}
+            onChange={handleModeChange}
+            disabled={isUpdatingMode}
+            size="small"
+            aria-label="Attendance mode"
+            sx={{ width: "100%", flex: 1, borderRadius: 0 }}
+          >
+            <ToggleButton
+              value="disabled"
+              color="error"
+              sx={{
+                flex: 1,
+                gap: 0.5,
+                border: 0,
+                borderRadius: 0,
+                marginLeft: 0,
+                borderRight: "1px solid",
+                borderColor: "divider",
+              }}
+            >
+              <BlockIcon fontSize="small" />
+              Disabled
+            </ToggleButton>
+            <ToggleButton
+              value="test"
+              color="warning"
+              sx={{
+                flex: 1,
+                gap: 0.5,
+                border: 0,
+                borderRadius: 0,
+                marginLeft: 0,
+                borderRight: "1px solid",
+                borderColor: "divider",
+              }}
+            >
+              <ScienceOutlinedIcon fontSize="small" />
+              Test
+            </ToggleButton>
+            <ToggleButton
+              value="live"
+              color="success"
+              sx={{
+                flex: 1,
+                gap: 0.5,
+                border: 0,
+                borderRadius: 0,
+                marginLeft: 0,
+              }}
+            >
+              <PlayCircleOutlineOutlinedIcon fontSize="small" />
+              Live
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
         <Collapse in={event.mode !== "disabled"}>
           <Divider />
           <AttendanceSummary
@@ -542,6 +703,16 @@ export default function EventDetail() {
         <ParticipantGrid
           participants={filteredAttended}
           title="Attended"
+          activeSessionId={activeSession.id}
+          attended
+          onClick={(id) => go({ participant: id })}
+        />
+      )}
+
+      {filteredCheckedOther.length > 0 && (
+        <ParticipantGrid
+          participants={filteredCheckedOther}
+          title="Checked into another session"
           onClick={(id) => go({ participant: id })}
         />
       )}
@@ -582,6 +753,7 @@ export default function EventDetail() {
         filteredWalkIns.length === 0 &&
         filteredPending.length === 0 &&
         filteredAttended.length === 0 &&
+        filteredCheckedOther.length === 0 &&
         filteredNotAttended.length === 0 &&
         filteredNotDelivered.length === 0 &&
         filteredTicketUndelivered.length === 0 &&
@@ -606,6 +778,14 @@ export default function EventDetail() {
         loading={isUpdatingMode}
         onClose={() => setModeDialogOpen(false)}
         onConfirm={handleModeConfirm}
+      />
+
+      <SessionPickerDialog
+        open={pickerOpen}
+        sessions={sessions}
+        activeSessionId={activeSession.id}
+        onClose={() => setPickerOpen(false)}
+        onSelect={handleSelectSession}
       />
 
       <PairCompanionDialog
