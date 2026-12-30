@@ -16,6 +16,7 @@ import service.companion_stream
 import service.db
 import service.errors
 import service.event_stream
+import service.sessions
 import service.ticket
 
 logger = logging.getLogger(__name__)
@@ -98,11 +99,28 @@ def refuse(
     )
 
 
+def _attendance_exists(
+    session: Session, session_id: uuid.UUID, participant_id: uuid.UUID
+) -> bool:
+    return (
+        session.execute(
+            select(schema.orm.AttendanceLog).where(
+                schema.orm.AttendanceLog.session_id == session_id,
+                schema.orm.AttendanceLog.participant_id == participant_id,
+            )
+        )
+        .scalars()
+        .first()
+        is not None
+    )
+
+
 def insert_attendance(
     event_id: uuid.UUID,
     participant_id: uuid.UUID,
     method: str,
     is_test: int,
+    event_session_id: uuid.UUID,
     session: Session | None = None,
 ) -> str | None:
     """Insert a check-in. None means that participant is already checked in."""
@@ -110,6 +128,7 @@ def insert_attendance(
     values = {
         "id": uuid.uuid4(),
         "event_id": event_id,
+        "session_id": event_session_id,
         "participant_id": participant_id,
         "checked_in_at": checked_in_at,
         "method": method,
@@ -209,18 +228,11 @@ def _checkin_participant(
 ) -> schema.rest.CheckinResponse:
     """Check a resolved participant in; shared by the phone and email lookups."""
     with service.db.get_session() as session:
-        already_checked_in = (
-            session.execute(
-                select(schema.orm.AttendanceLog).where(
-                    schema.orm.AttendanceLog.event_id == event_id,
-                    schema.orm.AttendanceLog.participant_id == participant.id,
-                )
-            )
-            .scalars()
-            .first()
-            is not None
-        )
-        if already_checked_in:
+        try:
+            session_id = service.sessions.active_session_id(event_id, session)
+        except service.errors.DomainError as e:
+            return refuse(e.detail)
+        if _attendance_exists(session, session_id, participant.id):
             return refuse("Already checked in")
 
         inactive = _inactive_reason(participant.activated)
@@ -232,7 +244,9 @@ def _checkin_participant(
         participant_name = participant.name
         participant_id = participant.id
 
-    checked_in_at = insert_attendance(event_id, participant_id, method, is_test)
+    checked_in_at = insert_attendance(
+        event_id, participant_id, method, is_test, session_id
+    )
     if checked_in_at is None:
         return refuse("Already checked in")
 
@@ -308,18 +322,11 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
         if participant is None:
             return scan_refuse("You are not registered for this event.")
 
-        already_checked_in = (
-            session.execute(
-                select(schema.orm.AttendanceLog).where(
-                    schema.orm.AttendanceLog.event_id == event_id,
-                    schema.orm.AttendanceLog.participant_id == payload.participant_id,
-                )
-            )
-            .scalars()
-            .first()
-            is not None
-        )
-        if already_checked_in:
+        try:
+            session_id = service.sessions.active_session_id(event_id, session)
+        except service.errors.DomainError as e:
+            return scan_refuse(e.detail)
+        if _attendance_exists(session, session_id, payload.participant_id):
             return scan_refuse(
                 "Already checked in.",
                 participant.title,
@@ -343,7 +350,9 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
         participant_name = participant.name
         participant_id = payload.participant_id
 
-    checked_in_at = insert_attendance(event_id, participant_id, "scan", is_test)
+    checked_in_at = insert_attendance(
+        event_id, participant_id, "scan", is_test, session_id
+    )
     if checked_in_at is None:
         # The scan session above is closed here; attributes open their own.
         return scan_refuse(
@@ -478,7 +487,9 @@ def checkin_manual(
         return refuse(e.detail)
 
     is_test = 1 if info.event_mode == schema.enum.EventMode.TEST else 0
-    checked_in_at = insert_attendance(event_id, participant_id, "manual", is_test)
+    checked_in_at = insert_attendance(
+        event_id, participant_id, "manual", is_test, info.session_id
+    )
     if checked_in_at is None:
         return refuse("Participant is already checked in")
 
@@ -542,18 +553,8 @@ def _lookup_participant_for_checkin(
         if participant is None:
             raise service.errors.NotFound("Participant not found")
 
-        already_checked_in = (
-            session.execute(
-                select(schema.orm.AttendanceLog).where(
-                    schema.orm.AttendanceLog.event_id == event_id,
-                    schema.orm.AttendanceLog.participant_id == participant_id,
-                )
-            )
-            .scalars()
-            .first()
-            is not None
-        )
-        if already_checked_in:
+        session_id = service.sessions.active_session_id(event_id, session)
+        if _attendance_exists(session, session_id, participant_id):
             raise service.errors.Validation("Participant is already checked in")
 
         inactive = _inactive_reason(participant.activated)
@@ -562,6 +563,7 @@ def _lookup_participant_for_checkin(
 
         return schema.service.CheckinInfo(
             event_mode=schema.enum.EventMode(event.mode),
+            session_id=session_id,
             participant_id=participant.id,
             participant_title=participant.title,
             participant_name=participant.name,

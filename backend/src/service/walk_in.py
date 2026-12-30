@@ -20,6 +20,7 @@ import service.errors
 import service.event_stream
 import service.normalize
 import service.participants
+import service.sessions
 import service.ticket
 
 _CODE_MAX_MISSES = 5
@@ -402,6 +403,7 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             raise service.errors.Validation("Event check-in is not active")
         is_test = 1 if mode == schema.enum.EventMode.TEST else 0
         title, name = participant.title, participant.name
+        session_id = service.sessions.active_session_id(event_id, session)
         session.execute(
             update(schema.orm.Participant)
             .where(
@@ -411,7 +413,12 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             .values(activated=True, walk_in_waiting=False)
         )
         checked_in_at = service.checkin.insert_attendance(
-            event_id, participant_id, "walk-in", is_test, session=session
+            event_id,
+            participant_id,
+            "walk-in",
+            is_test,
+            session_id,
+            session=session,
         )
         if checked_in_at is None:
             raise service.errors.Validation("Participant is already checked in")

@@ -10,6 +10,7 @@ import schema.enum
 import schema.orm
 import schema.rest
 import service.db
+import service.sessions
 import service.ticket
 
 _DEFAULT_TEMPLATE_PATH = (
@@ -63,7 +64,16 @@ def create_event(payload: schema.rest.EventCreate) -> schema.rest.EventResponse:
             )
             .returning(schema.orm.Event)
         )
-        return schema.rest.EventResponse.model_validate(result.scalars().one())
+        row = result.scalars().one()
+        session.execute(
+            insert(schema.orm.EventSession).values(
+                id=uuid.uuid4(),
+                event_id=row.id,
+                name=service.sessions.ADMISSION_SESSION_NAME,
+                date=payload.date,
+            )
+        )
+        return schema.rest.EventResponse.model_validate(row)
 
 
 def update_event(
@@ -78,7 +88,17 @@ def update_event(
             .returning(schema.orm.Event)
         )
         row = result.scalars().first()
-        return schema.rest.EventResponse.model_validate(row) if row else None
+        if row is None:
+            return None
+        session.execute(
+            update(schema.orm.EventSession)
+            .where(
+                schema.orm.EventSession.event_id == event_id,
+                schema.orm.EventSession.name == service.sessions.ADMISSION_SESSION_NAME,
+            )
+            .values(date=payload.date)
+        )
+        return schema.rest.EventResponse.model_validate(row)
 
 
 def delete_event(event_id: uuid.UUID) -> schema.rest.EventResponse | None:
