@@ -16,11 +16,13 @@ import schema.orm
 import schema.rest
 import schema.sse
 import service.attributes
+import service.checkin
 import service.db
 import service.errors
 import service.event_stream
 import service.job_registry
 import service.normalize
+import service.sessions
 import service.ticket
 
 logger = logging.getLogger(__name__)
@@ -45,6 +47,13 @@ class DetachNotAllowed(Exception):
 class _Match:
     participant: ExistingParticipant
     replace_name: bool
+
+
+@dataclass
+class _SessionContext:
+    active_id: uuid.UUID
+    sessions: list[service.sessions.SessionSummary]
+    times: dict[uuid.UUID, dict[uuid.UUID, str]]
 
 
 def _contact_keys(
@@ -319,13 +328,47 @@ def _managed_by(source: schema.orm.DataSource) -> schema.rest.ManagedBy:
     )
 
 
+def _session_context(
+    session: Session,
+    event_id: uuid.UUID,
+    participant_ids: list[uuid.UUID],
+) -> _SessionContext:
+    ordered = service.sessions.ordered_sessions(event_id, session)
+    times = service.checkin.attendance_times(event_id, participant_ids, session)
+    return _SessionContext(
+        active_id=ordered.active_id,
+        sessions=ordered.sessions,
+        times=times,
+    )
+
+
+def _apply_sessions(
+    response: schema.rest.ParticipantResponse,
+    context: _SessionContext,
+    participant_id: uuid.UUID,
+) -> None:
+    times = context.times.get(participant_id, {})
+    response.sessions = [
+        schema.rest.ParticipantSession(
+            id=event_session.id,
+            name=event_session.name,
+            date=event_session.date,
+            checked_in_at=times.get(event_session.id),
+        )
+        for event_session in context.sessions
+    ]
+    response.checked_in_at = times.get(context.active_id)
+
+
 def _to_response(
     row: schema.orm.Participant,
     source: schema.orm.DataSource | None,
     attributes: list[schema.rest.AttributeValue],
+    session_context: _SessionContext,
 ) -> schema.rest.ParticipantResponse:
     response = schema.rest.ParticipantResponse.model_validate(row)
     response.attributes = attributes
+    _apply_sessions(response, session_context, row.id)
     if source is not None:
         response.managed_by = _managed_by(source)
         # Every managed participant carries its real flag: the sync skips a
@@ -341,9 +384,12 @@ def _to_single_response(
     session: Session,
     row: schema.orm.Participant,
     source: schema.orm.DataSource | None,
+    session_context: _SessionContext | None = None,
 ) -> schema.rest.ParticipantResponse:
     values = service.attributes.values_for(session, [row.id])
-    return _to_response(row, source, values.get(row.id, []))
+    if session_context is None:
+        session_context = _session_context(session, row.event_id, [row.id])
+    return _to_response(row, source, values.get(row.id, []), session_context)
 
 
 def _managed_source(
@@ -367,9 +413,12 @@ def list_participants(event_id: uuid.UUID) -> list[schema.rest.ParticipantRespon
             .order_by(schema.orm.Participant.name)
         )
         rows = result.all()
-        values = service.attributes.values_for(session, [row.id for row, _ in rows])
+        participant_ids = [row.id for row, _ in rows]
+        values = service.attributes.values_for(session, participant_ids)
+        session_context = _session_context(session, event_id, participant_ids)
         return [
-            _to_response(row, source, values.get(row.id, [])) for row, source in rows
+            _to_response(row, source, values.get(row.id, []), session_context)
+            for row, source in rows
         ]
 
 
@@ -659,6 +708,9 @@ def apply_participant_rows(
                 .scalars()
                 .all()
             )
+            session_context = _session_context(
+                session, event_id, [row.id for row in existing_db]
+            )
             # Hoisted once; put() folds in each row's writes as they happen.
             index = _NameIndex(existing_db)
             for p in payload:
@@ -741,7 +793,10 @@ def apply_participant_rows(
                         if field_changed or attributes_changed:
                             row = _reload(session, dup.id)
                             response = _to_single_response(
-                                session, row, _managed_source(session, row)
+                                session,
+                                row,
+                                _managed_source(session, row),
+                                session_context,
                             )
                             overwritten.append(response)
                             index.put(response.id, response)
@@ -769,7 +824,10 @@ def apply_participant_rows(
                         if field_changed or attributes_changed:
                             row = _reload(session, dup.id)
                             response = _to_single_response(
-                                session, row, _managed_source(session, row)
+                                session,
+                                row,
+                                _managed_source(session, row),
+                                session_context,
                             )
                             merged.append(response)
                             index.put(response.id, response)
@@ -821,7 +879,10 @@ def apply_participant_rows(
                     )
                     session.flush()
                     response = _to_single_response(
-                        session, row, _managed_source(session, row)
+                        session,
+                        row,
+                        _managed_source(session, row),
+                        session_context,
                     )
                     created.append(response)
                     index.put(response.id, response)

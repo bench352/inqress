@@ -73,6 +73,7 @@ class SendEmailErrorData(schema.rest.RestModel):
 
 class AttendanceNotificationData(schema.rest.RestModel):
     participant_id: str
+    session_id: str
     title: str | None = None
     name: str
     check_in_method: str
@@ -82,6 +83,7 @@ class AttendanceNotificationData(schema.rest.RestModel):
 
 class AttendanceClearedData(schema.rest.RestModel):
     participant_id: str
+    session_id: str
 
 
 class WalkInWaitingData(schema.rest.RestModel):

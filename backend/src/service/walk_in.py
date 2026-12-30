@@ -50,6 +50,7 @@ def get_form(event_id: uuid.UUID) -> schema.rest.WalkInFormResponse:
         if row is None:
             raise service.errors.NotFound("Event not found")
         name, enabled, mode = row
+        active = service.sessions.active_session(event_id, session)
         attributes = session.execute(
             select(
                 schema.orm.EventAttribute.id,
@@ -63,6 +64,8 @@ def get_form(event_id: uuid.UUID) -> schema.rest.WalkInFormResponse:
         ).all()
         return schema.rest.WalkInFormResponse(
             event_name=name,
+            session_name=active.name,
+            session_date=active.date,
             open=bool(enabled) and mode == schema.enum.EventMode.LIVE,
             attributes=[
                 schema.rest.WalkInFormAttribute(id=attribute_id, name=attribute_name)
@@ -153,6 +156,7 @@ def create_signup(
         event_name, enabled, mode, private_pem = row
         if not enabled or mode != schema.enum.EventMode.LIVE:
             raise service.errors.Forbidden("This form is closed.")
+        active = service.sessions.active_session(event_id, session)
         # shortcut: two submits of the same email in one moment can both insert, upgrade with a unique index if that shows up
         if _duplicate(session, event_id, email, raw_phone, phone_info):
             raise service.errors.Conflict("Please ask reception for help.")
@@ -210,7 +214,12 @@ def create_signup(
             data=schema.sse.WalkInWaitingData(participant_id=str(participant_id)),
         ),
     )
-    return schema.rest.WalkInCodeResponse(event_name=event_name, code=code)
+    return schema.rest.WalkInCodeResponse(
+        event_name=event_name,
+        session_name=active.name,
+        session_date=active.date,
+        code=code,
+    )
 
 
 def _pause_remaining(event_id: uuid.UUID) -> int | None:
@@ -403,7 +412,7 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             raise service.errors.Validation("Event check-in is not active")
         is_test = 1 if mode == schema.enum.EventMode.TEST else 0
         title, name = participant.title, participant.name
-        session_id = service.sessions.active_session_id(event_id, session)
+        target = service.sessions.active_session(event_id, session)
         session.execute(
             update(schema.orm.Participant)
             .where(
@@ -417,14 +426,16 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
             participant_id,
             "walk-in",
             is_test,
-            session_id,
+            target.id,
             session=session,
         )
         if checked_in_at is None:
-            raise service.errors.Validation("Participant is already checked in")
+            raise service.errors.Validation(
+                service.checkin.already_checked_in_reason(target.name)
+            )
 
     service.checkin.emit_attendance(
-        event_id, participant_id, title, name, "walk-in", checked_in_at
+        event_id, participant_id, title, name, "walk-in", checked_in_at, target.id
     )
     service.participants.notify_participant_changed(
         event_id, participant_id, activated=True, walk_in_waiting=False

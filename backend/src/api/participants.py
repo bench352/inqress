@@ -295,10 +295,17 @@ def send_email(
 def delete_attendance(
     event_id: uuid.UUID,
     participant_id: uuid.UUID,
+    session_id: uuid.UUID | None = fastapi.Query(default=None, alias="sessionId"),
 ) -> fastapi.responses.Response:
     api.utils.check_event_exists(event_id)
     check_participant_exists(event_id, participant_id)
-    if not service.checkin.delete_attendance(event_id, participant_id):
+    try:
+        deleted = service.checkin.delete_attendance(
+            event_id, participant_id, session_id
+        )
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
+    if not deleted:
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND,
             detail="Participant is not checked in",

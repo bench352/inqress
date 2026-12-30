@@ -160,7 +160,7 @@ Walk-in approval writes the active session. An event in Disabled mode still refu
 
 ## Tasks
 
-- [ ] [01 — session rows](tasks/01-session-rows.md)
+- [x] [01 — session rows](tasks/01-session-rows.md)
 - [ ] [02 — session API](tasks/02-session-api.md)
 - [ ] [03 — active session and list](tasks/03-active-session-and-list.md)
 - [ ] [04 — settings](tasks/04-settings.md)
