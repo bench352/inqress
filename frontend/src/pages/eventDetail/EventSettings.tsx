@@ -453,9 +453,9 @@ function EventDetailsForm({
   };
 
   const removeReason = (row: SessionRow): string | null => {
-    if (rows.length === 1) return "Last session";
+    if (rows.length === 1) return "(At least 1 required)";
     const count = row.id ? (checkInCounts[row.id] ?? 0) : 0;
-    if (count > 0) return `${count} check-in${count === 1 ? "" : "s"}`;
+    if (count > 0) return `(${count} already checked in)`;
     return null;
   };
 
@@ -576,19 +576,26 @@ function EventDetailsForm({
           items={rows.map((row) => row.key)}
           strategy={verticalListSortingStrategy}
         >
-          <Stack>{sessionRows}</Stack>
+          <Stack>
+            {sessionRows}
+            <Button
+              ref={addButtonRef}
+              type="button"
+              startIcon={<AddIcon />}
+              onClick={addRow}
+              disabled={saving}
+              fullWidth
+              sx={{
+                justifyContent: "flex-start",
+                borderBottom: 1,
+                borderColor: "divider",
+              }}
+            >
+              Add session
+            </Button>
+          </Stack>
         </SortableContext>
       </DndContext>
-      <Button
-        ref={addButtonRef}
-        type="button"
-        startIcon={<AddIcon />}
-        onClick={addRow}
-        disabled={saving}
-        sx={{ alignSelf: "flex-start" }}
-      >
-        Add session
-      </Button>
       <Button
         type="submit"
         variant="contained"
@@ -630,7 +637,7 @@ function EventDetailsForm({
           }}
         >
           <ListItemText
-            primary="Remove"
+            primary="Remove session"
             secondary={menuRemoveReason ?? undefined}
           />
         </MenuItem>
@@ -701,7 +708,8 @@ function SortableSessionRow({
       direction={{ xs: "column", sm: "row" }}
       spacing={1}
       sx={{
-        py: 1,
+        pt: first ? 0 : 1,
+        pb: 1,
         borderBottom: 1,
         borderColor: "divider",
         alignItems: { sm: "flex-start" },
