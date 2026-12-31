@@ -27,7 +27,12 @@ import {
   setKioskMessage,
   uploadBoothImage,
 } from "@/api/companion";
-import { getEvent, queryKeys } from "@/api/events";
+import {
+  getEvent,
+  getEventSessions,
+  queryKeys,
+  type EventSessionList,
+} from "@/api/events";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import { useSnackbar } from "notistack";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -48,11 +53,13 @@ import {
 
 function KioskCoverPreview({
   eventName,
+  sessionName,
   message,
   accentColor,
   coverUrl,
 }: {
   eventName?: string;
+  sessionName?: string;
   message: string;
   accentColor: string;
   coverUrl: string | null;
@@ -64,6 +71,7 @@ function KioskCoverPreview({
       <ThemeProvider theme={kioskTheme}>
         <CoverScreen
           eventName={eventName}
+          sessionName={sessionName}
           message={message}
           accentColor={accentColor}
           coverUrl={coverUrl}
@@ -132,6 +140,14 @@ export default function CustomizeKiosk() {
     queryFn: () => getKioskMessage(api, eventId),
     enabled: !!eventId,
   });
+  const sessionsQuery = useQuery<EventSessionList>({
+    queryKey: queryKeys.sessions(eventId),
+    queryFn: () => getEventSessions(api, eventId),
+    enabled: !!eventId,
+  });
+  const activeSessionName = sessionsQuery.data?.sessions.find(
+    (session) => session.id === sessionsQuery.data?.activeSessionId,
+  )?.name;
 
   const currentAccentColor =
     accentDraft ?? accentColorQuery.data?.colorCode ?? "#000000";
@@ -312,6 +328,7 @@ export default function CustomizeKiosk() {
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <KioskCoverPreview
             eventName={eventQuery.data?.name}
+            sessionName={activeSessionName}
             message={currentMessage}
             accentColor={previewAccent}
             coverUrl={displayUrl}

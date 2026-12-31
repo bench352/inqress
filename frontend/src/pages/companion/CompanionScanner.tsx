@@ -14,16 +14,20 @@ import {
 // Pins the self-hosted scanner WASM before this module uses it.
 import "../../wasm-pin";
 import { Scanner as QrScanner } from "@yudiel/react-qr-scanner";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import PhonelinkLockIcon from "@mui/icons-material/PhonelinkLock";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import SensorsOutlinedIcon from "@mui/icons-material/SensorsOutlined";
 import SensorsOffOutlinedIcon from "@mui/icons-material/SensorsOffOutlined";
 import ErrorIcon from "@mui/icons-material/Error";
 import { useParams } from "@tanstack/react-router";
 import { ApiError, useCompanionApi } from "@/api";
 import { useBootHold } from "@/components/bootHold";
+import { useSystemClock } from "@/providers/useSystemClock";
 import scannedBeep from "@/assets/soundEffects/scanner_beep.aac";
 import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
+import sessionSwitchedSound from "@/assets/soundEffects/companion_session_switched.aac";
 import { playSound, useSounds } from "./sounds";
 import {
   type CheckinAttribute,
@@ -34,6 +38,8 @@ import {
 import CompanionAdminSessionAlert from "./CompanionAdminSessionAlert";
 import useClearAdminSession from "./useClearAdminSession";
 import BatteryIndicator, { LowBatteryAlert } from "./BatteryIndicator";
+import SessionChangeAlert from "./SessionChangeAlert";
+import { readSessionChange } from "./sessionChange";
 import useBattery, { type BatteryState, batteryAlertOpen } from "./useBattery";
 import useStreamWatchdog from "./useStreamWatchdog";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
@@ -54,7 +60,7 @@ const SEEN_WINDOW_MS = 3000;
 // A failed display read on first load would otherwise leave the scanner waiting
 // until a reload.
 const DISPLAY_RETRY_MS = 5000;
-const SCANNER_SOUNDS = [scannedBeep, lowBatterySound];
+const SCANNER_SOUNDS = [scannedBeep, lowBatterySound, sessionSwitchedSound];
 
 function rawValues(codes: unknown): string[] {
   if (!Array.isArray(codes)) {
@@ -72,6 +78,8 @@ interface Display {
   eventName: string;
   kioskMessage: string;
   mode: string;
+  sessionId: string;
+  sessionName: string;
 }
 
 type ConnectionStatus = "connecting" | "connected" | "lost";
@@ -97,29 +105,64 @@ function ScannerFooter({
   battery: BatteryState | null;
   busy?: boolean;
 }) {
+  const { time } = useSystemClock();
   return (
-    <Box sx={{ width: "100%", px: 2, py: 1.5, bgcolor: "#111", color: "#fff" }}>
-      <Stack
-        direction="row"
-        spacing={1}
+    <Box
+      sx={{
+        width: "100%",
+        px: 2,
+        py: 1.5,
+        bgcolor: "#111",
+        color: "#fff",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 1,
+      }}
+    >
+      <Typography
+        variant="h6"
+        component="div"
+        noWrap
+        aria-label={display?.eventName}
+        sx={{ maxWidth: "100%", lineHeight: 1.3 }}
+      >
+        {display?.eventName ?? ""}
+      </Typography>
+      {display?.sessionName && (
+        <Chip
+          size="small"
+          icon={<AccessTimeIcon />}
+          label={display.sessionName}
+          aria-label={`Active session: ${display.sessionName}`}
+          sx={{
+            maxWidth: "100%",
+            bgcolor: "#e0e0e0",
+            color: "#111",
+            "& .MuiChip-icon": { color: "#111" },
+            "& .MuiChip-label": { minWidth: 0 },
+          }}
+        />
+      )}
+      <Box
         sx={{
+          width: "100%",
+          display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          minWidth: 0,
+          gap: 1,
         }}
       >
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ alignItems: "center", minWidth: 0 }}
+        <Typography
+          variant="body2"
+          sx={{
+            fontWeight: 500,
+            lineHeight: 1,
+            fontVariantNumeric: "tabular-nums",
+          }}
         >
-          <Typography variant="body1" noWrap sx={{ minWidth: 0 }}>
-            {display?.eventName ?? ""}
-          </Typography>
-          {display?.mode === "test" && (
-            <Chip label="TEST" size="small" color="warning" />
-          )}
-        </Stack>
+          {time}
+        </Typography>
         <Stack
           direction="row"
           spacing={1}
@@ -130,6 +173,13 @@ function ScannerFooter({
               size={18}
               color="inherit"
               aria-label="Verifying ticket"
+            />
+          )}
+          {display?.mode === "test" && (
+            <ScienceOutlinedIcon
+              fontSize="small"
+              color="warning"
+              titleAccess="Test mode"
             />
           )}
           <BatteryIndicator battery={battery} size="small" />
@@ -146,7 +196,7 @@ function ScannerFooter({
             />
           )}
         </Stack>
-      </Stack>
+      </Box>
     </Box>
   );
 }
@@ -161,6 +211,11 @@ export default function CompanionScanner() {
   const [cameraFailed, setCameraFailed] = useState(false);
   const [result, setResult] = useState<ScanOutcome>(null);
   const [busy, setBusy] = useState(false);
+  const [sessionAlert, setSessionAlert] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [sessionAlertOpen, setSessionAlertOpen] = useState(false);
   const [cameraDeviceId] = useState(
     () => localStorage.getItem(CAMERA_KEY) || "",
   );
@@ -174,6 +229,11 @@ export default function CompanionScanner() {
   const acceptLock = useRef(false);
   const resultRef = useRef<ScanOutcome>(null);
   const cameraOnRef = useRef(false);
+  const displayRef = useRef<Display | null>(null);
+  const closeSessionAlert = useCallback(() => setSessionAlertOpen(false), []);
+  useEffect(() => {
+    displayRef.current = display;
+  }, [display]);
   const dismissResult = useCallback(() => {
     resultRef.current = null;
     setResult(null);
@@ -255,6 +315,17 @@ export default function CompanionScanner() {
           if (parsed.data.value !== "test" && parsed.data.value !== "live") {
             pauseScanner();
           }
+        }
+        if (parsed.eventType === "CHANGE_SESSION") {
+          const { fields, changed } = readSessionChange(
+            displayRef.current,
+            parsed.data,
+          );
+          if (changed) {
+            setSessionAlert({ id: fields.sessionId, name: fields.sessionName });
+            setSessionAlertOpen(true);
+          }
+          setDisplay((d) => (d ? { ...d, ...fields } : d));
         }
         if (parsed.eventType === "CONTROL") {
           if (parsed.data?.command === "CLOSE") {
@@ -564,6 +635,12 @@ export default function CompanionScanner() {
           onClose={battery.dismiss}
         />
       )}
+      <SessionChangeAlert
+        open={sessionAlertOpen}
+        sessionId={sessionAlert?.id ?? null}
+        sessionName={sessionAlert?.name ?? ""}
+        onClose={closeSessionAlert}
+      />
 
       <Dialog
         open={!!result}

@@ -48,10 +48,18 @@ class StreamBus:
         ] = {}
         self._last_flush: dict[uuid.UUID, dict[schema.sse.SseEventType, float]] = {}
 
-    def subscribe(self, event_id: uuid.UUID, mode: str | None = None) -> asyncio.Queue:
+    def subscribe(
+        self,
+        event_id: uuid.UUID,
+        mode: str | None = None,
+        *,
+        seed: schema.sse.SseEvent | None = None,
+    ) -> asyncio.Queue:
         loop = asyncio.get_running_loop()
         q: asyncio.Queue = asyncio.Queue()
         with self._lock:
+            if seed is not None:
+                self._sticky.setdefault(event_id, {})[seed.event_type] = seed
             self._connections.setdefault(event_id, []).append((q, mode, loop))
             for event in self._sticky.get(event_id, {}).values():
                 q.put_nowait(event)

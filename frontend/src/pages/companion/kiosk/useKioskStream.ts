@@ -4,6 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { ApiError, useCompanionApi } from "@/api";
 import failSound from "@/assets/soundEffects/kiosk_error.aac";
 import { useSseStream } from "@/hooks/useSseStream";
+import { readSessionChange } from "../sessionChange";
 import { playSound } from "../sounds";
 import type { CheckinResponse, WalkInGuest } from "./types";
 
@@ -12,6 +13,8 @@ export interface Display {
   kioskMessage: string;
   mode: string;
   walkInEnabled: boolean;
+  sessionId: string;
+  sessionName: string;
 }
 
 export type DialogKind = "phone" | "email" | null;
@@ -57,6 +60,7 @@ export interface KioskStreamOptions {
   setWalkInOpen: Dispatch<SetStateAction<boolean>>;
   presentAttendance: (result: CheckinResponse) => void;
   clearWaitingGuest: () => void;
+  onSessionChanged: (sessionId: string, sessionName: string) => void;
   refs: {
     dialogRef: MutableRef<DialogKind>;
     displayRef: MutableRef<Display | null>;
@@ -89,6 +93,7 @@ export function useKioskStream(options: KioskStreamOptions): void {
     setWalkInOpen,
     presentAttendance,
     clearWaitingGuest,
+    onSessionChanged,
     refs,
   } = options;
   const {
@@ -133,8 +138,22 @@ export function useKioskStream(options: KioskStreamOptions): void {
           clearWaitingGuest();
         }
       }
+      if (parsed.eventType === "CHANGE_SESSION") {
+        const { fields, changed } = readSessionChange(
+          displayRef.current,
+          parsed.data,
+        );
+        if (changed) onSessionChanged(fields.sessionId, fields.sessionName);
+        setDisplay((d) => (d ? { ...d, ...fields } : d));
+      }
       if (parsed.eventType === "ATTENDANCE" && parsed.type === "NOTIFICATION") {
         const data = parsed.data;
+        if (
+          !displayRef.current?.sessionId ||
+          data.sessionId !== displayRef.current.sessionId
+        ) {
+          return;
+        }
         // A walk-in attendance means the waiting guest was approved: drop
         // in-flight reconciles so a stale GET cannot resurrect the wait screen.
         if (data.checkInMethod === "walk-in") waitGenRef.current += 1;

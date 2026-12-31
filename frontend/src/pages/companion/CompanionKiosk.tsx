@@ -9,6 +9,7 @@ import successSound from "@/assets/soundEffects/kiosk_checkin_success.aac";
 import failSound from "@/assets/soundEffects/kiosk_error.aac";
 import confirmSound from "@/assets/soundEffects/kiosk_confirmation_needed.aac";
 import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
+import sessionSwitchedSound from "@/assets/soundEffects/companion_session_switched.aac";
 import CoverScreen from "./kiosk/CoverScreen";
 import ScanNotice from "./kiosk/ScanNotice";
 import { playSound, useSounds } from "./sounds";
@@ -25,6 +26,7 @@ import {
 } from "./kiosk/types";
 import useClearAdminSession from "./useClearAdminSession";
 import { LowBatteryAlert } from "./BatteryIndicator";
+import SessionChangeAlert from "./SessionChangeAlert";
 import useBattery, { batteryAlertOpen } from "./useBattery";
 import { KIOSK_DISABLED_SX, useKioskTheme } from "./kiosk/kioskStyles";
 import KioskDisabledScreen from "./kiosk/KioskDisabledScreen";
@@ -40,7 +42,13 @@ import {
   type StreamStatus,
 } from "./kiosk/useKioskStream";
 
-const KIOSK_SOUNDS = [successSound, failSound, confirmSound, lowBatterySound];
+const KIOSK_SOUNDS = [
+  successSound,
+  failSound,
+  confirmSound,
+  lowBatterySound,
+  sessionSwitchedSound,
+];
 // Weights must match the @font-face rules imported by the app, or the face is
 // not loaded.
 const KIOSK_FONTS = [
@@ -68,9 +76,19 @@ export default function CompanionKiosk() {
   // Remounts the confirm dialog so its clock, screen, and chime start over for
   // each request, even for the same guest.
   const [confirmSeq, setConfirmSeq] = useState(0);
+  const [sessionAlert, setSessionAlert] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [sessionAlertOpen, setSessionAlertOpen] = useState(false);
   const handleUnpaired = useCallback(() => {
     setUnpaired(true);
   }, []);
+  const handleSessionChanged = useCallback((id: string, name: string) => {
+    setSessionAlert({ id, name });
+    setSessionAlertOpen(true);
+  }, []);
+  const closeSessionAlert = useCallback(() => setSessionAlertOpen(false), []);
   const {
     display,
     setDisplay,
@@ -277,6 +295,7 @@ export default function CompanionKiosk() {
     setWalkInOpen,
     presentAttendance,
     clearWaitingGuest,
+    onSessionChanged: handleSessionChanged,
     refs: {
       dialogRef,
       displayRef,
@@ -392,6 +411,7 @@ export default function CompanionKiosk() {
       <Box sx={{ display: "flex", height: "100dvh" }}>
         <CoverScreen
           eventName={display?.eventName}
+          sessionName={display?.sessionName}
           message={display?.kioskMessage}
           accentColor={accentColor}
           coverUrl={coverUrl}
@@ -450,6 +470,12 @@ export default function CompanionKiosk() {
       {battery && (
         <LowBatteryAlert open={batteryOpen} onClose={battery.dismiss} />
       )}
+      <SessionChangeAlert
+        open={sessionAlertOpen}
+        sessionId={sessionAlert?.id ?? null}
+        sessionName={sessionAlert?.name ?? ""}
+        onClose={closeSessionAlert}
+      />
       {notice && (
         <ScanNotice
           key={notice.key}

@@ -111,15 +111,28 @@ def list_sessions(event_id: uuid.UUID) -> schema.rest.SessionListResponse:
         raise api.utils.http_error(exc)
 
 
+def _publish_active_session(
+    event_id: uuid.UUID, result: schema.rest.SessionListResponse
+) -> None:
+    active = next(
+        session for session in result.sessions if session.id == result.active_session_id
+    )
+    service.companion_stream.publish_active_session(
+        event_id, str(active.id), active.name
+    )
+
+
 @router.put("/{event_id}/sessions")
 def save_sessions(
     event_id: uuid.UUID, payload: schema.rest.SessionsPut
 ) -> schema.rest.SessionListResponse:
     api.utils.check_event_exists(event_id)
     try:
-        return service.sessions.save_sessions(event_id, payload)
+        result = service.sessions.save_sessions(event_id, payload)
     except service.errors.DomainError as exc:
         raise api.utils.http_error(exc)
+    _publish_active_session(event_id, result)
+    return result
 
 
 @router.put("/{event_id}/sessions/active")
@@ -128,9 +141,11 @@ def set_active_session(
 ) -> schema.rest.SessionListResponse:
     api.utils.check_event_exists(event_id)
     try:
-        return service.sessions.set_active_session(event_id, payload.session_id)
+        result = service.sessions.set_active_session(event_id, payload.session_id)
     except service.errors.DomainError as exc:
         raise api.utils.http_error(exc)
+    _publish_active_session(event_id, result)
+    return result
 
 
 @router.get("/{event_id}/emailTemplate")
