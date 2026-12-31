@@ -10,7 +10,7 @@ An organizer needs a guest admitted again at a later session. Today one attendan
 - A guest is admitted once per session. A repeat scan in the active session is refused with that session name. A later session admits a guest who missed an earlier session.
 - The organizer switches the active session from a picker. Kiosk and scanner then show that session name and date.
 - Attended and the attendance count follow the active session. A guest admitted only to another session sits in Checked into another session.
-- The guest dialog lists each session with its check-in time, or a dash. Staff can mark or undo any session from the options column.
+- The guest dialog lists each session with its check-in time, or a dash. Staff can mark or undo the active session from the options column.
 - An existing event keeps its guests and check-ins as one Admission session on its current date.
 - Events home shows the date range, and a second line with the session count when the event has more than one session.
 - The walk-in form, code page, and kiosk wait screen show the active session name and date.
@@ -116,7 +116,7 @@ Guest->>Kiosk: Enter the code
 Kiosk->>WalkIn: POST accept code
 WalkIn-->>Admin: WALK_IN_WAITING
 Admin->>WalkIn: POST admit
-WalkIn->>WalkIn: Activate guest and write active-session attendance
+WalkIn->>WalkIn: Activate guest, clear walk-in code, and write active-session attendance
 WalkIn-->>Admin: 204 No Content
 WalkIn->>Email: Queue send task after commit
 Email->>Email: Generate ticket QR when missing
@@ -148,7 +148,7 @@ The scanner adds a second footer line with the session name and date. The kiosk 
 
 Attended lists the active session, and the card shows that time. Checked into another session lists every other admit; the card carries no check-in strip, because the dialog shows every session's check-in.
 
-The wide dialog has two columns. Left is the person, attributes, and a session table with one vertical line. Right is the options, with one mark or undo row per session. A phone places the options under the left column.
+The wide dialog has two columns. Left is the person, attributes, and a session table with one vertical line and an ellipsized session name. Right is the options, with one mark or undo row for the active session, labelled with its name. Action rows carry no secondary text. A phone places the options under the left column.
 
 ### Rules
 
@@ -158,16 +158,19 @@ Test mode remains an event setting. A change out of Test deletes test check-ins 
 
 Walk-in approval writes the active session. An event in Disabled mode still refuses that approval.
 
+Walk-in approval clears the walk-in code in the same transaction as activation and the attendance row. The guest is a ticket guest from then on. Guests approved before this change keep their code.
+
 ## Tasks
 
 - [x] [01 — session rows](tasks/01-session-rows.md)
 - [x] [02 — session API](tasks/02-session-api.md)
 - [x] [03 — active session and list](tasks/03-active-session-and-list.md)
 - [x] [04 — settings](tasks/04-settings.md)
-- [ ] [05 — dialog](tasks/05-dialog.md)
+- [x] [05 — dialog](tasks/05-dialog.md)
 - [ ] [06 — companions](tasks/06-companions.md)
 - [ ] [07 — date contract](tasks/07-date-contract.md)
 - [ ] [08 — walk-in ticket email](tasks/08-walk-in-ticket-email.md)
+- [x] [09 — walk-in convert](tasks/09-walk-in-convert.md)
 
 ## References
 

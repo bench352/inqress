@@ -419,7 +419,7 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
                 schema.orm.Participant.event_id == event_id,
                 schema.orm.Participant.id == participant_id,
             )
-            .values(activated=True, walk_in_waiting=False)
+            .values(activated=True, walk_in_waiting=False, walk_in_code=None)
         )
         checked_in_at = service.checkin.insert_attendance(
             event_id,
