@@ -160,6 +160,10 @@ Walk-in approval writes the active session. An event in Disabled mode still refu
 
 Walk-in approval clears the walk-in code in the same transaction as activation and the attendance row. The guest is a ticket guest from then on. Guests approved before this change keep their code.
 
+A session switch does not change Disabled, Test, or Live. The mode control is the only way to turn the door off.
+
+Walk-in approval writes the session showing in the header at approve time. A session switch before approve moves that write.
+
 ## Tasks
 
 - [x] [01 — session rows](tasks/01-session-rows.md)
