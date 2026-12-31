@@ -61,6 +61,7 @@ export interface KioskStreamOptions {
   presentAttendance: (result: CheckinResponse) => void;
   clearWaitingGuest: () => void;
   onSessionChanged: (sessionId: string, sessionName: string) => void;
+  closeSessionAlert: () => void;
   refs: {
     dialogRef: MutableRef<DialogKind>;
     displayRef: MutableRef<Display | null>;
@@ -94,6 +95,7 @@ export function useKioskStream(options: KioskStreamOptions): void {
     presentAttendance,
     clearWaitingGuest,
     onSessionChanged,
+    closeSessionAlert,
     refs,
   } = options;
   const {
@@ -136,6 +138,7 @@ export function useKioskStream(options: KioskStreamOptions): void {
           setScanResult(null);
           setNotice(null);
           clearWaitingGuest();
+          closeSessionAlert();
         }
       }
       if (parsed.eventType === "CHANGE_SESSION") {
@@ -143,7 +146,9 @@ export function useKioskStream(options: KioskStreamOptions): void {
           displayRef.current,
           parsed.data,
         );
-        if (changed) onSessionChanged(fields.sessionId, fields.sessionName);
+        if (changed && displayRef.current?.mode !== "disabled") {
+          onSessionChanged(fields.sessionId, fields.sessionName);
+        }
         setDisplay((d) => (d ? { ...d, ...fields } : d));
       }
       if (parsed.eventType === "ATTENDANCE" && parsed.type === "NOTIFICATION") {

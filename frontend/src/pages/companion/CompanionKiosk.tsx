@@ -296,6 +296,7 @@ export default function CompanionKiosk() {
     presentAttendance,
     clearWaitingGuest,
     onSessionChanged: handleSessionChanged,
+    closeSessionAlert,
     refs: {
       dialogRef,
       displayRef,

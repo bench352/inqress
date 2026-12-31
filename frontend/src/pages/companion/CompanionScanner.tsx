@@ -129,21 +129,6 @@ function ScannerFooter({
       >
         {display?.eventName ?? ""}
       </Typography>
-      {display?.sessionName && (
-        <Chip
-          size="small"
-          icon={<AccessTimeIcon />}
-          label={display.sessionName}
-          aria-label={`Active session: ${display.sessionName}`}
-          sx={{
-            maxWidth: "100%",
-            bgcolor: "#e0e0e0",
-            color: "#111",
-            "& .MuiChip-icon": { color: "#111" },
-            "& .MuiChip-label": { minWidth: 0 },
-          }}
-        />
-      )}
       <Box
         sx={{
           width: "100%",
@@ -151,18 +136,45 @@ function ScannerFooter({
           alignItems: "center",
           justifyContent: "space-between",
           gap: 1,
+          minWidth: 0,
         }}
       >
-        <Typography
-          variant="body2"
+        <Box
           sx={{
-            fontWeight: 500,
-            lineHeight: 1,
-            fontVariantNumeric: "tabular-nums",
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            minWidth: 0,
+            flex: 1,
           }}
         >
-          {time}
-        </Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              fontWeight: 500,
+              lineHeight: 1,
+              fontVariantNumeric: "tabular-nums",
+              flexShrink: 0,
+            }}
+          >
+            {time}
+          </Typography>
+          {display?.sessionName && (
+            <Chip
+              size="small"
+              icon={<AccessTimeIcon />}
+              label={display.sessionName}
+              aria-label={`Active session: ${display.sessionName}`}
+              sx={{
+                minWidth: 0,
+                bgcolor: "#e0e0e0",
+                color: "#111",
+                "& .MuiChip-icon": { color: "#111" },
+                "& .MuiChip-label": { minWidth: 0 },
+              }}
+            />
+          )}
+        </Box>
         <Stack
           direction="row"
           spacing={1}
@@ -260,7 +272,10 @@ export default function CompanionScanner() {
       );
       setDisplay(d);
       setUnpaired(false);
-      if (d.mode === "disabled") pauseScanner();
+      if (d.mode === "disabled") {
+        setSessionAlertOpen(false);
+        pauseScanner();
+      }
       return true;
     } catch (e: unknown) {
       if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
@@ -312,16 +327,15 @@ export default function CompanionScanner() {
           typeof parsed.data?.value === "string"
         ) {
           setDisplay((d) => (d ? { ...d, mode: parsed.data.value } : d));
+          if (parsed.data.value === "disabled") setSessionAlertOpen(false);
           if (parsed.data.value !== "test" && parsed.data.value !== "live") {
             pauseScanner();
           }
         }
         if (parsed.eventType === "CHANGE_SESSION") {
-          const { fields, changed } = readSessionChange(
-            displayRef.current,
-            parsed.data,
-          );
-          if (changed) {
+          const current = displayRef.current;
+          const { fields, changed } = readSessionChange(current, parsed.data);
+          if (changed && current?.mode !== "disabled") {
             setSessionAlert({ id: fields.sessionId, name: fields.sessionName });
             setSessionAlertOpen(true);
           }
@@ -594,8 +608,7 @@ export default function CompanionScanner() {
             }}
           >
             <PhonelinkLockIcon sx={{ fontSize: 72 }} />
-            <Typography variant="h6">QR scanner is disabled</Typography>
-            <Typography variant="h4">{display.eventName}</Typography>
+            <Typography variant="h4">QR scanner is disabled</Typography>
             <Typography variant="subtitle1">
               The scanner will activate once the host opens check-in.
             </Typography>
