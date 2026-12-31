@@ -14,7 +14,7 @@ export default function AttendanceSummary({
       <Stack direction="row" spacing={2} sx={{ alignItems: "flex-end" }}>
         <Stack direction="column" spacing={0} sx={{ flexGrow: 1 }}>
           <Typography variant="h6" gutterBottom>
-            Attendance
+            Check-ins
           </Typography>
           <LinearProgress
             variant="determinate"

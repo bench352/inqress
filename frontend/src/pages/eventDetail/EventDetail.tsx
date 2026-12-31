@@ -4,8 +4,6 @@ import {
   Box,
   Button,
   Card,
-  Chip,
-  Collapse,
   Divider,
   IconButton,
   InputAdornment,
@@ -20,7 +18,6 @@ import {
 } from "@mui/material";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import BlockIcon from "@mui/icons-material/Block";
-import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import ClearIcon from "@mui/icons-material/Clear";
 import GroupIcon from "@mui/icons-material/Group";
 import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
@@ -444,18 +441,6 @@ export default function EventDetail() {
                 {event.description || "(No description)"}
               </Typography>
             </Stack>
-            <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
-              <Chip
-                icon={<CalendarTodayIcon sx={{ pl: "4px" }} />}
-                label={event.date}
-                // variant="outlined"
-              />
-              <Chip
-                icon={<GroupIcon sx={{ pl: "4px" }} />}
-                label={`${totalCount} participant${totalCount === 1 ? "" : "s"}`}
-                // variant="outlined"
-              />
-            </Stack>
           </Stack>
         </Box>
         <Divider />
@@ -569,13 +554,11 @@ export default function EventDetail() {
             </ToggleButton>
           </ToggleButtonGroup>
         </Stack>
-        <Collapse in={event.mode !== "disabled"}>
-          <Divider />
-          <AttendanceSummary
-            totalCount={totalCount}
-            attendedCount={attendedCount}
-          />
-        </Collapse>
+        <Divider />
+        <AttendanceSummary
+          totalCount={totalCount}
+          attendedCount={attendedCount}
+        />
       </Card>
 
       {hasActionsContent && (

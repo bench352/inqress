@@ -92,16 +92,6 @@ def update_event(
         row = result.scalars().first()
         if row is None:
             return None
-        # shortcut: date sync keys off the literal Admission name; task 04 syncs
-        # event.date from sessions and task 07 drops event.date.
-        session.execute(
-            update(schema.orm.EventSession)
-            .where(
-                schema.orm.EventSession.event_id == event_id,
-                schema.orm.EventSession.name == service.sessions.ADMISSION_SESSION_NAME,
-            )
-            .values(date=payload.date)
-        )
         return schema.rest.EventResponse.model_validate(row)
 
 

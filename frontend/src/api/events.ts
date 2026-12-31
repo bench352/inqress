@@ -27,6 +27,12 @@ export interface EventSessionList {
   activeSessionId: string;
 }
 
+export interface EventSessionWrite {
+  id: string | null;
+  name: string;
+  date: string;
+}
+
 export function listEvents(api: ApiClient): Promise<EventItem[]> {
   return api.get("/api/events");
 }
@@ -40,14 +46,6 @@ export function createEvent(
 
 export function getEvent(api: ApiClient, eventId: string): Promise<EventItem> {
   return api.get(`/api/events/${eventId}`);
-}
-
-export function updateEvent(
-  api: ApiClient,
-  eventId: string,
-  payload: EventPayload,
-): Promise<EventItem> {
-  return api.put(`/api/events/${eventId}`, payload);
 }
 
 export function updateEventMode(
@@ -70,6 +68,14 @@ export function getEventSessions(
   eventId: string,
 ): Promise<EventSessionList> {
   return api.get(`/api/events/${eventId}/sessions`);
+}
+
+export function saveEventSessions(
+  api: ApiClient,
+  eventId: string,
+  sessions: EventSessionWrite[],
+): Promise<EventSessionList> {
+  return api.put(`/api/events/${eventId}/sessions`, { sessions });
 }
 
 export function setActiveEventSession(
