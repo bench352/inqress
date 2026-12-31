@@ -33,9 +33,9 @@ class EventResponse(RestModel):
     id: uuid.UUID
     name: str
     description: str
-    date: str
     mode: schema.enum.EventMode
     has_booth_image: bool
+    sessions: list["SessionResponse"] = []
 
 
 class EventModeUpdate(RestModel):
@@ -73,6 +73,9 @@ class SessionListResponse(RestModel):
 
 class ActiveSessionUpdate(RestModel):
     session_id: uuid.UUID
+
+
+EventResponse.model_rebuild()
 
 
 class EmailTemplateResponse(RestModel):
@@ -210,7 +213,6 @@ class ParticipantResponse(RestModel):
     phone: str | None = None
     is_ticket_delivered: bool
     is_ticket_ready: bool
-    checked_in_at: str | None = None
     sessions: list[ParticipantSession] = []
     activated: bool | None
     # None when the participant is not a walk-in.

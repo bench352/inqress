@@ -338,7 +338,7 @@ export default function ParticipantDetailsDialog({
                   <Chip label="Deactivated" color="error" size="small" />
                 )}
                 {isWalkIn
-                  ? participant.checkedInAt == null && (
+                  ? activeSession?.checkedInAt == null && (
                       <Chip
                         label={
                           participant.walkInWaiting ? "Waiting" : "Walk-in"
@@ -488,14 +488,14 @@ export default function ParticipantDetailsDialog({
                   startIcon={<HowToRegIcon />}
                   onClick={() => assistedMutation.mutate()}
                   loading={assistedMutation.isPending}
-                  disabled={!!participant.checkedInAt}
+                  disabled={!!activeSession?.checkedInAt}
                   fullWidth
                 >
                   Confirm at kiosk
                 </Button>
               )}
 
-            {isWalkIn && participant.checkedInAt == null && (
+            {isWalkIn && activeSession?.checkedInAt == null && (
               <Button
                 variant="contained"
                 size="large"

@@ -30,7 +30,6 @@ export interface ParticipantItem {
   phone: string | null;
   isTicketDelivered: boolean;
   isTicketReady: boolean;
-  checkedInAt: string | null;
   sessions: ParticipantSession[];
   activated: boolean | null;
   walkInCode: string | null;
@@ -115,14 +114,6 @@ export function useEventDetail(eventId: string) {
     onSuccess: ({ event, sessions }) => {
       queryClient.setQueryData(queryKeys.event(eventId), event);
       queryClient.setQueryData(queryKeys.sessions(eventId), sessions);
-      queryClient.setQueryData(
-        queryKeys.participants(eventId),
-        (old: ParticipantItem[] | undefined) =>
-          old?.map((p) => ({
-            ...p,
-            checkedInAt: findSessionCheckIn(p, sessions.activeSessionId),
-          })),
-      );
       queryClient.invalidateQueries({
         queryKey: queryKeys.participants(eventId),
       });
@@ -151,16 +142,6 @@ export function useEventDetail(eventId: string) {
       setActiveEventSession(api, eventId, sessionId),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.sessions(eventId), data);
-      // Keep the cached top-level checkedInAt in step with the new active
-      // session until the refetch lands; dialogs read that field.
-      queryClient.setQueryData(
-        queryKeys.participants(eventId),
-        (old: ParticipantItem[] | undefined) =>
-          old?.map((p) => ({
-            ...p,
-            checkedInAt: findSessionCheckIn(p, data.activeSessionId),
-          })),
-      );
       queryClient.invalidateQueries({
         queryKey: queryKeys.participants(eventId),
       });

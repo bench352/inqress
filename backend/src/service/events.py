@@ -4,6 +4,7 @@ import uuid
 
 import phonenumbers
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.orm import Session
 
 import config
 import schema.enum
@@ -24,15 +25,25 @@ def _load_default_template() -> str:
     return _DEFAULT_TEMPLATE_PATH.read_text()
 
 
+def _event_response(
+    row: schema.orm.Event, session: Session
+) -> schema.rest.EventResponse:
+    response = schema.rest.EventResponse.model_validate(row)
+    ordered = service.sessions.ordered_sessions(row.id, session)
+    response.sessions = [
+        schema.rest.SessionResponse(id=item.id, name=item.name, date=item.date)
+        for item in ordered.sessions
+    ]
+    return response
+
+
 def list_events() -> list[schema.rest.EventResponse]:
     with service.db.get_session() as session:
         result = session.execute(
             select(schema.orm.Event).order_by(schema.orm.Event.name)
         )
-        return [
-            schema.rest.EventResponse.model_validate(row)
-            for row in result.scalars().all()
-        ]
+        # shortcut: per-event session queries; batch if the home page gets slow.
+        return [_event_response(row, session) for row in result.scalars().all()]
 
 
 def get_event(event_id: uuid.UUID) -> schema.rest.EventResponse | None:
@@ -41,7 +52,7 @@ def get_event(event_id: uuid.UUID) -> schema.rest.EventResponse | None:
             select(schema.orm.Event).where(schema.orm.Event.id == event_id)
         )
         row = result.scalars().first()
-        return schema.rest.EventResponse.model_validate(row) if row else None
+        return _event_response(row, session) if row else None
 
 
 def create_event(payload: schema.rest.EventCreate) -> schema.rest.EventResponse:
@@ -55,7 +66,6 @@ def create_event(payload: schema.rest.EventCreate) -> schema.rest.EventResponse:
                 id=uuid.uuid4(),
                 name=payload.name,
                 description=payload.description,
-                date=payload.date,
                 email_template=default_template,
                 companion_token=token,
                 kiosk_message="",
@@ -70,12 +80,12 @@ def create_event(payload: schema.rest.EventCreate) -> schema.rest.EventResponse:
                 id=uuid.uuid4(),
                 event_id=row.id,
                 name=service.sessions.ADMISSION_SESSION_NAME,
-                date=payload.date,
+                date=payload.date.isoformat(),
                 position=0,
                 is_active=True,
             )
         )
-        return schema.rest.EventResponse.model_validate(row)
+        return _event_response(row, session)
 
 
 def update_event(
@@ -92,7 +102,7 @@ def update_event(
         row = result.scalars().first()
         if row is None:
             return None
-        return schema.rest.EventResponse.model_validate(row)
+        return _event_response(row, session)
 
 
 def delete_event(event_id: uuid.UUID) -> schema.rest.EventResponse | None:
@@ -103,7 +113,7 @@ def delete_event(event_id: uuid.UUID) -> schema.rest.EventResponse | None:
         row = result.scalars().first()
         if row is None:
             return None
-        response = schema.rest.EventResponse.model_validate(row)
+        response = _event_response(row, session)
         session.execute(delete(schema.orm.Event).where(schema.orm.Event.id == event_id))
         return response
 
@@ -128,7 +138,7 @@ def update_event_mode(
             .returning(schema.orm.Event)
         )
         row = result.scalars().first()
-        return schema.rest.EventResponse.model_validate(row) if row else None
+        return _event_response(row, session) if row else None
 
 
 def get_email_template(event_id: uuid.UUID) -> schema.rest.EmailTemplateResponse | None:

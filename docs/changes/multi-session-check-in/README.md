@@ -172,7 +172,7 @@ Walk-in approval writes the session showing in the header at approve time. A ses
 - [x] [04 — settings](tasks/04-settings.md)
 - [x] [05 — dialog](tasks/05-dialog.md)
 - [x] [06 — companions](tasks/06-companions.md)
-- [ ] [07 — date contract](tasks/07-date-contract.md)
+- [x] [07 — date contract](tasks/07-date-contract.md)
 - [ ] [08 — walk-in ticket email](tasks/08-walk-in-ticket-email.md)
 - [x] [09 — walk-in convert](tasks/09-walk-in-convert.md)
 

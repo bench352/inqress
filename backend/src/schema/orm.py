@@ -26,7 +26,6 @@ class Event(Base):
     description: Mapped[str] = mapped_column(
         sqlalchemy.Text, nullable=False, default=""
     )
-    date: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
     mode: Mapped[str] = mapped_column(
         sqlalchemy.String, nullable=False, default=schema.enum.EventMode.DISABLED
     )
