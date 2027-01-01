@@ -43,6 +43,39 @@ class EventModeUpdate(RestModel):
     mode: schema.enum.EventMode
 
 
+class SessionWrite(RestModel):
+    id: uuid.UUID | None = None
+    name: str
+    date: datetime.date
+
+    @pydantic.field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Name is required")
+        return cleaned
+
+
+class SessionsPut(RestModel):
+    sessions: list[SessionWrite]
+
+
+class SessionResponse(RestModel):
+    id: uuid.UUID
+    name: str
+    date: str
+
+
+class SessionListResponse(RestModel):
+    sessions: list[SessionResponse]
+    active_session_id: uuid.UUID
+
+
+class ActiveSessionUpdate(RestModel):
+    session_id: uuid.UUID
+
+
 class EmailTemplateResponse(RestModel):
     text: str
 
@@ -160,6 +193,13 @@ class ManagedBy(RestModel):
     overwrites_details: bool
 
 
+class ParticipantSession(RestModel):
+    id: uuid.UUID
+    name: str
+    date: str
+    checked_in_at: str | None = None
+
+
 class ParticipantResponse(RestModel):
     id: uuid.UUID
     event_id: uuid.UUID
@@ -172,6 +212,7 @@ class ParticipantResponse(RestModel):
     is_ticket_delivered: bool
     is_ticket_ready: bool
     checked_in_at: str | None = None
+    sessions: list[ParticipantSession] = []
     activated: bool | None
     # None when the participant is not a walk-in.
     walk_in_code: str | None = None
@@ -236,6 +277,7 @@ class EmailCheckinRequest(RestModel):
 
 class ManualCheckinRequest(RestModel):
     participant_id: uuid.UUID
+    session_id: uuid.UUID | None = None
 
 
 class AssistedCheckinRequest(RestModel):
@@ -420,12 +462,16 @@ class WalkInFormAttribute(RestModel):
 
 class WalkInFormResponse(RestModel):
     event_name: str
+    session_name: str
+    session_date: str
     open: bool
     attributes: list[WalkInFormAttribute] = []
 
 
 class WalkInCodeResponse(RestModel):
     event_name: str
+    session_name: str
+    session_date: str
     code: str
 
 

@@ -39,7 +39,9 @@ def checkin_manual(
     event_id: uuid.UUID, payload: schema.rest.ManualCheckinRequest
 ) -> schema.rest.CheckinResponse:
     try:
-        return service.checkin.checkin_manual(event_id, payload.participant_id)
+        return service.checkin.checkin_manual(
+            event_id, payload.participant_id, payload.session_id
+        )
     except service.errors.DomainError as exc:
         raise api.utils.http_error(exc)
 

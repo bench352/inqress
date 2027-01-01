@@ -74,7 +74,15 @@ class Event(Base):
 
 class EventSession(Base):
     __tablename__ = "event_session"
-    __table_args__ = (sqlalchemy.Index("ix_event_session_event_id", "event_id"),)
+    __table_args__ = (
+        sqlalchemy.Index("ix_event_session_event_id", "event_id"),
+        sqlalchemy.Index(
+            "uq_event_session_active",
+            "event_id",
+            unique=True,
+            sqlite_where=sqlalchemy.text("is_active = 1"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(sqlalchemy.Uuid, primary_key=True)
     event_id: Mapped[uuid.UUID] = mapped_column(
@@ -84,6 +92,15 @@ class EventSession(Base):
     )
     name: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
     date: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
+    position: Mapped[int] = mapped_column(
+        sqlalchemy.Integer, nullable=False, default=0, server_default="0"
+    )
+    is_active: Mapped[bool] = mapped_column(
+        sqlalchemy.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sqlalchemy.false(),
+    )
 
     event: Mapped["Event"] = relationship(back_populates="sessions")
     attendance_logs: Mapped[list["AttendanceLog"]] = relationship(
@@ -183,13 +200,6 @@ class AttendanceLog(Base):
     session: Mapped["EventSession"] = relationship(back_populates="attendance_logs")
     participant: Mapped["Participant"] = relationship(back_populates="attendance_logs")
 
-
-Participant.checkedInAt = column_property(
-    sqlalchemy.select(AttendanceLog.checked_in_at)
-    .where(AttendanceLog.participant_id == Participant.id)
-    .correlate_except(AttendanceLog)
-    .scalar_subquery()
-)
 
 Participant.isTicketReady = column_property(Participant.ticket_img.isnot(None))
 

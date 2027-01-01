@@ -1,6 +1,7 @@
 import datetime
 import logging
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy import and_, delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
@@ -99,6 +100,10 @@ def refuse(
     )
 
 
+def already_checked_in_reason(session_name: str) -> str:
+    return f"Already checked in for {session_name}."
+
+
 def _attendance_exists(
     session: Session, session_id: uuid.UUID, participant_id: uuid.UUID
 ) -> bool:
@@ -150,23 +155,35 @@ def insert_attendance(
     return checked_in_at
 
 
-def delete_attendance(event_id: uuid.UUID, participant_id: uuid.UUID) -> bool:
-    """Remove a check-in. True when an attendance row was deleted."""
+def delete_attendance(
+    event_id: uuid.UUID,
+    participant_id: uuid.UUID,
+    event_session_id: uuid.UUID | None = None,
+) -> bool:
+    """Remove a check-in for one session. True when a row was deleted."""
     with service.db.get_session() as session:
+        target = service.sessions.resolve_session(event_id, event_session_id, session)
         result = session.execute(
             delete(schema.orm.AttendanceLog).where(
                 schema.orm.AttendanceLog.event_id == event_id,
+                schema.orm.AttendanceLog.session_id == target.id,
                 schema.orm.AttendanceLog.participant_id == participant_id,
             )
         )
         deleted = result.rowcount > 0  # type: ignore[attr-defined]
+        active = service.sessions.is_active_session(event_id, target.id, session)
     if deleted:
         evt = schema.sse.SseEvent[schema.sse.AttendanceClearedData](
             event_type=schema.sse.SseEventType.ATTENDANCE_CLEARED,
             type=schema.sse.SseType.NOTIFICATION,
-            data=schema.sse.AttendanceClearedData(participant_id=str(participant_id)),
+            data=schema.sse.AttendanceClearedData(
+                participant_id=str(participant_id),
+                session_id=str(target.id),
+            ),
         )
         service.event_stream.event_stream_manager.send(event_id, evt)
+        if active:
+            service.companion_stream.companion_stream_manager.send(event_id, evt)
     return deleted
 
 
@@ -177,13 +194,19 @@ def emit_attendance(
     name: str,
     method: str,
     checked_in_at: str,
+    event_session_id: uuid.UUID,
 ) -> list[schema.rest.CheckinAttribute]:
-    attributes = _kiosk_attributes(event_id, participant_id)
+    with service.db.get_session() as session:
+        attributes = _kiosk_attributes(event_id, participant_id, session=session)
+        active = service.sessions.is_active_session(
+            event_id, event_session_id, session=session
+        )
     evt = schema.sse.SseEvent[schema.sse.AttendanceNotificationData](
         event_type=schema.sse.SseEventType.ATTENDANCE,
         type=schema.sse.SseType.NOTIFICATION,
         data=schema.sse.AttendanceNotificationData(
             participant_id=str(participant_id),
+            session_id=str(event_session_id),
             title=title,
             name=name,
             check_in_method=method,
@@ -192,8 +215,8 @@ def emit_attendance(
         ),
     )
     service.event_stream.event_stream_manager.send(event_id, evt)
-    # Also deliver attendance to companion devices (kiosk shows scanner success etc.)
-    service.companion_stream.companion_stream_manager.send(event_id, evt)
+    if active:
+        service.companion_stream.companion_stream_manager.send(event_id, evt)
     return attributes
 
 
@@ -220,6 +243,51 @@ def _emit_scan_refusal(
     )
 
 
+def attendance_times(
+    event_id: uuid.UUID,
+    participant_ids: Sequence[uuid.UUID],
+    session: Session,
+    session_id: uuid.UUID | None = None,
+) -> dict[uuid.UUID, dict[uuid.UUID, str]]:
+    """Check-in times by participant and session, optionally one session."""
+    if not participant_ids:
+        return {}
+    query = select(
+        schema.orm.AttendanceLog.participant_id,
+        schema.orm.AttendanceLog.session_id,
+        schema.orm.AttendanceLog.checked_in_at,
+    ).where(
+        schema.orm.AttendanceLog.event_id == event_id,
+        schema.orm.AttendanceLog.participant_id.in_(participant_ids),
+    )
+    if session_id is not None:
+        query = query.where(schema.orm.AttendanceLog.session_id == session_id)
+    times: dict[uuid.UUID, dict[uuid.UUID, str]] = {}
+    for participant_id, row_session_id, checked_in_at in session.execute(query).all():
+        times.setdefault(participant_id, {})[row_session_id] = checked_in_at
+    return times
+
+
+def _conflict_participants(
+    event_id: uuid.UUID,
+    participants: Sequence[schema.orm.Participant],
+    session: Session,
+) -> list[schema.rest.ConflictParticipant]:
+    active_id = service.sessions.active_session_id(event_id, session)
+    times = attendance_times(
+        event_id,
+        [participant.id for participant in participants],
+        session,
+        session_id=active_id,
+    )
+    result = []
+    for participant in participants:
+        conflict = schema.rest.ConflictParticipant.model_validate(participant)
+        conflict.checked_in_at = times.get(participant.id, {}).get(active_id)
+        result.append(conflict)
+    return result
+
+
 def _checkin_participant(
     event_id: uuid.UUID,
     event: schema.orm.Event,
@@ -229,11 +297,11 @@ def _checkin_participant(
     """Check a resolved participant in; shared by the phone and email lookups."""
     with service.db.get_session() as session:
         try:
-            session_id = service.sessions.active_session_id(event_id, session)
+            target = service.sessions.active_session(event_id, session)
         except service.errors.DomainError as e:
             return refuse(e.detail)
-        if _attendance_exists(session, session_id, participant.id):
-            return refuse("Already checked in")
+        if _attendance_exists(session, target.id, participant.id):
+            return refuse(already_checked_in_reason(target.name))
 
         inactive = _inactive_reason(participant.activated)
         if inactive is not None:
@@ -245,10 +313,10 @@ def _checkin_participant(
         participant_id = participant.id
 
     checked_in_at = insert_attendance(
-        event_id, participant_id, method, is_test, session_id
+        event_id, participant_id, method, is_test, target.id
     )
     if checked_in_at is None:
-        return refuse("Already checked in")
+        return refuse(already_checked_in_reason(target.name))
 
     attributes = emit_attendance(
         event_id,
@@ -257,6 +325,7 @@ def _checkin_participant(
         participant_name,
         method,
         checked_in_at,
+        target.id,
     )
 
     return schema.rest.CheckinResponse(
@@ -323,12 +392,12 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
             return scan_refuse("You are not registered for this event.")
 
         try:
-            session_id = service.sessions.active_session_id(event_id, session)
+            target = service.sessions.active_session(event_id, session)
         except service.errors.DomainError as e:
             return scan_refuse(e.detail)
-        if _attendance_exists(session, session_id, payload.participant_id):
+        if _attendance_exists(session, target.id, payload.participant_id):
             return scan_refuse(
-                "Already checked in.",
+                already_checked_in_reason(target.name),
                 participant.title,
                 participant.name,
                 participant.id,
@@ -351,12 +420,12 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
         participant_id = payload.participant_id
 
     checked_in_at = insert_attendance(
-        event_id, participant_id, "scan", is_test, session_id
+        event_id, participant_id, "scan", is_test, target.id
     )
     if checked_in_at is None:
         # The scan session above is closed here; attributes open their own.
         return scan_refuse(
-            "Already checked in.",
+            already_checked_in_reason(target.name),
             participant_title,
             participant_name,
             participant_id,
@@ -370,6 +439,7 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
         participant_name,
         "scan",
         checked_in_at,
+        target.id,
     )
 
     return schema.rest.CheckinResponse(
@@ -417,9 +487,10 @@ def checkin_by_phone(
             return refuse("No participant found with this phone number")
 
         if len(participants) > 1:
-            conflicting = [
-                schema.rest.ConflictParticipant.model_validate(p) for p in participants
-            ]
+            try:
+                conflicting = _conflict_participants(event_id, participants, session)
+            except service.errors.DomainError as e:
+                return refuse(e.detail)
             return schema.rest.CheckinResponse(
                 success=False,
                 detail=schema.rest.CheckinConflictDetail(
@@ -464,9 +535,10 @@ def checkin_by_email(event_id: uuid.UUID, email: str) -> schema.rest.CheckinResp
             return refuse("No participant found with this email address")
 
         if len(participants) > 1:
-            conflicting = [
-                schema.rest.ConflictParticipant.model_validate(p) for p in participants
-            ]
+            try:
+                conflicting = _conflict_participants(event_id, participants, session)
+            except service.errors.DomainError as e:
+                return refuse(e.detail)
             return schema.rest.CheckinResponse(
                 success=False,
                 detail=schema.rest.CheckinConflictDetail(
@@ -479,10 +551,14 @@ def checkin_by_email(event_id: uuid.UUID, email: str) -> schema.rest.CheckinResp
 
 
 def checkin_manual(
-    event_id: uuid.UUID, participant_id: uuid.UUID
+    event_id: uuid.UUID,
+    participant_id: uuid.UUID,
+    event_session_id: uuid.UUID | None = None,
 ) -> schema.rest.CheckinResponse:
     try:
-        info = _lookup_participant_for_checkin(event_id, participant_id)
+        info = _lookup_participant_for_checkin(
+            event_id, participant_id, event_session_id
+        )
     except service.errors.DomainError as e:
         return refuse(e.detail)
 
@@ -491,7 +567,7 @@ def checkin_manual(
         event_id, participant_id, "manual", is_test, info.session_id
     )
     if checked_in_at is None:
-        return refuse("Participant is already checked in")
+        return refuse(already_checked_in_reason(info.session_name))
 
     attributes = emit_attendance(
         event_id,
@@ -500,6 +576,7 @@ def checkin_manual(
         info.participant_name,
         "manual",
         checked_in_at,
+        info.session_id,
     )
 
     return schema.rest.CheckinResponse(
@@ -524,7 +601,9 @@ def get_ticket_image(event_id: uuid.UUID, participant_id: uuid.UUID) -> bytes | 
 
 
 def _lookup_participant_for_checkin(
-    event_id: uuid.UUID, participant_id: uuid.UUID
+    event_id: uuid.UUID,
+    participant_id: uuid.UUID,
+    event_session_id: uuid.UUID | None = None,
 ) -> schema.service.CheckinInfo:
     with service.db.get_session() as session:
         event = (
@@ -553,9 +632,9 @@ def _lookup_participant_for_checkin(
         if participant is None:
             raise service.errors.NotFound("Participant not found")
 
-        session_id = service.sessions.active_session_id(event_id, session)
-        if _attendance_exists(session, session_id, participant_id):
-            raise service.errors.Validation("Participant is already checked in")
+        target = service.sessions.resolve_session(event_id, event_session_id, session)
+        if _attendance_exists(session, target.id, participant_id):
+            raise service.errors.Validation(already_checked_in_reason(target.name))
 
         inactive = _inactive_reason(participant.activated)
         if inactive is not None:
@@ -563,7 +642,8 @@ def _lookup_participant_for_checkin(
 
         return schema.service.CheckinInfo(
             event_mode=schema.enum.EventMode(event.mode),
-            session_id=session_id,
+            session_id=target.id,
+            session_name=target.name,
             participant_id=participant.id,
             participant_title=participant.title,
             participant_name=participant.name,

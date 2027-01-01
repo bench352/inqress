@@ -12,6 +12,7 @@ import service.errors
 import service.events
 import service.filenames
 import service.job_registry
+import service.sessions
 import service.ticket
 
 router = fastapi.APIRouter(prefix="/events", tags=["Events"])
@@ -97,6 +98,37 @@ def replace_event_attributes(
     api.utils.check_event_exists(event_id)
     try:
         return service.attributes.replace_attributes(event_id, payload)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
+
+
+@router.get("/{event_id}/sessions")
+def list_sessions(event_id: uuid.UUID) -> schema.rest.SessionListResponse:
+    api.utils.check_event_exists(event_id)
+    try:
+        return service.sessions.list_sessions(event_id)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
+
+
+@router.put("/{event_id}/sessions")
+def save_sessions(
+    event_id: uuid.UUID, payload: schema.rest.SessionsPut
+) -> schema.rest.SessionListResponse:
+    api.utils.check_event_exists(event_id)
+    try:
+        return service.sessions.save_sessions(event_id, payload)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
+
+
+@router.put("/{event_id}/sessions/active")
+def set_active_session(
+    event_id: uuid.UUID, payload: schema.rest.ActiveSessionUpdate
+) -> schema.rest.SessionListResponse:
+    api.utils.check_event_exists(event_id)
+    try:
+        return service.sessions.set_active_session(event_id, payload.session_id)
     except service.errors.DomainError as exc:
         raise api.utils.http_error(exc)
 
