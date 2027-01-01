@@ -23,6 +23,8 @@ interface Props {
   title: string;
   onClick: (participantId: string) => void;
   id?: string;
+  activeSessionId?: string | null;
+  attended?: boolean;
 }
 
 // Vertical gutter between card rows — matches Grid `spacing={2}` (2 x 8px), so
@@ -38,6 +40,8 @@ export default function ParticipantGrid({
   title,
   onClick,
   id,
+  activeSessionId,
+  attended,
 }: Props) {
   const theme = useTheme();
   const cols = useMediaQuery(theme.breakpoints.up("sm")) ? 2 : 1;
@@ -130,7 +134,12 @@ export default function ParticipantGrid({
             <Grid container spacing={2}>
               {bands[virtualRow.index].map((a) => (
                 <Grid key={a.id} size={{ xs: 12, sm: 6 }}>
-                  <ParticipantCard participant={a} onOpen={handleOpen} />
+                  <ParticipantCard
+                    participant={a}
+                    activeSessionId={activeSessionId}
+                    attended={attended}
+                    onOpen={handleOpen}
+                  />
                 </Grid>
               ))}
             </Grid>
