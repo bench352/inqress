@@ -18,6 +18,7 @@ class SseEventType(enum.StrEnum):
     EXPORT_TICKET_ZIP = "EXPORT_TICKET_ZIP"
     EXPORT_TICKET_ZIP_READY = "EXPORT_TICKET_ZIP_READY"
     CHANGE_MODE = "CHANGE_MODE"
+    CHANGE_SESSION = "CHANGE_SESSION"
     DATA_SOURCE_SYNC = "DATA_SOURCE_SYNC"
     CONTROL = "CONTROL"
     PARTICIPANT_CHANGED = "PARTICIPANT_CHANGED"
@@ -144,6 +145,11 @@ class ExportTicketZipErrorData(schema.rest.RestModel):
 
 class ChangeModeData(schema.rest.RestModel):
     value: str
+
+
+class ActiveSessionData(schema.rest.RestModel):
+    session_id: str
+    name: str
 
 
 class DataSourceSyncData(schema.rest.RestModel):

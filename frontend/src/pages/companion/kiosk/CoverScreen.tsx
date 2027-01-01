@@ -6,6 +6,7 @@ import {
   kioskAccentClass,
   kioskContainedSx,
 } from "./kioskStyles";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import EmailIcon from "@mui/icons-material/Email";
 import MeetingRoomOutlinedIcon from "@mui/icons-material/MeetingRoomOutlined";
 import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
@@ -16,6 +17,7 @@ export const DEFAULT_KIOSK_MESSAGE =
 
 interface Props {
   eventName?: string;
+  sessionName?: string;
   message?: string;
   accentColor: string | null;
   coverUrl: string | null;
@@ -32,6 +34,7 @@ interface Props {
  */
 export default function CoverScreen({
   eventName,
+  sessionName,
   message,
   accentColor,
   coverUrl,
@@ -85,7 +88,15 @@ export default function CoverScreen({
           gap: 6,
         }}
       >
-        <Stack spacing={1.5}>
+        <Box
+          sx={{
+            alignSelf: "stretch",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 1.5,
+          }}
+        >
           <Typography
             variant="kioskEventName"
             sx={{
@@ -101,10 +112,41 @@ export default function CoverScreen({
           >
             {eventName}
           </Typography>
+          {sessionName && (
+            <Stack
+              aria-label={`Active session: ${sessionName}`}
+              direction="row"
+              spacing={1}
+              sx={{
+                maxWidth: "100%",
+                minWidth: 0,
+                px: 2,
+                py: 1.5,
+                bgcolor: "grey.100",
+                borderRadius: 1,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <AccessTimeIcon
+                aria-hidden
+                sx={{
+                  color: accentOnSurface(
+                    accentColor ?? "#000000",
+                    KIOSK_MARKS_SURFACE,
+                  ),
+                  flexShrink: 0,
+                }}
+              />
+              <Typography variant="kioskSubtitle" noWrap sx={{ minWidth: 0 }}>
+                {sessionName}
+              </Typography>
+            </Stack>
+          )}
           <Typography variant="kioskBody">
             {message?.trim() || DEFAULT_KIOSK_MESSAGE}
           </Typography>
-        </Stack>
+        </Box>
 
         <Stack spacing={2} sx={{ width: "100%", maxWidth: 420, mt: 2 }}>
           <Typography variant="kioskSectionHeading">

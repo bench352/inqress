@@ -8,12 +8,12 @@ An organizer needs a guest admitted again at a later session. Today one attendan
 
 - An organizer can add, rename, reorder, and remove sessions. Each session has a name and a date.
 - A guest is admitted once per session. A repeat scan in the active session is refused with that session name. A later session admits a guest who missed an earlier session.
-- The organizer switches the active session from a picker. Kiosk and scanner then show that session name and date.
+- The organizer switches the active session from a picker. Kiosk and scanner then show that session name.
 - Attended and the attendance count follow the active session. A guest admitted only to another session sits in Checked into another session.
 - The guest dialog lists each session with its check-in time, or a dash. Staff can mark or undo the active session from the options column.
 - An existing event keeps its guests and check-ins as one Admission session on its current date.
 - Events home shows the date range, and a second line with the session count when the event has more than one session.
-- The walk-in form, code page, and kiosk wait screen show the active session name and date.
+- The walk-in form and code page show the active session name and date.
 - A walk-in approved at the kiosk receives the ticket by email. That ticket scans at later sessions.
 
 ## Design
@@ -144,7 +144,7 @@ Events home shows the date range, or one date. A second line shows `N sessions` 
 
 Event settings replaces the date field with a session list. Save writes every row at once.
 
-The scanner adds a second footer line with the session name and date. The kiosk places that line under the event name. The walk-in form, code page, and kiosk wait screen show the active session name and date.
+The scanner adds a centered strip above the footer with the active session name only. The kiosk puts a grey plate under the event name with the session clock icon and name only. The closed screen and the kiosk wait screen show no session. The walk-in form and code page show the active session name and date.
 
 Attended lists the active session, and the card shows that time. Checked into another session lists every other admit; the card carries no check-in strip, because the dialog shows every session's check-in.
 
@@ -171,7 +171,7 @@ Walk-in approval writes the session showing in the header at approve time. A ses
 - [x] [03 — active session and list](tasks/03-active-session-and-list.md)
 - [x] [04 — settings](tasks/04-settings.md)
 - [x] [05 — dialog](tasks/05-dialog.md)
-- [ ] [06 — companions](tasks/06-companions.md)
+- [x] [06 — companions](tasks/06-companions.md)
 - [ ] [07 — date contract](tasks/07-date-contract.md)
 - [ ] [08 — walk-in ticket email](tasks/08-walk-in-ticket-email.md)
 - [x] [09 — walk-in convert](tasks/09-walk-in-convert.md)

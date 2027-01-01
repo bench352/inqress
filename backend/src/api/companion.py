@@ -17,6 +17,7 @@ import service.companion_stream
 import service.db
 import service.errors
 import service.events
+import service.sessions
 import service.uploads
 import service.walk_in
 
@@ -104,7 +105,10 @@ async def companion_streams(
     except service.errors.Unauthorized as exc:
         raise api.utils.http_error(exc)
 
-    q: asyncio.Queue = manager.subscribe(event_id, mode)
+    seed = await asyncio.to_thread(
+        service.companion_stream.active_session_event, event_id
+    )
+    q: asyncio.Queue = manager.subscribe(event_id, mode, seed=seed)
     try:
         while True:
             try:
@@ -207,11 +211,15 @@ def get_companion_display(event_id: uuid.UUID, request: fastapi.Request) -> dict
         "Please present your QR code to the receptionist."
     )
     walk_in = service.events.get_walk_in_settings(event_id)
+    with service.db.get_session() as db:
+        active = service.sessions.active_session(event_id, db)
     return {
         "eventName": ev.name,
         "kioskMessage": msg,
         "mode": ev.mode,
         "walkInEnabled": bool(walk_in and walk_in.enabled),
+        "sessionId": str(active.id),
+        "sessionName": active.name,
     }
 
 
