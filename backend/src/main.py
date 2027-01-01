@@ -16,6 +16,7 @@ import api.events
 import api.health
 import api.info
 import api.participants
+import api.push
 import api.spreadsheet
 import api.streams
 import api.walk_in
@@ -106,6 +107,7 @@ admin_router.include_router(api.event_images.router)
 admin_router.include_router(api.walk_in.admin_router)
 admin_router.include_router(api.participants.router)
 admin_router.include_router(api.participants.bulk_email_router)
+admin_router.include_router(api.push.router)
 admin_router.include_router(api.checkin.router_authed)
 admin_router.include_router(api.spreadsheet.router)
 admin_router.include_router(api.data_source.router)

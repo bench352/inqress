@@ -406,6 +406,20 @@ class DataSourcePreviewResponse(RestModel):
     sheets: dict[str, SheetPreview]
 
 
+class PushSubscriptionKeys(RestModel):
+    p256dh: str = pydantic.Field(min_length=1, max_length=200)
+    auth: str = pydantic.Field(min_length=1, max_length=200)
+
+
+class PushSubscriptionUpsert(RestModel):
+    endpoint: str = pydantic.Field(min_length=1, max_length=2048)
+    keys: PushSubscriptionKeys
+
+
+class PushSubscriptionDelete(RestModel):
+    endpoint: str = pydantic.Field(min_length=1, max_length=2048)
+
+
 class InfoResponse(RestModel):
     org_name: str | None
     from_header: str
@@ -414,6 +428,7 @@ class InfoResponse(RestModel):
     email_configured: bool
     app_version: str
     max_upload_mb: int
+    push_public_key: str
 
 
 class CompanionSessionRequest(RestModel):
