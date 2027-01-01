@@ -411,6 +411,7 @@ class InfoResponse(RestModel):
     from_header: str
     from_error: str | None = None
     email_footer_enabled: bool
+    email_configured: bool
     app_version: str
     max_upload_mb: int
 

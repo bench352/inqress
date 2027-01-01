@@ -6,6 +6,7 @@ import fastapi.responses
 import api.utils
 import schema.rest
 import service.companion_stream
+import service.email
 import service.errors
 import service.events
 import service.walk_in
@@ -65,12 +66,17 @@ def set_walk_in_settings(
     status_code=fastapi.status.HTTP_204_NO_CONTENT,
 )
 def admit_walk_in(
-    event_id: uuid.UUID, participant_id: uuid.UUID
+    event_id: uuid.UUID,
+    participant_id: uuid.UUID,
+    background_tasks: fastapi.BackgroundTasks,
 ) -> fastapi.responses.Response:
     try:
-        service.walk_in.admit(event_id, participant_id)
+        live = service.walk_in.admit(event_id, participant_id)
     except service.errors.DomainError as exc:
         raise api.utils.http_error(exc)
+    background_tasks.add_task(
+        service.email.walk_in_admitted_task, event_id, participant_id, live
+    )
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 

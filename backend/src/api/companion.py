@@ -9,6 +9,7 @@ import fastapi.sse
 from sqlalchemy import select
 
 import api.utils
+import config
 import schema.orm
 import schema.rest
 import service.auth
@@ -217,6 +218,7 @@ def get_companion_display(event_id: uuid.UUID, request: fastapi.Request) -> dict
         "eventName": ev.name,
         "kioskMessage": msg,
         "mode": ev.mode,
+        "emailConfigured": bool(config.get_config().email_smtp.host),
         "walkInEnabled": bool(walk_in and walk_in.enabled),
         "sessionId": str(active.id),
         "sessionName": active.name,

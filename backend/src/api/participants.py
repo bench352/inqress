@@ -1,4 +1,3 @@
-import logging
 import uuid
 
 import fastapi
@@ -16,8 +15,6 @@ import service.ticket
 import service.participants
 import schema.rest
 import service.job_registry
-
-logger = logging.getLogger(__name__)
 
 router = fastapi.APIRouter(
     prefix="/events/{event_id}/participants", tags=["Participants"]
@@ -261,31 +258,9 @@ def send_email(
         )
     check_from_address()
     try:
-        ticket_email = service.email.load_ticket_email(event, participant_id)
+        service.email.deliver_ticket_email(event, participant)
     except service.errors.DomainError as exc:
         raise api.utils.http_error(exc)
-    setup = ticket_email.setup
-    ticket_card = service.email.render_ticket_card(
-        event_id, participant_id, participant.name
-    )
-    service.email.send_ticket_email(
-        participant.email or "",
-        setup.subject,
-        setup.template,
-        participant.title,
-        participant.name,
-        setup.event_name,
-        setup.sender_name,
-        ticket_email.qr_bytes,
-        ticket_card=ticket_card,
-        include_footer=setup.include_footer,
-    )
-    if not service.participants.mark_ticket_delivered(event_id, participant_id):
-        logger.warning(
-            "Failed to mark ticket delivered for participant %s in event %s",
-            participant_id,
-            event_id,
-        )
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 

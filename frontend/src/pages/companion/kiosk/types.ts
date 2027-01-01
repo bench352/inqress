@@ -7,6 +7,7 @@ export interface CheckinSuccessDetail {
   title: string | null;
   name: string;
   attributes?: CheckinAttribute[];
+  method?: string;
 }
 
 export interface WalkInGuest {

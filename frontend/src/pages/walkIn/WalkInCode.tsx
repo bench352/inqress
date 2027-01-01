@@ -12,7 +12,11 @@ export default function WalkInCode({ saved }: { saved: WalkInCodeData }) {
 
   return (
     <WalkInPage>
-      <WalkInHeader eventName={saved.eventName} />
+      <WalkInHeader
+        eventName={saved.eventName}
+        sessionName={saved.sessionName}
+        sessionDate={saved.sessionDate}
+      />
       <WalkInStepper activeStep={1}>
         <Typography sx={{ mb: 1 }}>
           Please continue your sign-up at the reception. On the kiosk device:

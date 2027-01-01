@@ -2,6 +2,8 @@ const key = (eventId: string) => `walk-in-code:${eventId}`;
 
 export interface WalkInCode {
   eventName: string;
+  sessionName: string;
+  sessionDate: string;
   code: string;
 }
 
@@ -19,6 +21,10 @@ export function readWalkInCode(eventId: string): WalkInCode | null {
     }
     return {
       eventName: typeof parsed.eventName === "string" ? parsed.eventName : "",
+      sessionName:
+        typeof parsed.sessionName === "string" ? parsed.sessionName : "",
+      sessionDate:
+        typeof parsed.sessionDate === "string" ? parsed.sessionDate : "",
       code: parsed.code,
     };
   } catch {

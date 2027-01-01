@@ -50,6 +50,7 @@ import ParticipantGrid from "./components/ParticipantGrid";
 import EmptyState from "@/components/EmptyState";
 import SectionHeading from "@/components/SectionHeading";
 import { useApi } from "@/api";
+import { useAppInfo } from "@/providers/useAppInfo";
 import { useDebounce } from "@/hooks/useDebounce.ts";
 
 export default function EventDetail() {
@@ -57,6 +58,7 @@ export default function EventDetail() {
   const search = useSearch({ from: "/app-shell/admin/events/$eventId" });
   const navigate = useNavigate();
   const api = useApi();
+  const { emailConfigured } = useAppInfo();
   const { enqueueSnackbar } = useSnackbar();
   const {
     detail: {
@@ -336,7 +338,7 @@ export default function EventDetail() {
 
   const hasActionsContent =
     filteredPending.length > 0 ||
-    undeliveredReadyCount > 0 ||
+    (emailConfigured && undeliveredReadyCount > 0) ||
     notReadyCount > 0 ||
     !!createParticipantProgress?.inProgress ||
     !!sendEmailProgress?.inProgress ||

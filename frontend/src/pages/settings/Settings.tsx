@@ -1,5 +1,7 @@
 import { useState } from "react";
 import {
+  Alert,
+  AlertTitle,
   List,
   ListItem,
   ListItemButton,
@@ -20,8 +22,14 @@ import CallToActionOutlinedIcon from "@mui/icons-material/CallToActionOutlined";
 import LicenseDialog from "./components/LicenseDialog";
 
 export default function Settings() {
-  const { orgName, fromHeader, fromError, emailFooterEnabled, appVersion } =
-    useAppInfo();
+  const {
+    orgName,
+    fromHeader,
+    fromError,
+    emailFooterEnabled,
+    emailConfigured,
+    appVersion,
+  } = useAppInfo();
   const [licenseDialogOpen, setLicenseDialogOpen] = useState(false);
 
   return (
@@ -67,6 +75,13 @@ export default function Settings() {
           />
         </ListItem>
       </List>
+
+      {!emailConfigured && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          <AlertTitle>Email account is not configured</AlertTitle>
+          Email ticket delivery will not be available
+        </Alert>
+      )}
 
       <SectionHeading icon={<InfoOutlinedIcon />}>About InQRess</SectionHeading>
       <List dense disablePadding sx={{ pt: 1 }}>

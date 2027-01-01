@@ -390,7 +390,8 @@ def _send_clear_walk_in(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
     )
 
 
-def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
+def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> bool:
+    """Admit a waiting guest. Returns whether the event was Live (ticket email due)."""
     with service.db.get_session() as session:
         row = session.execute(
             select(schema.orm.Participant, schema.orm.Event.mode)
@@ -440,6 +441,7 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
     service.participants.notify_participant_changed(
         event_id, participant_id, activated=True, walk_in_waiting=False
     )
+    return mode == schema.enum.EventMode.LIVE
 
 
 def dismiss(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
