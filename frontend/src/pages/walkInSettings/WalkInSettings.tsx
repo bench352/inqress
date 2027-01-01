@@ -26,6 +26,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { useSnackbar } from "notistack";
 import { getErrorMessage, useApi } from "@/api";
+import { downloadBlob } from "@/utils/download";
 import {
   deleteWalkInImage,
   getWalkInImage,
@@ -245,12 +246,7 @@ export default function WalkInSettings() {
         });
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "walk-in-form-qr.png";
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      downloadBlob(blob, "walk-in-form-qr.png");
     }, "image/png");
   };
 

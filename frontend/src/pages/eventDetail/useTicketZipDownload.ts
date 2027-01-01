@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useSnackbar } from "notistack";
 
 import { ApiError, useApi } from "../../api";
+import { downloadBlob } from "@/utils/download";
 
 export interface TicketZipDownloadState {
   ticketZipDownloadId: string | null;
@@ -34,14 +35,7 @@ export function useTicketZipDownload(eventId: string): TicketZipDownloadState {
     const downloadPath = `/api/events/${eventId}/ticketImages/${ticketZipDownloadId}`;
     try {
       const blob = await api.getBlob(downloadPath);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "tickets.zip";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, "tickets.zip");
       enqueueSnackbar("Ticket images downloaded.", { variant: "success" });
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {

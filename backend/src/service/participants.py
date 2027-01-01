@@ -1,9 +1,12 @@
+import csv
 import datetime
+import io
 import logging
 import math
 import time
 import typing
 import uuid
+import zoneinfo
 from dataclasses import dataclass
 
 import rapidfuzz
@@ -417,6 +420,55 @@ def list_participants(event_id: uuid.UUID) -> list[schema.rest.ParticipantRespon
             _to_response(row, source, values.get(row.id, []), session_context)
             for row, source in rows
         ]
+
+
+def _escape_formula(value: str) -> str:
+    dangerous = ("=", "+", "-", "@", "\t", "\r", "\n", "＝", "＋", "－", "＠")
+    if value.lstrip()[:1] in dangerous:
+        return "'" + value
+    return value
+
+
+def _local_iso(value: str | None, zone: zoneinfo.ZoneInfo) -> str:
+    if not value:
+        return ""
+    parsed = datetime.datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+    return parsed.astimezone(zone).isoformat()
+
+
+def attendance_csv(event_id: uuid.UUID, zone: zoneinfo.ZoneInfo) -> bytes:
+    participants = list_participants(event_id)
+    attributes = service.attributes.list_attributes(event_id)
+    sessions = service.sessions.list_sessions(event_id).sessions
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    headers = ["Title", "Name", "Phone", "Email"]
+    headers.extend(attribute.name for attribute in attributes)
+    headers.extend(session.name for session in sessions)
+    writer.writerow([_escape_formula(value) for value in headers])
+
+    # shortcut: duplicate session names stay duplicate headers, disambiguate if
+    # an event reuses a name
+    for participant in participants:
+        values = {
+            attribute.name: attribute.value for attribute in participant.attributes
+        }
+        times = {session.id: session.checked_in_at for session in participant.sessions}
+        row = [
+            participant.title or "",
+            participant.name,
+            f"{participant.country_code} {participant.phone}"
+            if participant.country_code and participant.phone
+            else "",
+            participant.email or "",
+        ]
+        row.extend(values.get(attribute.name, "") for attribute in attributes)
+        row.extend(_local_iso(times.get(session.id), zone) for session in sessions)
+        writer.writerow([_escape_formula(value) for value in row])
+    return output.getvalue().encode("utf-8-sig")
 
 
 def get_participant(

@@ -37,6 +37,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpango-1.0-0 \
     libpangoft2-1.0-0 \
     libxkbcommon0 \
+    tzdata-legacy \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=backend-build /app/.venv /app/.venv

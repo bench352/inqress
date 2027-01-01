@@ -1,4 +1,5 @@
 import uuid
+import zoneinfo
 
 import fastapi
 import fastapi.responses
@@ -12,6 +13,7 @@ import service.errors
 import service.events
 import service.filenames
 import service.job_registry
+import service.participants
 import service.sessions
 import service.ticket
 
@@ -225,6 +227,34 @@ def download_ticket_images(
         headers={
             "Content-Disposition": service.filenames.attachment_disposition(
                 "tickets.zip"
+            )
+        },
+    )
+
+
+@router.get("/{event_id}/attendance")
+def export_attendance(
+    event_id: uuid.UUID,
+    timezone: str = fastapi.Query(..., max_length=64),
+) -> fastapi.responses.Response:
+    api.utils.check_event_exists(event_id)
+    try:
+        zone = zoneinfo.ZoneInfo(timezone)
+    except zoneinfo.ZoneInfoNotFoundError, ValueError:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_400_BAD_REQUEST,
+            detail="Unknown timezone",
+        )
+    try:
+        body = service.participants.attendance_csv(event_id, zone)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
+    return fastapi.responses.Response(
+        content=body,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": service.filenames.attachment_disposition(
+                "attendance.csv"
             )
         },
     )

@@ -56,6 +56,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
 import dayjs from "dayjs";
 import { getErrorMessage, useApi } from "@/api";
+import { downloadBlob } from "@/utils/download";
 import type { EventSession } from "@/api/events";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
@@ -107,6 +108,29 @@ export default function EventSettings() {
       ),
     onError: (err: Error) =>
       enqueueSnackbar(getErrorMessage(err), { variant: "error" }),
+  });
+
+  const exportAttendanceMutation = useMutation({
+    mutationFn: async () => {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!timezone) {
+        throw new Error("Could not determine your timezone.");
+      }
+      return api.getBlob(
+        `/api/events/${eventId}/attendance?timezone=${encodeURIComponent(timezone)}`,
+      );
+    },
+    onSuccess: (blob) => {
+      downloadBlob(blob, "attendance.csv");
+      enqueueSnackbar("Attendance downloaded.", { variant: "success" });
+    },
+    onError: (err: Error) =>
+      enqueueSnackbar(
+        err instanceof TypeError
+          ? "Could not download the attendance CSV. Please try again."
+          : getErrorMessage(err),
+        { variant: "error" },
+      ),
   });
 
   if (eventError || sessionsError || participantsError) {
@@ -282,6 +306,19 @@ export default function EventSettings() {
             <ListItemText
               primary="Export ticket images"
               secondary="Download ticket images for existing participants in a ZIP file."
+            />
+          </ListItemButton>
+          <ListItemButton
+            disableGutters={true}
+            disabled={exportAttendanceMutation.isPending}
+            onClick={() => exportAttendanceMutation.mutate()}
+          >
+            <ListItemIcon>
+              <DownloadIcon />
+            </ListItemIcon>
+            <ListItemText
+              primary="Export attendance"
+              secondary="Download a CSV that contains every participant, with a check-in time for each session."
             />
           </ListItemButton>
           <ListItemButton
