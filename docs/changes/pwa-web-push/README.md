@@ -2,7 +2,7 @@
 
 ## Deliverables
 
-- InQRess installs as one PWA. An Install button sits on the admin app bar, on the companion page beside the camera button, and below the login card. Supported browsers show the native prompt. Other browsers show a steps dialog. The button hides while the app runs installed.
+- InQRess installs as one PWA. An Install button sits on the admin app bar, on the companion page beside the camera button, and below the login card. Supported browsers show the native prompt. iPhone and iPad show an installation steps dialog. Other browsers show no button. The button hides while the app runs installed or while its prompt is open.
 - A service worker precaches every built asset on first visit: all route chunks, icons, and sounds. Guest walk-in pages never register it. API responses and streams stay network-only. A new build shows a snackbar with an Update action.
 - Each route tints the status bar: admin and companion `#003c6c`, scanner `#000000`, login and kiosk `#f5f5f5`. iPhones keep their opaque default bar.
 - Settings has a Notifications section with one per-device switch. Push covers five events: a sync digest of new participants, a data-source error onset and recovery, the kiosk doorbell, an export ZIP ready, and a bulk email batch result.
@@ -88,9 +88,9 @@ Status bar color per route, set by `meta[name=theme-color]`:
 | Scanner | `#000000` |
 | Login, kiosk | `#f5f5f5` |
 
-iPhones keep the opaque default bar. No `viewport-fit=cover` and no safe-area work.
+iPhones keep the opaque default bar, with no `viewport-fit=cover`. An installed Android app does not draw the page behind the gesture bar: Chrome fills that strip with the manifest `background_color` (`#ffffff`), not the route color. The top status bar stays the route color. Bottom controls use `env(safe-area-inset-bottom)`.
 
-Install control: an MUI Button labelled "Install" with the `InstallMobile` icon. It sits at the right of the admin app bar, right of the camera button on the companion app bar, and below the login card inside the same centered column. Where `beforeinstallprompt` exists it opens the native prompt. Elsewhere it opens a dialog: Share icon, "Add to Home Screen", "Add", "Got it".
+Install control: an MUI Button labelled "Install" with the `InstallMobile` icon. It sits at the right of the admin app bar, left of the camera button on the companion app bar, and below the login card inside the same centered column, with a 16px gap. Chromium browsers show it after `beforeinstallprompt`, and a click opens the native prompt; after Cancel it returns when the browser fires a new `beforeinstallprompt`. iPhone and iPad show it without that event, and a click opens a dialog: "To install the app on your Apple device:", then three numbered steps. The first two name "Share" and "Add to Home Screen" in bold beside a black icon. The third is one sentence that makes sure "Open as Web App" is enabled when that switch appears, then taps bold "Add" followed by "to confirm.", then "Got it". Firefox and desktop Safari show no button.
 
 Update snackbar: `BrowserUpdated` icon, "New version available", action "Update".
 
@@ -104,9 +104,9 @@ Kiosk doorbell: a kiosk pill button, `NotificationsActive` icon, "Call for help"
 - Chose no API runtime caching, because cookies are not part of the cache key and the data is live.
 - Chose to skip worker registration on `/walk-in/*`, because those guests visit once.
 - Chose a prompt snackbar over auto update, because admin forms hold unsaved edits.
-- Chose the opaque default iOS bar over `black-translucent`, because WebKit is deprecating it.
+- Chose the opaque default iOS bar over `black-translucent`, because WebKit is deprecating it and iOS 27 frosts content behind the bar.
 - Chose `#003c6c` over the app bar `#01579b`, because a darker bar reads as chrome.
-- Chose per-route theme color over edge-to-edge strips, because Android web can only tint an opaque bar.
+- Chose per-route theme color for the top bar over edge-to-edge strips, because Android web can only tint an opaque bar. An installed Android app's gesture bar shows the manifest `background_color`, not the page, so that bottom strip is one white color for the whole app.
 - Chose an error onset and recovery state machine over per-poll alerts, because each poll repeats the same failure.
 - Chose count-only push bodies, because lock screens render title and body in plaintext.
 - Chose always showing the OS notification over suppressing it, because Safari revokes permission on a silent push.
@@ -117,7 +117,7 @@ Kiosk doorbell: a kiosk pill button, `NotificationsActive` icon, "Call for help"
 ## Tasks
 
 - [x] [01 — PWA foundation](tasks/01-pwa-foundation.md)
-- [ ] [02 — Install prompt and theme color](tasks/02-install-and-theme.md)
+- [x] [02 — Install prompt and theme color](tasks/02-install-and-theme.md)
 - [ ] [03 — Push backend](tasks/03-push-backend.md)
 - [ ] [04 — Push frontend](tasks/04-push-frontend.md)
 - [ ] [05 — Push triggers](tasks/05-push-triggers.md)

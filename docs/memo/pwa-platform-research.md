@@ -35,12 +35,13 @@ may check rarely.
 
 ## Install prompt
 
-**Verdict: `beforeinstallprompt` on Chromium; an instruction dialog elsewhere; hide when
-installed.** The event is Chromium-only, fires once per prompt, and is absent when
-installed. Firefox and Safari have no install API. iOS installs through Share, Add to Home
-Screen. Chrome 158 adds the Web Install API (`navigator.install`), kept as a later option.
-Detect installed state with `matchMedia('(display-mode: standalone)')` or
-`navigator.standalone` on iOS.
+**Verdict: `beforeinstallprompt` on Chromium; an iPhone/iPad dialog; no button elsewhere;
+hidden when installed.** The event is Chromium-only, fires once per prompt, and is absent
+when installed. Firefox and desktop Safari have no install API and get no button. iOS and
+iPadOS install through Share, Add to Home Screen, available in third-party browsers since
+iOS 16.4 and opened from the web app icon. Chrome 158 adds the Web Install API
+(`navigator.install`), kept as a later option. Detect installed state with
+`matchMedia('(display-mode: standalone)')` or `navigator.standalone` on iOS.
 
 - https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeinstallprompt
 - https://web.dev/articles/promote-install
@@ -58,23 +59,43 @@ and Chromium closed the related requests wontfix. `display_override` is Chromium
 
 ## Status bar and theming
 
-**Verdict: per-route `meta[name=theme-color]` on Android; opaque default bar on iOS.**
-On an installed Android PWA the manifest `theme_color` tints the bar, and an in-page
-`meta[name=theme-color]` overrides it. Chrome picks light or dark bar icons from the color
-luminance. Desktop Chrome ignores it. On iOS, Safari 26 takes the bar color from the page.
-The older `apple-mobile-web-app-status-bar-style: black-translucent` with
-`viewport-fit=cover` draws content under the bar (measured 62 px inset on iOS 18.6), but
-WebKit engineers mark it deprecated. iOS 27 regresses it to an opaque band (bug 325807 as
-reported). Android 15 has a bar paint issue with zero insets (Chromium 556516045 as
-reported). Android design guidance asks for edge-to-edge with transparent bars and a
-gradient protection over camera content, and calls a bar painted like the app bar an
-anti-pattern for native apps. On the web, theme-color is the only per-route tool on
-Android, so a darker app-bar color is standard PWA practice and the scanner stays black.
-True edge-to-edge on Android web needs the Fullscreen API, which iPhone lacks.
+**Verdict: per-route `meta[name=theme-color]` for the Android status bar; system-owned
+status bar on iOS; an installed Android app's gesture bar shows the manifest
+`background_color`, not the page.**
+On an installed Android PWA the manifest `theme_color` tints the top bar, and an in-page
+`meta[name=theme-color]` overrides it. Chrome picks light or dark icons from the color
+luminance. Desktop Chrome ignores the meta tag, and its title bar has no per-route color.
+On iOS Home Screen web apps, `theme-color` is ignored at runtime. WebKit bug 325807 records
+that iOS 27 draws a system band above the page, and bug 329103 records that the newer frost
+covers content behind it even for an opaque fixed element. The older
+`apple-mobile-web-app-status-bar-style: black-translucent` with `viewport-fit=cover` is
+deprecated and no longer avoids the system blur. Keep `viewport-fit=cover` off iOS so the
+status bar stays a separate opaque band.
 
+Chrome 135+ lets a browser tab opt into bottom edge-to-edge with `viewport-fit=cover`, but
+installed Android apps (WebAPKs) are still fitted: page content is not drawn behind the
+gesture bar. Chromium 409809760 says edge-to-edge for web apps is not supported yet, and
+506197579 reports a standalone WebAPK ignoring the opt-in. The strip behind the gesture bar
+is the window background, which the manifest `background_color` sets; it does not follow
+the page or the route `theme-color`. It is one color for the whole app, so InQRess keeps it
+white (`#ffffff`) and does not try to match route colors. `index.html` keeps the plain
+`width=device-width, initial-scale=1.0` viewport for every device. Bottom controls still
+use `env(safe-area-inset-bottom)`, which is zero until Chrome supports installed
+edge-to-edge and then keeps them above the gesture line. The manifest `background_color`
+and theme colors must stay opaque; browsers drop alpha. Android 15 has a top-bar paint
+issue when insets are zero (Chromium 556516045 as reported). Android design guidance calls
+a bar painted like the app bar an anti-pattern for native apps, so the admin and companion
+bars keep the darker `#003c6c`. True fullscreen, which hides both system bars, needs the
+manifest `fullscreen` display mode or the Fullscreen API.
+
+- https://issues.chromium.org/issues/409809760
+- https://issues.chromium.org/issues/506197579
 - https://developer.android.com/design/ui/mobile/guides/foundations/system-bars
 - https://developer.android.com/develop/ui/views/layout/edge-to-edge
+- https://developer.chrome.com/blog/edge-to-edge
 - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/theme-color
+- https://bugs.webkit.org/show_bug.cgi?id=325807
+- https://bugs.webkit.org/show_bug.cgi?id=329103
 
 ## iOS constraints
 

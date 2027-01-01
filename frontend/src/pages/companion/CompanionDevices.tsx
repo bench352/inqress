@@ -34,6 +34,9 @@ import { useSnackbar } from "notistack";
 import { useAuth } from "@/providers/useAuth";
 import { useCompanionApi } from "@/api";
 import EmptyState from "@/components/EmptyState";
+import InstallPrompt from "@/components/InstallPrompt";
+import { useThemeColor } from "@/hooks/useThemeColor";
+import { themeColor } from "@/themeColor";
 import CameraSettingsDialog from "./CameraSettingsDialog";
 import {
   clearPairing,
@@ -53,6 +56,7 @@ function modeLabel(mode: StoredPairing["mode"]): string {
 }
 
 export default function CompanionDevices() {
+  useThemeColor(themeColor.admin);
   const { isAuthenticated, logout } = useAuth();
   const { enqueueSnackbar } = useSnackbar();
   const navigate = useNavigate();
@@ -140,7 +144,13 @@ export default function CompanionDevices() {
   };
 
   return (
-    <Box sx={{ minHeight: "100dvh", bgcolor: "background.default" }}>
+    <Box
+      sx={{
+        minHeight: "100dvh",
+        pb: "env(safe-area-inset-bottom, 0px)",
+        bgcolor: "background.default",
+      }}
+    >
       <AppBar position="static" color="primary" elevation={1}>
         <Toolbar>
           <IconButton
@@ -152,9 +162,10 @@ export default function CompanionDevices() {
           >
             <ArrowBackIcon />
           </IconButton>
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>
+          <Typography variant="h6" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
             Companion device
           </Typography>
+          <InstallPrompt variant="text" color="inherit" />
           <Tooltip title="Switch camera">
             <IconButton
               color="inherit"

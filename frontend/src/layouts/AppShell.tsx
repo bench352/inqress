@@ -33,6 +33,9 @@ import { useAuth } from "../providers/useAuth";
 import { redirectToLogin } from "../providers/redirectToLogin";
 import QueryClientProvider from "../providers/QueryClientProvider";
 import AppInfoProvider from "../providers/AppInfoProvider";
+import { useThemeColor } from "../hooks/useThemeColor";
+import { themeColor } from "../themeColor";
+import InstallPrompt from "../components/InstallPrompt";
 
 const DRAWER_WIDTH = 240;
 
@@ -103,6 +106,7 @@ function DrawerContent() {
 }
 
 export default function AppShell() {
+  useThemeColor(themeColor.admin);
   const { isAuthenticated } = useAuth();
   const matches = useMatches();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -138,9 +142,15 @@ export default function AppShell() {
             >
               <MenuIcon />
             </IconButton>
-            <Typography variant="h6" noWrap component="div">
+            <Typography
+              variant="h6"
+              noWrap
+              component="div"
+              sx={{ flexGrow: 1, minWidth: 0 }}
+            >
               InQRess
             </Typography>
+            <InstallPrompt variant="text" color="inherit" />
           </Toolbar>
         </AppBar>
         <Drawer
@@ -177,7 +187,14 @@ export default function AppShell() {
           sx={{
             flexGrow: 1,
             minWidth: 0,
-            p: fullWidth ? 0 : { xs: 2, sm: 3 },
+            pt: fullWidth ? 0 : { xs: 2, sm: 3 },
+            px: fullWidth ? 0 : { xs: 2, sm: 3 },
+            pb: fullWidth
+              ? "env(safe-area-inset-bottom, 0px)"
+              : {
+                  xs: "calc(16px + env(safe-area-inset-bottom, 0px))",
+                  sm: "calc(24px + env(safe-area-inset-bottom, 0px))",
+                },
             width: { md: `calc(100% - ${DRAWER_WIDTH}px)` },
           }}
         >

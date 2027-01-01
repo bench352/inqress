@@ -24,6 +24,8 @@ import ErrorIcon from "@mui/icons-material/Error";
 import { useParams } from "@tanstack/react-router";
 import { ApiError, useCompanionApi } from "@/api";
 import { useBootHold } from "@/components/bootHold";
+import { useThemeColor } from "@/hooks/useThemeColor";
+import { themeColor } from "@/themeColor";
 import { useSystemClock } from "@/providers/useSystemClock";
 import scannedBeep from "@/assets/soundEffects/scanner_beep.aac";
 import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
@@ -214,6 +216,7 @@ function ScannerFooter({
 }
 
 export default function CompanionScanner() {
+  useThemeColor(themeColor.scanner);
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const api = useCompanionApi();
   const [display, setDisplay] = useState<Display | null>(null);
@@ -515,6 +518,7 @@ export default function CompanionScanner() {
       sx={{
         position: "relative",
         height: "100dvh",
+        pb: "env(safe-area-inset-bottom, 0px)",
         display: "flex",
         flexDirection: "column",
         bgcolor: "#000",
