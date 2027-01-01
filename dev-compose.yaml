@@ -17,9 +17,12 @@ services:
     # Test how InQRess performs under constrained environment
     deploy:
       resources:
-        limits:
+        reservations:
           cpus: "0.2"
           memory: 256M
+        limits:
+          cpus: "0.5"
+          memory: 512M
     develop:
       watch:
         # Backend source: sync then restart (release process)
