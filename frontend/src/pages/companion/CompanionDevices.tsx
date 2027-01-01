@@ -35,7 +35,12 @@ import { useAuth } from "@/providers/useAuth";
 import { useCompanionApi } from "@/api";
 import EmptyState from "@/components/EmptyState";
 import CameraSettingsDialog from "./CameraSettingsDialog";
-import { clearPairing, readPairing, type StoredPairing } from "./pairing";
+import {
+  clearPairing,
+  companionModeTo,
+  readPairing,
+  type StoredPairing,
+} from "./pairing";
 
 interface CompanionSession {
   eventId: string;
@@ -115,17 +120,7 @@ export default function CompanionDevices() {
 
   const openDevice = () => {
     if (!pairing) return;
-    if (pairing.mode === "kiosk") {
-      navigate({
-        to: "/companion/events/$eventId/kiosk",
-        params: { eventId: pairing.eventId },
-      });
-    } else {
-      navigate({
-        to: "/companion/events/$eventId/scanner",
-        params: { eventId: pairing.eventId },
-      });
-    }
+    navigate(companionModeTo(pairing.mode, pairing.eventId));
   };
 
   const goJoin = () => {

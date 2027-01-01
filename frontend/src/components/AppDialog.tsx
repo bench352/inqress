@@ -52,6 +52,8 @@ interface Props {
   title: ReactNode;
   /** Optional action next to the close button, such as a ticket preview. */
   titleEnd?: ReactNode;
+  /** Optional bar between the title and the scrolling content. */
+  banner?: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
   maxWidth?: DialogProps["maxWidth"];
@@ -68,6 +70,7 @@ export default function AppDialog({
   onClose,
   title,
   titleEnd,
+  banner,
   children,
   actions,
   maxWidth = "sm",
@@ -86,6 +89,7 @@ export default function AppDialog({
       slotProps={paperSx ? { paper: { sx: paperSx } } : undefined}
     >
       <AppDialogTitle title={title} titleEnd={titleEnd} onClose={onClose} />
+      {banner}
       <DialogContent dividers sx={contentSx}>
         {children}
       </DialogContent>

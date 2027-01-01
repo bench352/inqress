@@ -1,77 +1,55 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import {
-  AppBar,
   Alert,
+  AppBar,
   Box,
   Button,
   Card,
-  CardActionArea,
   Container,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
-  Divider,
   IconButton,
+  LinearProgress,
   Stack,
-  TextField,
   Toolbar,
   Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import VideoLabelIcon from "@mui/icons-material/VideoLabel";
-import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
+import PhonelinkIcon from "@mui/icons-material/Phonelink";
 import { useNavigate } from "@tanstack/react-router";
-import { alpha } from "@mui/material/styles";
 // Pins the self-hosted scanner WASM before this module uses it.
 import "../../wasm-pin";
 import { Scanner as QrScanner } from "@yudiel/react-qr-scanner";
 import { useCompanionApi } from "@/api";
-import ResponsiveStepper from "@/components/ResponsiveStepper";
-import { readPairing, writePairing } from "./pairing";
+import CenterWait from "@/components/CenterWait";
+import {
+  companionModeTo,
+  readPairHash,
+  writePairing,
+  type CompanionMode,
+  type PairLink,
+} from "./pairing";
 
-const STEPS = ["Pair device", "Choose mode"];
+const INVALID_LINK =
+  "The pairing link is not valid. Please pair again by scanning the QR Code from the admin page.";
+const MISSING_MODE =
+  "This pairing link is missing a mode. Please pair again by scanning the QR Code from the admin page.";
+const PAIR_FAILED =
+  "Pairing failed. Please pair again by scanning the QR Code from the admin page.";
 
-interface PairInfo {
-  eventId: string;
-  name: string;
+interface PairError {
+  message: string;
+  action: "scan" | "back";
 }
 
-function readPairHash(hash: string): {
-  eventId: string;
-  token: string;
-} | null {
-  if (!hash.startsWith("#v1.")) return null;
-  const parts = hash.slice(1).split(".");
-  if (parts.length !== 3) return null;
-  const [, eventId, token] = parts;
-  if (!eventId || !token) return null;
-  return { eventId, token };
-}
+type ReadyPair = PairLink & { mode: CompanionMode };
 
-const MODE_OPTIONS = [
-  {
-    value: "kiosk" as const,
-    label: "Kiosk",
-    icon: VideoLabelIcon,
-    description:
-      "A touchscreen facing the guest. Shows check-in status and lets guests check in with alternative methods (e.g. phone number or email).",
-  },
-  {
-    value: "scanner" as const,
-    label: "Scanner",
-    icon: PhoneAndroidIcon,
-    description:
-      "A phone held by staff to scan QR tickets. Ticket scanning results are also shown on the kiosk.",
-  },
-];
+function isReadyPair(link: PairLink): link is ReadyPair {
+  return link.mode !== null;
+}
 
 function asString(v: unknown): string {
   if (Array.isArray(v)) {
@@ -81,90 +59,30 @@ function asString(v: unknown): string {
   return String(v ?? "");
 }
 
-function ModeOptionCard({
-  selected,
-  onClick,
-  icon: Icon,
-  label,
-  description,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  icon: React.ElementType;
-  label: string;
-  description: string;
-}) {
-  return (
-    <Card
-      variant="outlined"
-      sx={{
-        borderColor: selected ? "primary.main" : "divider",
-        transition: "border-color 0.2s, background-color 0.2s",
-      }}
-    >
-      <CardActionArea
-        data-active={selected || undefined}
-        onClick={onClick}
-        sx={{
-          p: 2,
-          display: "flex",
-          justifyContent: "flex-start",
-          "&[data-active]": {
-            bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-          },
-        }}
-      >
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>
-          <Icon
-            color={selected ? "primary" : "action"}
-            sx={{ fontSize: 28, mt: 0.25 }}
-          />
-          <Stack spacing={0.5}>
-            <Typography
-              variant="subtitle1"
-              sx={{ fontWeight: selected ? 600 : 400 }}
-            >
-              {label}
-            </Typography>
-            <Typography variant="body1" color="textSecondary">
-              {description}
-            </Typography>
-          </Stack>
-        </Stack>
-      </CardActionArea>
-    </Card>
-  );
-}
-
 export default function CompanionJoin() {
   const navigate = useNavigate();
   const companionApi = useCompanionApi();
-  const [activeStep, setActiveStep] = useState(0);
-  const [pairInfo, setPairInfo] = useState<PairInfo | null>(null);
-  const [selectedMode, setSelectedMode] = useState<"kiosk" | "scanner" | null>(
-    null,
+  const [urlHash, setUrlHash] = useState<string | null>(() =>
+    window.location.hash.startsWith("#v1.") ? window.location.hash : null,
   );
-  const [switchFrom, setSwitchFrom] = useState<"kiosk" | "scanner" | null>(
-    null,
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [manualToken, setManualToken] = useState("");
-  const [manualEventId, setManualEventId] = useState("");
-  const [manualSubmitted, setManualSubmitted] = useState(false);
-  const manualEventIdError = manualSubmitted && !manualEventId.trim();
-  const manualTokenError = manualSubmitted && !manualToken.trim();
-  const [pendingPair] = useState(() => readPairHash(window.location.hash));
-  const [replacePrompt, setReplacePrompt] = useState<{
-    eventId: string;
-    token: string;
-    oldName: string;
-  } | null>(null);
+  const [pendingPair] = useState(() => readPairHash(urlHash ?? ""));
+  const [error, setError] = useState<PairError | null>(() => {
+    if (!urlHash) return null;
+    if (!pendingPair) return { message: INVALID_LINK, action: "scan" };
+    if (!pendingPair.mode) return { message: MISSING_MODE, action: "scan" };
+    return null;
+  });
+  const [busy, setBusy] = useState(() => Boolean(urlHash && pendingPair?.mode));
+  const [replacePrompt, setReplacePrompt] = useState<
+    (ReadyPair & { oldName: string }) | null
+  >(null);
   const exchangingRef = useRef(false);
 
   // The destructive step: exchanges the token, replacing the session cookie.
-  const doExchange = useCallback(
-    async (eventId: string, token: string) => {
+  const exchangePairing = useCallback(
+    async ({ eventId, token, mode, open }: ReadyPair) => {
       setError(null);
+      setBusy(true);
       try {
         const res = await companionApi.postNoAuth<{
           eventId: string;
@@ -176,28 +94,31 @@ export default function CompanionJoin() {
           "",
           window.location.pathname + window.location.search,
         );
-        setPairInfo({ eventId: res.eventId, name: res.name });
-        setSelectedMode(null);
-        setActiveStep(1);
+        writePairing({ eventId: res.eventId, mode });
+        if (open) {
+          navigate(companionModeTo(mode, res.eventId));
+        } else {
+          navigate({ to: "/companion" });
+        }
       } catch (e: unknown) {
         const detail =
           e && typeof e === "object" && "detail" in e
             ? (e as { detail: unknown }).detail
             : null;
-        setError(
-          typeof detail === "string"
-            ? detail
-            : "Pairing failed — check the pairing token and event ID",
-        );
+        setError({
+          message: typeof detail === "string" ? detail : PAIR_FAILED,
+          action: "scan",
+        });
+        setBusy(false);
       }
     },
-    [companionApi],
+    [companionApi, navigate],
   );
 
-  // Guard for every exchange path (QR, manual, hash): if this browser already
-  // holds a live pairing for a DIFFERENT event, confirm before replacing it.
-  const handleExchange = useCallback(
-    async (eventId: string, token: string) => {
+  // Guard for every exchange path (QR, hash): if this browser already holds a
+  // live pairing for a DIFFERENT event, confirm before replacing it.
+  const requestPairing = useCallback(
+    async (link: ReadyPair) => {
       if (exchangingRef.current) return;
       exchangingRef.current = true;
       try {
@@ -209,69 +130,95 @@ export default function CompanionJoin() {
         } catch {
           current = null; // 401 or unreachable — nothing to replace
         }
-        if (current && current.eventId !== eventId) {
-          setReplacePrompt({ eventId, token, oldName: current.name });
+        if (current && current.eventId !== link.eventId) {
+          setBusy(false);
+          setReplacePrompt({ ...link, oldName: current.name });
           return;
         }
-        await doExchange(eventId, token);
+        await exchangePairing(link);
       } finally {
         exchangingRef.current = false;
       }
     },
-    [companionApi, doExchange],
+    [companionApi, exchangePairing],
   );
 
   function confirmReplace() {
     const pending = replacePrompt;
     setReplacePrompt(null);
-    if (pending) void doExchange(pending.eventId, pending.token);
+    if (pending) void exchangePairing(pending);
   }
 
-  // Auto-exchange when the URL hash carries the pairing payload
-  // (scanned from another device's camera, or Open on a mode-less device).
+  function cancelReplace() {
+    const pending = replacePrompt;
+    setReplacePrompt(null);
+    if (pending) {
+      setError({
+        message: `Pairing cancelled. This device stays paired with ${pending.oldName}.`,
+        action: "back",
+      });
+    }
+  }
+
+  // Auto-exchange when the URL hash carries the pairing payload.
   useEffect(() => {
-    if (!pendingPair) return;
-    void (async () => {
-      await handleExchange(pendingPair.eventId, pendingPair.token);
-    })();
-  }, [pendingPair, handleExchange]);
-
-  function handleManualExchange(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setManualSubmitted(true);
-    if (!manualEventId.trim() || !manualToken.trim()) return;
-    void handleExchange(manualEventId.trim(), manualToken.trim());
-  }
+    if (!pendingPair || !isReadyPair(pendingPair)) return;
+    void requestPairing(pendingPair);
+  }, [pendingPair, requestPairing]);
 
   function onQrDecode(result: unknown) {
     const text = asString(result);
-    if (!text.includes("/companion/join#v1.")) return;
-    const hashPart = text.split("#")[1];
-    if (!hashPart) return;
-    const parts = hashPart.split(".");
-    if (parts.length !== 3) return;
-    const [, ev, tok] = parts;
-    void handleExchange(ev, tok);
-  }
-
-  function savePairing(mode: "kiosk" | "scanner") {
-    if (!pairInfo) return;
-    writePairing({ eventId: pairInfo.eventId, mode });
-    navigate({ to: "/companion" });
-  }
-
-  function confirmMode() {
-    if (!pairInfo || !selectedMode) return;
-    const existing = readPairing();
-    if (
-      existing &&
-      existing.eventId === pairInfo.eventId &&
-      existing.mode !== selectedMode
-    ) {
-      setSwitchFrom(existing.mode);
+    const marker = text.indexOf("/companion/join#v1.");
+    if (marker === -1) return;
+    const parsed = readPairHash(text.slice(marker + "/companion/join".length));
+    if (!parsed) {
+      setError({ message: INVALID_LINK, action: "scan" });
       return;
     }
-    savePairing(selectedMode);
+    if (!isReadyPair(parsed)) {
+      setError({ message: MISSING_MODE, action: "scan" });
+      return;
+    }
+    void requestPairing(parsed);
+  }
+
+  function pairByScanning() {
+    // Drop the bad hash so the scanner mounts and a refresh does not retry it.
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+    setUrlHash(null);
+    setError(null);
+  }
+
+  if (urlHash && busy) {
+    return (
+      <CenterWait>
+        <PhonelinkIcon sx={{ fontSize: 72 }} />
+        <Stack
+          spacing={1}
+          sx={{ alignItems: "center" }}
+          role="status"
+          aria-live="polite"
+        >
+          <LinearProgress
+            sx={{ width: 180 }}
+            color="inherit"
+            aria-label="Pairing"
+          />
+          <Typography
+            variant="body1"
+            color="textSecondary"
+            noWrap
+            sx={{ maxWidth: 360 }}
+          >
+            Pairing in progress…
+          </Typography>
+        </Stack>
+      </CenterWait>
+    );
   }
 
   return (
@@ -292,11 +239,42 @@ export default function CompanionJoin() {
       </AppBar>
 
       <Container maxWidth="sm" sx={{ py: 3 }}>
-        <Box sx={{ mb: 3 }}>
-          <ResponsiveStepper steps={STEPS} activeStep={activeStep} />
-        </Box>
-
-        {activeStep === 0 && (
+        {urlHash ? (
+          error && (
+            <Stack
+              spacing={2}
+              sx={{
+                alignItems: "center",
+                justifyContent: "center",
+                textAlign: "center",
+                minHeight: "60dvh",
+                py: 4,
+              }}
+            >
+              <PhonelinkIcon sx={{ fontSize: 72, color: "action" }} />
+              <Typography
+                variant="body1"
+                color="textSecondary"
+                sx={{ maxWidth: 280 }}
+              >
+                {error.message}
+              </Typography>
+              <Button
+                fullWidth
+                size="large"
+                variant="contained"
+                onClick={
+                  error.action === "scan"
+                    ? pairByScanning
+                    : () => navigate({ to: "/companion" })
+                }
+                sx={{ maxWidth: 280, mt: 1 }}
+              >
+                {error.action === "scan" ? "Pair by scanning" : "Back"}
+              </Button>
+            </Stack>
+          )
+        ) : (
           <Stack spacing={2}>
             <Card variant="outlined" sx={{ overflow: "hidden" }}>
               <Box sx={{ aspectRatio: "1 / 1", bgcolor: "#000" }}>
@@ -330,116 +308,20 @@ export default function CompanionJoin() {
               color="textSecondary"
               sx={{ textAlign: "center" }}
             >
-              Scan the QR code shown on the "Pair companion device" screen.
+              Scan the QR code shown in Link companion.
             </Typography>
             {error && (
               <Alert severity="error" onClose={() => setError(null)}>
-                {error}
+                {error.message}
               </Alert>
             )}
-            <Divider>Or</Divider>
-            <Typography
-              variant="body1"
-              color="textSecondary"
-              sx={{ textAlign: "center" }}
-            >
-              Enter manually
-            </Typography>
-            <Box component="form" onSubmit={handleManualExchange} noValidate>
-              <Stack spacing={2}>
-                <TextField
-                  label="Event ID"
-                  value={manualEventId}
-                  onChange={(e) => setManualEventId(e.target.value)}
-                  required
-                  error={manualEventIdError}
-                  helperText={
-                    manualEventIdError ? "Event ID is required" : undefined
-                  }
-                />
-                <TextField
-                  label="Pairing token"
-                  value={manualToken}
-                  onChange={(e) => setManualToken(e.target.value)}
-                  required
-                  error={manualTokenError}
-                  helperText={
-                    manualTokenError ? "Pairing token is required" : undefined
-                  }
-                />
-                <Button type="submit" variant="contained">
-                  Exchange pairing token
-                </Button>
-              </Stack>
-            </Box>
-          </Stack>
-        )}
-
-        {activeStep === 1 && pairInfo && (
-          <Stack spacing={3}>
-            <Typography>
-              Paired with <strong>{pairInfo.name}</strong>. How will this device
-              be used?
-            </Typography>
-            <Stack spacing={2}>
-              {MODE_OPTIONS.map((m) => (
-                <ModeOptionCard
-                  key={m.value}
-                  selected={selectedMode === m.value}
-                  onClick={() => setSelectedMode(m.value)}
-                  icon={m.icon}
-                  label={m.label}
-                  description={m.description}
-                />
-              ))}
-            </Stack>
-            <Stack
-              direction="row"
-              spacing={2}
-              sx={{ justifyContent: "flex-end" }}
-            >
-              <Button onClick={() => setActiveStep(0)}>Back</Button>
-              <Button
-                variant="contained"
-                disabled={!selectedMode}
-                onClick={confirmMode}
-              >
-                Confirm
-              </Button>
-            </Stack>
           </Stack>
         )}
       </Container>
 
       <Dialog
-        open={switchFrom !== null}
-        onClose={() => setSwitchFrom(null)}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle>Switch how this device is used?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {pairInfo?.name} is already paired on this browser as a {switchFrom}
-            . Switching to a {selectedMode} replaces that pairing. The old mode
-            stops working on this device.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setSwitchFrom(null)}>Cancel</Button>
-          <Button
-            onClick={() => {
-              if (selectedMode) savePairing(selectedMode);
-            }}
-          >
-            Switch
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog
         open={replacePrompt !== null}
-        onClose={() => setReplacePrompt(null)}
+        onClose={cancelReplace}
         maxWidth="xs"
         fullWidth
       >
@@ -452,7 +334,7 @@ export default function CompanionJoin() {
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setReplacePrompt(null)}>Cancel</Button>
+          <Button onClick={cancelReplace}>Cancel</Button>
           <Button onClick={confirmReplace}>Replace</Button>
         </DialogActions>
       </Dialog>

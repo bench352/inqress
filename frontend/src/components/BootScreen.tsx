@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Box, Fade, Portal, Stack, Typography } from "@mui/material";
+import { Fade, Portal, Stack, Typography } from "@mui/material";
 import LinearProgress from "@mui/material/LinearProgress";
 import { brandFontFamily } from "@/brandFont.ts";
+import CenterWait from "./CenterWait";
 
 let faded = false;
 
@@ -42,41 +43,27 @@ function BootScreenContent({ message }: { message: string | null }) {
 
   return (
     <Portal>
-      <Box
-        sx={(theme) => ({
-          position: "fixed",
-          inset: 0,
-          zIndex: theme.zIndex.modal,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          bgcolor: "#fff",
-        })}
-      >
-        <Fade in={ready} appear={false} timeout={fade ? 1000 : 0}>
-          <Stack spacing={32} sx={{ alignItems: "center" }}>
+      <CenterWait ready={ready} timeout={fade ? 1000 : 0}>
+        <Typography
+          variant="h2"
+          sx={{ fontFamily: brandFontFamily, fontWeight: 700 }}
+        >
+          InQRess
+        </Typography>
+        <Stack spacing={1} sx={{ alignItems: "center" }}>
+          <LinearProgress sx={{ width: 180 }} color="inherit" />
+          <Fade in={message !== null} appear={false} timeout={1000}>
             <Typography
-              variant="h2"
-              sx={{ fontFamily: brandFontFamily, fontWeight: 700 }}
+              variant="body1"
+              color="textSecondary"
+              noWrap
+              sx={{ maxWidth: 360 }}
             >
-              InQRess
+              {message ?? "\u00A0"}
             </Typography>
-            <Stack spacing={1} sx={{ alignItems: "center" }}>
-              <LinearProgress sx={{ width: 180 }} color="inherit" />
-              <Fade in={message !== null} appear={false} timeout={1000}>
-                <Typography
-                  variant="body1"
-                  color="textSecondary"
-                  noWrap
-                  sx={{ maxWidth: 360 }}
-                >
-                  {message ?? "\u00A0"}
-                </Typography>
-              </Fade>
-            </Stack>
-          </Stack>
-        </Fade>
-      </Box>
+          </Fade>
+        </Stack>
+      </CenterWait>
     </Portal>
   );
 }
