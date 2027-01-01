@@ -27,7 +27,6 @@ class EventCreate(RestModel):
 class EventPut(RestModel):
     name: str
     description: str
-    date: datetime.date
 
 
 class EventResponse(RestModel):

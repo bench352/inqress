@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
-import { useApi } from "@/api";
+import { getErrorMessage, useApi } from "@/api";
 import {
   getEventSessions,
   queryKeys,
+  saveEventSessions,
   setActiveEventSession,
   type EventSessionList,
+  type EventSessionWrite,
 } from "@/api/events";
 import type { EventItem } from "@/domain/events";
 
@@ -74,7 +76,7 @@ export function latestOtherSessionCheckIn(
 export interface EventPutPayload {
   name: string;
   description: string;
-  date: string;
+  sessions: EventSessionWrite[];
 }
 
 export function useEventDetail(eventId: string) {
@@ -101,16 +103,33 @@ export function useEventDetail(eventId: string) {
     enabled,
   });
 
-  const updateEventMutation = useMutation({
-    mutationFn: (payload: EventPutPayload) =>
-      api.put<EventItem>(`/api/events/${eventId}`, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["event", eventId] });
-    },
-    onError: () => {
-      enqueueSnackbar("Could not save this event. Try again.", {
-        variant: "error",
+  const saveEventMutation = useMutation({
+    mutationFn: async (payload: EventPutPayload) => {
+      const sessions = await saveEventSessions(api, eventId, payload.sessions);
+      const event = await api.put<EventItem>(`/api/events/${eventId}`, {
+        name: payload.name,
+        description: payload.description,
       });
+      return { event, sessions };
+    },
+    onSuccess: ({ event, sessions }) => {
+      queryClient.setQueryData(queryKeys.event(eventId), event);
+      queryClient.setQueryData(queryKeys.sessions(eventId), sessions);
+      queryClient.setQueryData(
+        queryKeys.participants(eventId),
+        (old: ParticipantItem[] | undefined) =>
+          old?.map((p) => ({
+            ...p,
+            checkedInAt: findSessionCheckIn(p, sessions.activeSessionId),
+          })),
+      );
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.participants(eventId),
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.events });
+    },
+    onError: (err) => {
+      enqueueSnackbar(getErrorMessage(err), { variant: "error" });
     },
   });
 
@@ -178,14 +197,16 @@ export function useEventDetail(eventId: string) {
     participants,
     attended,
     isParticipantsLoading: participantsQuery.isLoading,
+    participantsError: participantsQuery.error,
+    refetchParticipants: participantsQuery.refetch,
     sessions,
     activeSession,
     isSessionsLoading: sessionsQuery.isLoading,
     sessionsError: sessionsQuery.error,
     refetchSessions: sessionsQuery.refetch,
     setActiveSession: setActiveSessionMutation.mutate,
-    updateEvent: updateEventMutation.mutate,
-    isUpdating: updateEventMutation.isPending,
+    saveEvent: saveEventMutation.mutateAsync,
+    isSavingEvent: saveEventMutation.isPending,
     updateMode: updateModeMutation.mutate,
     isUpdatingMode: updateModeMutation.isPending,
     deleteEvent: deleteEventMutation.mutate,

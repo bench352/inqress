@@ -138,7 +138,7 @@ Approval remains successful when email fails. The guest can use the emailed tick
 
 ### Layout
 
-The event page places the session trigger and the attendance mode toggle in one outlined control box, split by a divider. The trigger opens a picker listing sessions by name and date, the active one highlighted; tapping a session switches immediately.
+The event page places the session trigger and the attendance mode toggle in one outlined control box, split by a divider. The trigger opens a picker listing sessions by name and date, the active one highlighted; tapping a session switches immediately. The page has no participant-count chip. The check-ins summary, labelled Check-ins, stays visible in Disabled mode.
 
 Events home shows the date range, or one date. A second line shows `N sessions` only when the event has more than one session. The list sorts by the first session date.
 
@@ -163,7 +163,7 @@ Walk-in approval writes the active session. An event in Disabled mode still refu
 - [x] [01 — session rows](tasks/01-session-rows.md)
 - [x] [02 — session API](tasks/02-session-api.md)
 - [x] [03 — active session and list](tasks/03-active-session-and-list.md)
-- [ ] [04 — settings](tasks/04-settings.md)
+- [x] [04 — settings](tasks/04-settings.md)
 - [ ] [05 — dialog](tasks/05-dialog.md)
 - [ ] [06 — companions](tasks/06-companions.md)
 - [ ] [07 — date contract](tasks/07-date-contract.md)

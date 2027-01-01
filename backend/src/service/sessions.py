@@ -219,5 +219,12 @@ def save_sessions(
                         is_active=session_id == active_id,
                     )
                 )
+        # shortcut: event.date holds the start of the session span until task 07
+        # drops it.
+        session.execute(
+            update(schema.orm.Event)
+            .where(schema.orm.Event.id == event_id)
+            .values(date=min(date for _, _, date in planned))
+        )
         session.flush()
         return _list_response(event_id, session)
