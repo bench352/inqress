@@ -17,6 +17,7 @@ class TicketKeyPair(pydantic.BaseModel):
 
 class CheckinInfo(pydantic.BaseModel):
     event_mode: schema.enum.EventMode
+    session_id: uuid.UUID
     participant_id: uuid.UUID
     participant_title: str | None
     participant_name: str

@@ -69,6 +69,26 @@ class Event(Base):
     attendance_logs: Mapped[list["AttendanceLog"]] = relationship(
         back_populates="event"
     )
+    sessions: Mapped[list["EventSession"]] = relationship(back_populates="event")
+
+
+class EventSession(Base):
+    __tablename__ = "event_session"
+    __table_args__ = (sqlalchemy.Index("ix_event_session_event_id", "event_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(sqlalchemy.Uuid, primary_key=True)
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        sqlalchemy.Uuid,
+        sqlalchemy.ForeignKey("event.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
+    date: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
+
+    event: Mapped["Event"] = relationship(back_populates="sessions")
+    attendance_logs: Mapped[list["AttendanceLog"]] = relationship(
+        back_populates="session"
+    )
 
 
 class Participant(Base):
@@ -130,17 +150,23 @@ class AttendanceLog(Base):
     __tablename__ = "attendance_log"
     __table_args__ = (
         sqlalchemy.UniqueConstraint(
-            "event_id",
+            "session_id",
             "participant_id",
-            name="uq_attendance_event_participant",
+            name="uq_attendance_session_participant",
         ),
         sqlalchemy.Index("ix_attendance_log_participant_id", "participant_id"),
+        sqlalchemy.Index("ix_attendance_log_event_id", "event_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(sqlalchemy.Uuid, primary_key=True)
     event_id: Mapped[uuid.UUID] = mapped_column(
         sqlalchemy.Uuid,
         sqlalchemy.ForeignKey("event.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        sqlalchemy.Uuid,
+        sqlalchemy.ForeignKey("event_session.id", ondelete="CASCADE"),
         nullable=False,
     )
     participant_id: Mapped[uuid.UUID] = mapped_column(
@@ -154,6 +180,7 @@ class AttendanceLog(Base):
     is_test: Mapped[int] = mapped_column(sqlalchemy.Integer, nullable=False, default=0)
 
     event: Mapped["Event"] = relationship(back_populates="attendance_logs")
+    session: Mapped["EventSession"] = relationship(back_populates="attendance_logs")
     participant: Mapped["Participant"] = relationship(back_populates="attendance_logs")
 
 
