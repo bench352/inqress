@@ -116,7 +116,7 @@ Kiosk doorbell: a kiosk pill button, `NotificationsActive` icon, "Call for help"
 
 ## Tasks
 
-- [ ] [01 — PWA foundation](tasks/01-pwa-foundation.md)
+- [x] [01 — PWA foundation](tasks/01-pwa-foundation.md)
 - [ ] [02 — Install prompt and theme color](tasks/02-install-and-theme.md)
 - [ ] [03 — Push backend](tasks/03-push-backend.md)
 - [ ] [04 — Push frontend](tasks/04-push-frontend.md)

@@ -8,10 +8,12 @@ import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/700.css";
 import "./assets/fonts/Reglo/reglo.css";
 import { SnackbarProvider } from "notistack";
+import { registerSW } from "virtual:pwa-register";
 import SessionAuthProvider from "./providers/SessionAuthProvider";
 import SystemClockProvider from "./providers/SystemClockProvider";
 import BootHost from "./components/boot";
 import SnackbarAlert from "./components/SnackbarAlert";
+import UpdatePrompt, { showUpdatePrompt } from "./components/UpdatePrompt";
 import { router } from "./router";
 
 const theme = createTheme({
@@ -33,6 +35,38 @@ const theme = createTheme({
   },
 });
 
+// navigator.standalone is iOS Safari's way to report a home-screen launch.
+function isInstalled() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+function watchForUpdates(
+  getRegistration: () => ServiceWorkerRegistration | undefined,
+) {
+  const handleVisibility = () => {
+    if (document.visibilityState !== "visible") return;
+    if (isInstalled()) void getRegistration()?.update();
+  };
+  document.addEventListener("visibilitychange", handleVisibility);
+}
+
+function registerAppWorker() {
+  if (window.location.pathname.startsWith("/walk-in/")) return;
+  let swRegistration: ServiceWorkerRegistration | undefined;
+  const updateSW = registerSW({
+    onNeedRefresh() {
+      showUpdatePrompt(updateSW);
+    },
+    onRegisteredSW(_swScriptUrl, registration) {
+      swRegistration = registration;
+    },
+  });
+  watchForUpdates(() => swRegistration);
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider theme={theme}>
@@ -48,6 +82,7 @@ createRoot(document.getElementById("root")!).render(
           info: SnackbarAlert,
         }}
       >
+        <UpdatePrompt />
         <BootHost>
           <SessionAuthProvider>
             <SystemClockProvider>
@@ -59,3 +94,5 @@ createRoot(document.getElementById("root")!).render(
     </ThemeProvider>
   </StrictMode>,
 );
+
+registerAppWorker();
