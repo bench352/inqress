@@ -55,6 +55,7 @@ import {
 import AppDialog from "@/components/AppDialog";
 import ImagePreviewDialog from "@/components/ImagePreviewDialog";
 import { useFullScreenDialog } from "@/hooks/useFullScreenDialog";
+import { useAppInfo } from "@/providers/useAppInfo";
 import type { ParticipantItem } from "../useEventDetail";
 import type { ParticipantStep } from "../types";
 import { useTicketImage } from "../useTicketImage";
@@ -104,6 +105,7 @@ export default function ParticipantDetailsDialog({
   const api = useApi();
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
+  const { emailConfigured } = useAppInfo();
   const fullScreen = useFullScreenDialog();
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -338,7 +340,7 @@ export default function ParticipantDetailsDialog({
                   <Chip label="Deactivated" color="error" size="small" />
                 )}
                 {isWalkIn
-                  ? participant.checkedInAt == null && (
+                  ? activeSession?.checkedInAt == null && (
                       <Chip
                         label={
                           participant.walkInWaiting ? "Waiting" : "Walk-in"
@@ -488,14 +490,14 @@ export default function ParticipantDetailsDialog({
                   startIcon={<HowToRegIcon />}
                   onClick={() => assistedMutation.mutate()}
                   loading={assistedMutation.isPending}
-                  disabled={!!participant.checkedInAt}
+                  disabled={!!activeSession?.checkedInAt}
                   fullWidth
                 >
                   Confirm at kiosk
                 </Button>
               )}
 
-            {isWalkIn && participant.checkedInAt == null && (
+            {isWalkIn && activeSession?.checkedInAt == null && (
               <Button
                 variant="contained"
                 size="large"
@@ -520,16 +522,20 @@ export default function ParticipantDetailsDialog({
               </ListItemButton>
               {!isWalkIn && (
                 <>
-                  <ListItemButton
-                    onClick={() => onStep("email")}
-                    disabled={!participant.isTicketReady || !participant.email}
-                    disableGutters
-                  >
-                    <ListItemIcon>
-                      <EmailIcon />
-                    </ListItemIcon>
-                    <ListItemText primary="Email ticket" />
-                  </ListItemButton>
+                  {emailConfigured && (
+                    <ListItemButton
+                      onClick={() => onStep("email")}
+                      disabled={
+                        !participant.isTicketReady || !participant.email
+                      }
+                      disableGutters
+                    >
+                      <ListItemIcon>
+                        <EmailIcon />
+                      </ListItemIcon>
+                      <ListItemText primary="Email ticket" />
+                    </ListItemButton>
+                  )}
                   <ListItemButton
                     onClick={() => onStep("share")}
                     disabled={!participant.isTicketReady}

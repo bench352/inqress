@@ -11,6 +11,7 @@ interface AppInfo {
   fromHeader: string;
   fromError: string | null;
   emailFooterEnabled: boolean;
+  emailConfigured: boolean;
   appVersion: string;
   maxUploadMb: number;
 }
@@ -36,6 +37,7 @@ export default function AppInfoProvider({ children }: PropsWithChildren) {
       fromHeader: info.data?.fromHeader ?? "",
       fromError: info.data?.fromError ?? null,
       emailFooterEnabled: info.data?.emailFooterEnabled ?? true,
+      emailConfigured: info.data?.emailConfigured ?? false,
       appVersion: info.data?.appVersion ?? "0.0.0",
       maxUploadMb: info.data?.maxUploadMb ?? 30,
       isLoading: loading,

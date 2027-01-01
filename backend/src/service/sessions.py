@@ -1,3 +1,4 @@
+import datetime
 import uuid
 from dataclasses import dataclass
 
@@ -21,6 +22,19 @@ class SessionSummary:
 
 def _summary(row: schema.orm.EventSession) -> SessionSummary:
     return SessionSummary(id=row.id, name=row.name, date=row.date)
+
+
+def format_span(dates: list[str]) -> str:
+    days = sorted(set(dates))
+    if not days:
+        return ""
+    first = datetime.date.fromisoformat(days[0])
+    last = datetime.date.fromisoformat(days[-1])
+    if first == last:
+        return first.strftime("%b %-d, %Y")
+    if first.year == last.year:
+        return f"{first.strftime('%b %-d')} – {last.strftime('%b %-d, %Y')}"
+    return f"{first.strftime('%b %-d, %Y')} – {last.strftime('%b %-d, %Y')}"
 
 
 def active_session(event_id: uuid.UUID, session: Session) -> SessionSummary:
@@ -219,12 +233,5 @@ def save_sessions(
                         is_active=session_id == active_id,
                     )
                 )
-        # shortcut: event.date holds the start of the session span until task 07
-        # drops it.
-        session.execute(
-            update(schema.orm.Event)
-            .where(schema.orm.Event.id == event_id)
-            .values(date=min(date for _, _, date in planned))
-        )
         session.flush()
         return _list_response(event_id, session)

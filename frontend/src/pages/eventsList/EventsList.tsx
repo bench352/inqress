@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   Alert,
+  Box,
   Card,
   CardActionArea,
   CardContent,
@@ -18,6 +19,7 @@ import EventIcon from "@mui/icons-material/Event";
 import SearchIcon from "@mui/icons-material/Search";
 import AddIcon from "@mui/icons-material/Add";
 import { useNavigate } from "@tanstack/react-router";
+import dayjs from "dayjs";
 import { useEvents } from "./useEvents";
 import AddEventDialog from "./components/AddEventDialog";
 import EmptyState from "@/components/EmptyState";
@@ -25,6 +27,18 @@ import SectionHeading from "@/components/SectionHeading";
 
 import { useAppInfo } from "@/providers/useAppInfo.ts";
 import { useDebounce } from "@/hooks/useDebounce";
+
+function formatSpan(dates: string[]): string {
+  const days = [...new Set(dates)].sort();
+  if (days.length === 0) return "";
+  const first = dayjs(days[0]);
+  const last = dayjs(days[days.length - 1]);
+  if (first.isSame(last, "day")) return first.format("MMM D, YYYY");
+  if (first.year() === last.year()) {
+    return `${first.format("MMM D")} – ${last.format("MMM D, YYYY")}`;
+  }
+  return `${first.format("MMM D, YYYY")} – ${last.format("MMM D, YYYY")}`;
+}
 
 export default function EventsList() {
   const { events, isLoading, createEvent, isCreating, isError } = useEvents();
@@ -44,7 +58,11 @@ export default function EventsList() {
               .toLowerCase()
               .includes(debouncedSearchQuery.toLowerCase()),
         )
-        .sort((a, b) => a.date.localeCompare(b.date)),
+        .sort((a, b) => {
+          const start = (sessions: { date: string }[]) =>
+            sessions.map((session) => session.date).sort()[0] ?? "";
+          return start(a.sessions).localeCompare(start(b.sessions));
+        }),
     [events, debouncedSearchQuery],
   );
 
@@ -130,7 +148,13 @@ export default function EventsList() {
                       params: { eventId: event.id },
                     })
                   }
-                  sx={{ height: "100%" }}
+                  sx={{
+                    height: "100%",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "stretch",
+                    justifyContent: "flex-start",
+                  }}
                 >
                   <CardContent>
                     <Typography variant="h6" component="h2" noWrap>
@@ -149,7 +173,17 @@ export default function EventsList() {
                       {event.description || "No description"}
                     </Typography>
                     <Typography variant="body1" color="textSecondary">
-                      {event.date}
+                      {formatSpan(
+                        event.sessions.map((session) => session.date),
+                      )}
+                      {event.sessions.length > 1 && (
+                        <>
+                          {" "}
+                          <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                            ({event.sessions.length} sessions)
+                          </Box>
+                        </>
+                      )}
                     </Typography>
                   </CardContent>
                 </CardActionArea>

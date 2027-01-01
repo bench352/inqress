@@ -7,6 +7,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useApi } from "@/api";
 import ProgressCard from "@/components/ProgressCard";
+import { useAppInfo } from "@/providers/useAppInfo";
 import PlayCircleFilledWhiteOutlinedIcon from "@mui/icons-material/PlayCircleFilledWhiteOutlined";
 import type { DataSourceResponse } from "@/domain/dataSources";
 import EmojiPeopleIcon from "@mui/icons-material/EmojiPeople";
@@ -43,6 +44,7 @@ export default function ActionsSection({
 }: Props) {
   const navigate = useNavigate();
   const api = useApi();
+  const { emailConfigured } = useAppInfo();
 
   const generateQrMutation = useMutation({
     mutationFn: () => api.post(`/api/events/${eventId}/ticketQRs`, notReadyIds),
@@ -171,36 +173,38 @@ export default function ActionsSection({
           </Card>
         )}
 
-        {undeliveredReadyCount > 0 && !sendEmailProgress?.inProgress && (
-          <Card variant="outlined" sx={{ p: 2 }}>
-            <Stack spacing={1.5}>
-              <Stack
-                direction="row"
-                spacing={1.5}
-                sx={{ alignItems: "center" }}
-              >
-                <EmailIcon color="primary" />
-                <Typography variant="h6">Send tickets by email</Typography>
+        {emailConfigured &&
+          undeliveredReadyCount > 0 &&
+          !sendEmailProgress?.inProgress && (
+            <Card variant="outlined" sx={{ p: 2 }}>
+              <Stack spacing={1.5}>
+                <Stack
+                  direction="row"
+                  spacing={1.5}
+                  sx={{ alignItems: "center" }}
+                >
+                  <EmailIcon color="primary" />
+                  <Typography variant="h6">Send tickets by email</Typography>
+                </Stack>
+                <Typography variant="body1">
+                  {undeliveredReadyCount === 1
+                    ? "1 participant has a ticket ready and an email address. Send it now."
+                    : `${undeliveredReadyCount} participants have tickets ready and email addresses. Send them at once.`}
+                </Typography>
+                <Button
+                  variant="contained"
+                  onClick={() =>
+                    navigate({
+                      to: "/admin/events/$eventId/bulkTicketDelivery",
+                      params: { eventId },
+                    })
+                  }
+                >
+                  Send tickets
+                </Button>
               </Stack>
-              <Typography variant="body1">
-                {undeliveredReadyCount === 1
-                  ? "1 participant has a ticket ready and an email address. Send it now."
-                  : `${undeliveredReadyCount} participants have tickets ready and email addresses. Send them at once.`}
-              </Typography>
-              <Button
-                variant="contained"
-                onClick={() =>
-                  navigate({
-                    to: "/admin/events/$eventId/bulkTicketDelivery",
-                    params: { eventId },
-                  })
-                }
-              >
-                Send tickets
-              </Button>
-            </Stack>
-          </Card>
-        )}
+            </Card>
+          )}
 
         {ticketZipDownloadId && (
           <Card variant="outlined" sx={{ p: 2 }}>

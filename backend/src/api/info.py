@@ -19,6 +19,7 @@ def get_info(request: fastapi.Request) -> schema.rest.InfoResponse:
         from_header=from_header or "",
         from_error=from_error,
         email_footer_enabled=cfg.email_smtp.email_footer_enabled,
+        email_configured=bool(cfg.email_smtp.host),
         app_version=request.app.version,
         max_upload_mb=cfg.app.max_upload_mb,
     )

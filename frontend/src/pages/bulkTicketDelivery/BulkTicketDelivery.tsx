@@ -38,7 +38,11 @@ export default function BulkTicketDelivery() {
   const navigate = useNavigate();
   const api = useApi();
   const queryClient = useQueryClient();
-  const { fromHeader, fromError: infoFromError } = useAppInfo();
+  const {
+    fromHeader,
+    fromError: infoFromError,
+    emailConfigured,
+  } = useAppInfo();
   const { enqueueSnackbar } = useSnackbar();
 
   const eventQuery = useQuery<EventItem>({
@@ -194,17 +198,19 @@ export default function BulkTicketDelivery() {
             </Typography>
           )}
 
-          <Stack direction="row" spacing={2}>
-            <Button
-              variant="contained"
-              startIcon={<SendIcon />}
-              onClick={() => sendMutation.mutate()}
-              loading={sendMutation.isPending}
-              disabled={undeliveredReady.length === 0}
-            >
-              Send to all
-            </Button>
-          </Stack>
+          {emailConfigured && (
+            <Stack direction="row" spacing={2}>
+              <Button
+                variant="contained"
+                startIcon={<SendIcon />}
+                onClick={() => sendMutation.mutate()}
+                loading={sendMutation.isPending}
+                disabled={undeliveredReady.length === 0}
+              >
+                Send to all
+              </Button>
+            </Stack>
+          )}
         </Stack>
       </Box>
 

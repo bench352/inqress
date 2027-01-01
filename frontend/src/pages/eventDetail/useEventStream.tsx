@@ -9,7 +9,6 @@ import { useAuth } from "../../providers/useAuth";
 import type { DataSourceSyncState } from "../../providers/useDataSourceSync";
 import { summaryParts } from "../../domain/dataSources";
 import { useSseStream } from "../../hooks/useSseStream";
-import { queryKeys, type EventSessionList } from "@/api/events";
 import type { ParticipantItem } from "./useEventDetail";
 import { useTicketZipDownload } from "./useTicketZipDownload";
 
@@ -172,33 +171,21 @@ export function useEventStream(
     sessionId: string,
     checkedInAt: string | null,
   ) => {
-    const activeId = refs.current.queryClient.getQueryData<EventSessionList>(
-      queryKeys.sessions(eventId),
-    )?.activeSessionId;
     refs.current.queryClient.setQueryData(
       ["participants", eventId],
       (old: ParticipantItem[] | undefined) => {
         if (!old) return old;
         return old.map((a) => {
           if (a.id !== participantId) return a;
-          const sessions = a.sessions.map((s) =>
-            s.id === sessionId ? { ...s, checkedInAt } : s,
-          );
           return {
             ...a,
-            sessions,
-            checkedInAt:
-              activeId === undefined
-                ? a.checkedInAt
-                : (sessions.find((s) => s.id === activeId)?.checkedInAt ??
-                  null),
+            sessions: a.sessions.map((s) =>
+              s.id === sessionId ? { ...s, checkedInAt } : s,
+            ),
           };
         });
       },
     );
-    // The sessions query has not loaded yet, so the active session is unknown:
-    // refetch to reconcile instead of leaving the top-level field stale.
-    if (activeId === undefined) invalidateParticipants();
   };
 
   function handleMessage(ev: SseRawEvent) {

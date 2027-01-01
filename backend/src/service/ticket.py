@@ -33,6 +33,7 @@ import service.filenames
 import service.job_registry
 import service.markup
 import service.scheduler
+import service.sessions
 
 # For bulk QR ticket export
 _TICKET_TEMPLATE_PATH = (
@@ -455,7 +456,14 @@ def generate_single_ticket_image(
             raise ValueError("Event not found")
 
         event_name = event.name
-        event_date = event.date
+        event_date = service.sessions.format_span(
+            [
+                item.date
+                for item in service.sessions.ordered_sessions(
+                    event_id, session
+                ).sessions
+            ]
+        )
 
         participant = session.execute(
             select(
@@ -563,7 +571,14 @@ def _export_zip_task(event_id: uuid.UUID) -> None:
             raise ValueError("Event not found")
 
         event_name = event.name
-        event_date = event.date
+        event_date = service.sessions.format_span(
+            [
+                item.date
+                for item in service.sessions.ordered_sessions(
+                    event_id, session
+                ).sessions
+            ]
+        )
 
         participant_rows = session.execute(
             select(

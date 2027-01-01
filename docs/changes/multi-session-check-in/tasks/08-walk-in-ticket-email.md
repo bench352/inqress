@@ -4,7 +4,7 @@ Estimate: ~220 changed lines
 
 ## Scope
 
-A walk-in sees the active session and receives a working ticket by email.
+A walk-in sees the active session on the code page and receives a working ticket by email.
 
 ## Spec
 
@@ -14,7 +14,7 @@ A walk-in sees the active session and receives a working ticket by email.
 | Ticket email | Share one participant send path between the Email ticket action and the walk-in task. Generate the ticket QR image when missing before the email loads it. |
 | Delivery | Mark the ticket delivered only after SMTP accepts. Skip when SMTP or the email template is missing. |
 | Mode | Send only when the approved event is in Live mode. |
-| Walk-in screens | The public form header and code page show the active session name and date. |
+| Walk-in screens | The code page shows the active session name and date. The form header does not. |
 
 ## Verify
 
@@ -32,6 +32,6 @@ Acceptance, one per Deliverable:
 - A guest admitted only to another session → the count excludes that guest, and the card sits in Checked into another session.
 - Open the guest dialog → an empty session shows `-`, and Mark attended on that row records a time.
 - Open an event that existed before this change → it has one Admission session, and its prior check-in is attached.
-- Two sessions on different dates → events home shows the date range with `2 sessions` on the next line. A one-session event has no count line.
-- Open the walk-in form, submit a signup, then reach the approval dialog → the form and code page show the active session name and date.
+- Two sessions on different dates → events home shows the date range with `(2 sessions)` on the date line. A one-session event has no count.
+- Open the walk-in form, submit a signup, then reach the approval dialog → the form shows no session, and the code page shows the active session name and date.
 - Submit the walk-in form, enter the code at the kiosk, and approve → the guest receives the ticket email and scans that ticket at the next session.

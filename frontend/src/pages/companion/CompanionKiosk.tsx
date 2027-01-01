@@ -353,6 +353,7 @@ export default function CompanionKiosk() {
             phase={scanResult.phase}
             result={scanResult.result}
             accentColor={accentColor ?? undefined}
+            emailConfigured={display?.emailConfigured ?? false}
             onDismiss={() => setScanResult(null)}
           />
         </Box>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Alert,
   Button,
+  Chip,
   Divider,
   LinearProgress,
   Stack,
@@ -38,7 +39,7 @@ export default function TicketDelivery() {
   const api = useApi();
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { orgName, emailFooterEnabled } = useAppInfo();
+  const { orgName, emailFooterEnabled, emailConfigured } = useAppInfo();
 
   const [senderDraft, setSenderDraft] = useState<string | null>(null);
   const [subjectDraft, setSubjectDraft] = useState<string | null>(null);
@@ -140,9 +141,18 @@ export default function TicketDelivery() {
         }
       />
 
-      <SectionHeading icon={<OutgoingMailIcon />}>
-        Email behavior
-      </SectionHeading>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <SectionHeading icon={<OutgoingMailIcon />}>
+          Email behavior
+        </SectionHeading>
+        {!emailConfigured && (
+          <Chip
+            label="Email account is not configured"
+            color="warning"
+            size="small"
+          />
+        )}
+      </Stack>
       {settingsQuery.data ? (
         <Stack spacing={2}>
           <Typography variant="body1">

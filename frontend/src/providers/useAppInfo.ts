@@ -5,6 +5,7 @@ export interface AppInfoContextValue {
   fromHeader: string;
   fromError: string | null;
   emailFooterEnabled: boolean;
+  emailConfigured: boolean;
   appVersion: string;
   maxUploadMb: number;
   isLoading: boolean;

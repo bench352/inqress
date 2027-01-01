@@ -221,6 +221,87 @@ def load_ticket_email(
     return TicketEmail(setup=setup, qr_bytes=qr_bytes)
 
 
+def deliver_ticket_email(
+    event: schema.rest.EventResponse,
+    participant: schema.rest.ParticipantResponse,
+) -> None:
+    """Send one participant their ticket, raising when the QR image is missing."""
+    ticket_email = load_ticket_email(event, participant.id)
+    setup = ticket_email.setup
+    ticket_card = render_ticket_card(event.id, participant.id, participant.name)
+    send_ticket_email(
+        participant.email or "",
+        setup.subject,
+        setup.template,
+        participant.title,
+        participant.name,
+        setup.event_name,
+        setup.sender_name,
+        ticket_email.qr_bytes,
+        ticket_card=ticket_card,
+        include_footer=setup.include_footer,
+    )
+    if not service.participants.mark_ticket_delivered(event.id, participant.id):
+        logger.warning(
+            "Failed to mark ticket delivered for participant %s in event %s",
+            participant.id,
+            event.id,
+        )
+
+
+def walk_in_ticket_task(event_id: uuid.UUID, participant_id: uuid.UUID) -> None:
+    """Best-effort ticket email after a walk-in admit commits; never raises."""
+    try:
+        event = service.events.get_event(event_id)
+        participant = (
+            service.participants.get_participant(event_id, participant_id)
+            if event is not None
+            else None
+        )
+        if event is None or participant is None or not participant.email:
+            logger.info(
+                "Walk-in ticket email skipped for participant %s: guest or email missing",
+                participant_id,
+            )
+            return
+        if not config.get_config().email_smtp.host:
+            logger.info(
+                "Walk-in ticket email skipped for participant %s: SMTP not configured",
+                participant_id,
+            )
+            return
+        if load_email_setup(event) is None:
+            logger.info(
+                "Walk-in ticket email skipped for participant %s: email template not found",
+                participant_id,
+            )
+            return
+        deliver_ticket_email(event, participant)
+    except Exception:
+        logger.exception(
+            "Walk-in ticket email failed for participant %s in event %s",
+            participant_id,
+            event_id,
+        )
+
+
+def walk_in_admitted_task(
+    event_id: uuid.UUID, participant_id: uuid.UUID, live: bool
+) -> None:
+    """Make the guest's ticket image after admit, then email it when Live."""
+    try:
+        service.ticket.generate_qrs_task(event_id, [participant_id], notify=False)
+    except Exception:
+        logger.exception(
+            "Walk-in ticket image failed for participant %s in event %s",
+            participant_id,
+            event_id,
+        )
+        return
+    if live:
+        walk_in_ticket_task(event_id, participant_id)
+
+
 def bulk_send_task(event_id: uuid.UUID, participant_ids: list[uuid.UUID]) -> None:
     manager = service.event_stream.event_stream_manager
     event = service.events.get_event(event_id)

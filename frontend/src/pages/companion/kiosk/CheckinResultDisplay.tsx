@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import {
+  Alert,
   Box,
   CircularProgress,
   Divider,
@@ -8,6 +9,7 @@ import {
 } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import successSound from "@/assets/soundEffects/kiosk_checkin_success.aac";
 import failSound from "@/assets/soundEffects/kiosk_error.aac";
 import { useConfetti } from "@/hooks/useConfetti";
@@ -25,6 +27,7 @@ interface Props {
   result: CheckinResponse | null;
   errorMessage?: string;
   accentColor?: string;
+  emailConfigured?: boolean;
   onDismiss: () => void;
 }
 
@@ -88,6 +91,7 @@ export default function CheckinResultDisplay({
   result,
   errorMessage = "",
   accentColor,
+  emailConfigured = false,
   onDismiss,
 }: Props) {
   const { fire: fireConfetti } = useConfetti();
@@ -161,6 +165,29 @@ export default function CheckinResultDisplay({
               {successDetail.title ? `${successDetail.title} ` : ""}
               {successDetail.name}
             </Typography>
+            {successDetail.method === "walk-in" && emailConfigured && (
+              <Alert
+                severity="info"
+                variant="outlined"
+                icon={<InfoOutlinedIcon sx={{ fontSize: 48 }} />}
+                sx={{
+                  maxWidth: 900,
+                  color: accentColor ? accentOnSurface(accentColor) : undefined,
+                  borderColor: accentColor
+                    ? accentOnSurface(accentColor)
+                    : undefined,
+                  "& .MuiAlert-icon": {
+                    color: accentColor
+                      ? accentOnSurface(accentColor)
+                      : undefined,
+                  },
+                }}
+              >
+                <Typography variant="kioskBody">
+                  Your QR code ticket will be delivered to your email address
+                </Typography>
+              </Alert>
+            )}
           </>
         )}
         {phase === "error" && (

@@ -12,6 +12,7 @@ export interface Display {
   eventName: string;
   kioskMessage: string;
   mode: string;
+  emailConfigured: boolean;
   walkInEnabled: boolean;
   sessionId: string;
   sessionName: string;
@@ -172,6 +173,7 @@ export function useKioskStream(options: KioskStreamOptions): void {
             title: data.title ?? null,
             name: data.name,
             attributes: data.attributes ?? [],
+            method: data.checkInMethod,
           },
         };
         if (ownCheckinInflightRef.current) {

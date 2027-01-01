@@ -51,7 +51,6 @@ class _Match:
 
 @dataclass
 class _SessionContext:
-    active_id: uuid.UUID
     sessions: list[service.sessions.SessionSummary]
     times: dict[uuid.UUID, dict[uuid.UUID, str]]
 
@@ -336,7 +335,6 @@ def _session_context(
     ordered = service.sessions.ordered_sessions(event_id, session)
     times = service.checkin.attendance_times(event_id, participant_ids, session)
     return _SessionContext(
-        active_id=ordered.active_id,
         sessions=ordered.sessions,
         times=times,
     )
@@ -357,7 +355,6 @@ def _apply_sessions(
         )
         for event_session in context.sessions
     ]
-    response.checked_in_at = times.get(context.active_id)
 
 
 def _to_response(

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import dayjs from "dayjs";
 import {
   Box,
   Card,
@@ -33,7 +34,15 @@ export function WalkInPage({ children }: { children: ReactNode }) {
   );
 }
 
-export function WalkInHeader({ eventName }: { eventName: string }) {
+export function WalkInHeader({
+  eventName,
+  sessionName,
+  sessionDate,
+}: {
+  eventName: string;
+  sessionName?: string;
+  sessionDate?: string;
+}) {
   return (
     <>
       <Typography
@@ -44,6 +53,12 @@ export function WalkInHeader({ eventName }: { eventName: string }) {
       >
         {eventName}
       </Typography>
+      {sessionName && (
+        <Typography variant="body2" color="text.secondary" align="center">
+          {sessionName}
+          {sessionDate && ` · ${dayjs(sessionDate).format("MMM D, YYYY")}`}
+        </Typography>
+      )}
       <Typography
         variant="body2"
         color="text.secondary"
