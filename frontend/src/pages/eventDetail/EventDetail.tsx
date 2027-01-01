@@ -793,6 +793,7 @@ export default function EventDetail() {
           eventId={eventId}
           eventName={event.name}
           eventMode={event.mode}
+          activeSessionId={activeSession.id}
           step={search.step ?? null}
           onStep={(step) =>
             go(

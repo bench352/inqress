@@ -29,9 +29,10 @@ export function undoAttendance(
   api: ApiClient,
   eventId: string,
   participantId: string,
+  sessionId: string,
 ): Promise<void> {
   return api.del(
-    `/api/events/${eventId}/participants/${participantId}/attendance`,
+    `/api/events/${eventId}/participants/${participantId}/attendance?sessionId=${encodeURIComponent(sessionId)}`,
   );
 }
 
@@ -39,8 +40,12 @@ export function manualCheckin(
   api: ApiClient,
   eventId: string,
   participantId: string,
+  sessionId: string,
 ): Promise<ManualCheckinResult> {
-  return api.post(`/api/events/${eventId}/checkin/manual`, { participantId });
+  return api.post(`/api/events/${eventId}/checkin/manual`, {
+    participantId,
+    sessionId,
+  });
 }
 
 export function assistedCheckin(
