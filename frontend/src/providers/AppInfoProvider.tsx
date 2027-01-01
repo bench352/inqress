@@ -14,6 +14,7 @@ interface AppInfo {
   emailConfigured: boolean;
   appVersion: string;
   maxUploadMb: number;
+  pushPublicKey: string;
 }
 
 export default function AppInfoProvider({ children }: PropsWithChildren) {
@@ -40,6 +41,7 @@ export default function AppInfoProvider({ children }: PropsWithChildren) {
       emailConfigured: info.data?.emailConfigured ?? false,
       appVersion: info.data?.appVersion ?? "0.0.0",
       maxUploadMb: info.data?.maxUploadMb ?? 30,
+      pushPublicKey: info.data?.pushPublicKey ?? "",
       isLoading: loading,
     }),
     [info.data, loading],

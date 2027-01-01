@@ -8,6 +8,7 @@ export interface AppInfoContextValue {
   emailConfigured: boolean;
   appVersion: string;
   maxUploadMb: number;
+  pushPublicKey: string;
   isLoading: boolean;
 }
 

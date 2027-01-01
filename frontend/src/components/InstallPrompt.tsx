@@ -5,6 +5,7 @@ import {
   clearInstallPrompt,
   getInstallPrompt,
   isInstalled,
+  isIos,
   standaloneQuery,
   subscribeInstallPrompt,
 } from "@/installEvent";
@@ -13,13 +14,6 @@ import InstallInstructionsDialog from "./InstallInstructionsDialog";
 interface Props {
   variant: ButtonProps["variant"];
   color: ButtonProps["color"];
-}
-
-function isIos(): boolean {
-  return (
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1)
-  );
 }
 
 export default function InstallPrompt({ variant, color }: Props) {
