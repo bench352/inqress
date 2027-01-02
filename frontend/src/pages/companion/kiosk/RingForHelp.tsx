@@ -51,19 +51,22 @@ export function RingForHelpButton({ onClick }: { onClick: () => void }) {
 }
 
 export function RingForHelpScreen({
+  open,
   pending,
   cancelPending,
   onCancel,
 }: {
+  open: boolean;
   pending: boolean;
   cancelPending: boolean;
   onCancel: () => void;
 }) {
   return (
     <Dialog
-      open
+      open={open}
       maxWidth="sm"
       fullWidth
+      transitionDuration={{ enter: CARD_ENTER_MS, exit: CARD_EXIT_MS }}
       aria-labelledby="ring-for-help-title"
       sx={{ zIndex: (theme) => theme.zIndex.modal + 4 }}
       slotProps={{

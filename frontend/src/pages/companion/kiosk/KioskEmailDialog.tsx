@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { kioskInputSx } from "./kioskStyles";
 import {
   Box,
@@ -16,7 +16,11 @@ import "react-simple-keyboard/build/css/index.css";
 import { ApiError, getErrorMessage, useCompanionApi } from "@/api";
 import CheckinResultDisplay from "./CheckinResultDisplay";
 import ConflictPickerDialog from "./ConflictPickerDialog";
-import { KioskPhaseFade, SlideUpTransition } from "./KioskScreenTransition";
+import {
+  FADE_OUT_MS,
+  KioskPhaseFade,
+  SlideUpTransition,
+} from "./KioskScreenTransition";
 import useIdleDismiss from "./useIdleDismiss";
 import {
   isConflictDetail,
@@ -29,7 +33,7 @@ import {
 interface Props {
   open: boolean;
   eventId: string;
-  onClose: () => void;
+  onClose: (motion?: "slide" | "fade") => void;
   /** A request is going out: hold the stream's copy of it. */
   onCheckinStart?: () => void;
   /** The request settled. The name is the guest's, or null when it did not check in. */
@@ -76,7 +80,27 @@ export default function KioskEmailDialog({
   const [result, setResult] = useState<CheckinResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [conflicting, setConflicting] = useState<ConflictParticipant[]>([]);
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimerRef = useRef<number | null>(null);
   const bumpIdle = useIdleDismiss(onClose, phase === "input", paused);
+
+  useEffect(
+    () => () => {
+      if (leaveTimerRef.current !== null) {
+        window.clearTimeout(leaveTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const leaveHome = useCallback(() => {
+    if (leaving) return;
+    setLeaving(true);
+    leaveTimerRef.current = window.setTimeout(() => {
+      leaveTimerRef.current = null;
+      onClose("fade");
+    }, FADE_OUT_MS);
+  }, [leaving, onClose]);
 
   const handleSubmit = async () => {
     if (!email) return;
@@ -109,12 +133,6 @@ export default function KioskEmailDialog({
     }
   };
 
-  const handleConflictClose = () => {
-    setPhase("input");
-    setConflicting([]);
-    onClose();
-  };
-
   return (
     <Dialog
       open={open}
@@ -122,23 +140,21 @@ export default function KioskEmailDialog({
       container={container ?? undefined}
       slots={{ transition: SlideUpTransition }}
     >
-      <KioskPhaseFade phaseKey={phase}>
-        {phase === "multiple" ? (
+      <KioskPhaseFade phaseKey={leaving ? "leaving" : phase}>
+        {leaving ? null : phase === "multiple" ? (
           <ConflictPickerDialog
-            open
             eventId={eventId}
             participants={conflicting}
             onCheckinStart={onCheckinStart}
             onCheckinSettled={onCheckinSettled}
-            onClose={handleConflictClose}
-            container={container}
+            onClose={leaveHome}
           />
         ) : phase !== "input" ? (
           <CheckinResultDisplay
             phase={phase}
             result={result}
             errorMessage={errorMessage}
-            onDismiss={onClose}
+            onDismiss={leaveHome}
           />
         ) : (
           <Box
@@ -199,7 +215,7 @@ export default function KioskEmailDialog({
                     variant="outlined"
                     size="large"
                     startIcon={<CloseIcon />}
-                    onClick={onClose}
+                    onClick={() => onClose()}
                     sx={{
                       flex: 1,
                       py: 1.5,

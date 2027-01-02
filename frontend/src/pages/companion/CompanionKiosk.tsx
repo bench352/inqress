@@ -91,6 +91,7 @@ export default function CompanionKiosk() {
   // Kept mounted while the option's slide-out plays.
   const [dialogShown, setDialogShown] = useState<DialogKind>(null);
   if (dialog !== null && dialogShown !== dialog) setDialogShown(dialog);
+  const [reveal, setReveal] = useState(0);
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [waitingGuest, setWaitingGuest] = useState<WalkInGuest | null>(null);
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
@@ -350,7 +351,11 @@ export default function CompanionKiosk() {
     [],
   );
 
-  const closeDialog = useCallback(() => {
+  const closeDialog = useCallback((motion: "slide" | "fade" = "slide") => {
+    if (motion === "fade") {
+      setDialogShown(null);
+      setReveal((n) => n + 1);
+    }
     setDialog(null);
   }, []);
   const closeConfirm = useCallback(() => {
@@ -697,7 +702,7 @@ export default function CompanionKiosk() {
                     <Button
                       variant="outlined"
                       size="large"
-                      onClick={closeDialog}
+                      onClick={() => closeDialog()}
                     >
                       Close
                     </Button>
@@ -737,16 +742,19 @@ export default function CompanionKiosk() {
   return (
     <>
       <ThemeProvider theme={kioskTheme}>
-        <KioskScreenTransition screenKey={screenKey} booted={booted}>
+        <KioskScreenTransition
+          screenKey={screenKey}
+          booted={booted}
+          reveal={reveal}
+        >
           {(container) => renderScreen(container)}
         </KioskScreenTransition>
-        {ringForHelpOpen && (
-          <RingForHelpScreen
-            pending={ringForHelpPending}
-            cancelPending={ringForHelpCancelling}
-            onCancel={cancelRingForHelp}
-          />
-        )}
+        <RingForHelpScreen
+          open={ringForHelpOpen}
+          pending={ringForHelpPending}
+          cancelPending={ringForHelpCancelling}
+          onCancel={cancelRingForHelp}
+        />
         {ringNotice !== null && (
           <RingForHelpNotice
             key={ringNotice.seq}

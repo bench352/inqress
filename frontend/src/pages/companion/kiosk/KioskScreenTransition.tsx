@@ -30,6 +30,10 @@ const slideDown = keyframes`
   from { transform: translateY(0); }
   to { transform: translateY(100%); }
 `;
+const revealFade = keyframes`
+  from { opacity: 0; }
+  to { opacity: 1; }
+`;
 
 /** The fullScreen Dialog transition the phone and email options open with. */
 export const SlideUpTransition = forwardRef(function SlideUpTransition(
@@ -63,6 +67,8 @@ interface Props {
   screenKey: string;
   /** False while the boot screen covers the kiosk; the first frame fades in once true. */
   booted: boolean;
+  /** Bumped after an option fades out, to fade the frame it covered back in. */
+  reveal: number;
   children: (container: HTMLElement | null) => ReactNode;
 }
 
@@ -72,7 +78,12 @@ interface Props {
  * next screen fades in (it mounts at fade-in start, so its sound plays then).
  * The new screen never paints before the outgoing one has faded out.
  */
-export function KioskScreenTransition({ screenKey, booted, children }: Props) {
+export function KioskScreenTransition({
+  screenKey,
+  booted,
+  reveal,
+  children,
+}: Props) {
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
   const fresh = children(containerEl);
 
@@ -83,6 +94,11 @@ export function KioskScreenTransition({ screenKey, booted, children }: Props) {
 
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [shownKey, setShownKey] = useState(screenKey);
+  const [revealState, setRevealState] = useState({
+    token: reveal,
+    key: 0,
+    animating: false,
+  });
 
   // Phases that render the current frame (everything but the fades).
   const freshDisplayed =
@@ -128,9 +144,30 @@ export function KioskScreenTransition({ screenKey, booted, children }: Props) {
     }
   }, [phase]);
 
+  useEffect(() => {
+    if (!revealState.animating) return;
+    const timer = window.setTimeout(
+      () =>
+        setRevealState((state) => ({
+          ...state,
+          animating: false,
+        })),
+      FADE_IN_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [revealState.animating, revealState.key]);
+
   // Adjusting state during render keeps the mismatched frame from painting.
   // The outgoing screen is the last committed frame, held in a ref so keeping
   // its component instance alive across renders does not re-trigger state.
+  if (reveal !== revealState.token) {
+    const animate = phase.kind === "idle" && screenKey === shownKey;
+    setRevealState({
+      token: reveal,
+      key: animate ? revealState.key + 1 : revealState.key,
+      animating: animate,
+    });
+  }
   let nextPhase: Phase | null = null;
   let nextShownKey = shownKey;
   /* eslint-disable react-hooks/refs -- reads the last committed frame to leave with */
@@ -241,7 +278,20 @@ export function KioskScreenTransition({ screenKey, booted, children }: Props) {
         bgcolor: "background.paper",
       }}
     >
-      <Box sx={{ ...layerSx, zIndex: 0 }}>{base}</Box>
+      <Box sx={{ ...layerSx, zIndex: 0 }}>
+        <Box
+          key={revealState.key}
+          sx={{
+            width: "100%",
+            height: "100%",
+            animation: revealState.animating
+              ? `${revealFade} ${FADE_IN_MS}ms ease`
+              : undefined,
+          }}
+        >
+          {base}
+        </Box>
+      </Box>
       {top !== null && (
         <Box
           sx={{

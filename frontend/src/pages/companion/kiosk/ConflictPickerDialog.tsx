@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Box, Button, Card, Dialog, Stack, Typography } from "@mui/material";
+import { Box, Button, Card, Stack, Typography } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EmailIcon from "@mui/icons-material/Email";
 import GroupsIcon from "@mui/icons-material/Groups";
@@ -22,7 +22,6 @@ const INITIAL_TIMEOUT_S = 60;
 const ALL_DONE_TIMEOUT_S = 5;
 
 interface Props {
-  open: boolean;
   eventId: string;
   participants: ConflictParticipant[];
   /** A request is going out: hold the stream's copy of it. */
@@ -30,18 +29,14 @@ interface Props {
   /** The request settled. The name is the guest's, or null when it did not check in. */
   onCheckinSettled?: (name: string | null) => void;
   onClose: () => void;
-  /** The kiosk frame the dialog portals into, so screen fades cover it. */
-  container?: HTMLElement | null;
 }
 
 export default function ConflictPickerDialog({
-  open,
   eventId,
   participants,
   onCheckinStart,
   onCheckinSettled,
   onClose,
-  container,
 }: Props) {
   const api = useCompanionApi();
   const [checkedInIds, setCheckedInIds] = useState<Set<string>>(new Set());
@@ -63,7 +58,6 @@ export default function ConflictPickerDialog({
   }, [allCheckedIn]);
 
   useEffect(() => {
-    if (!open) return;
     timerRef.current = setInterval(() => {
       if (allCheckedInRef.current && !allCheckedInHandledRef.current) {
         allCheckedInHandledRef.current = true;
@@ -81,11 +75,11 @@ export default function ConflictPickerDialog({
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [open, onClose]);
+  }, [onClose]);
 
   useEffect(() => {
-    if (open) playSound(confirmSound);
-  }, [open]);
+    playSound(confirmSound);
+  }, []);
 
   const handleCheckin = useCallback(
     async (participantId: string) => {
@@ -138,121 +132,116 @@ export default function ConflictPickerDialog({
   );
 
   return (
-    <Dialog
-      open={open}
-      scroll="body"
-      fullScreen
-      container={container ?? undefined}
+    <Stack
+      direction="column"
+      spacing={3}
+      sx={{
+        width: "100%",
+        height: "100%",
+        overflow: "auto",
+        justifyContent: "center",
+        alignItems: "center",
+        p: 4,
+      }}
     >
+      <GroupsIcon sx={{ fontSize: 96 }} />
+      <Typography variant="kioskHeadline">
+        Multiple participants found
+      </Typography>
       <Stack
-        direction="column"
-        spacing={3}
-        sx={{
-          width: "100%",
-          justifyContent: "center",
-          alignItems: "center",
-          p: 4,
-        }}
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "center", justifyContent: "center" }}
       >
-        <GroupsIcon sx={{ fontSize: 96 }} />
-        <Typography variant="kioskHeadline">
-          Multiple participants found
+        <TouchAppOutlinedIcon fontSize="medium" />
+        <Typography variant="kioskSubtitle">
+          Tap &quot;Check in&quot; for the correct participants on the screen
         </Typography>
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ alignItems: "center", justifyContent: "center" }}
-        >
-          <TouchAppOutlinedIcon fontSize="medium" />
-          <Typography variant="kioskSubtitle">
-            Tap &quot;Check in&quot; for the correct participants on the screen
-          </Typography>
-        </Stack>
+      </Stack>
 
-        {participants.map((p) => {
-          const isCheckedIn = p.checkedInAt != null || checkedInIds.has(p.id);
-          return (
-            <Card
-              key={p.id}
-              variant="outlined"
-              sx={{ width: "100%", maxWidth: 900, p: 3 }}
+      {participants.map((p) => {
+        const isCheckedIn = p.checkedInAt != null || checkedInIds.has(p.id);
+        return (
+          <Card
+            key={p.id}
+            variant="outlined"
+            sx={{ width: "100%", maxWidth: 900, p: 3 }}
+          >
+            <Stack
+              direction="row"
+              spacing={3}
+              sx={{ alignItems: "center", justifyContent: "space-between" }}
             >
-              <Stack
-                direction="row"
-                spacing={3}
-                sx={{ alignItems: "center", justifyContent: "space-between" }}
-              >
-                <Stack spacing={1}>
-                  <Typography variant="kioskNameSmall">
-                    {p.title ? `${p.title} ` : ""}
-                    {p.name}
-                  </Typography>
-                  <Stack spacing={0}>
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      sx={{ alignItems: "center" }}
-                    >
-                      <PhoneIcon sx={{ fontSize: 28 }} />
-                      <Typography variant="kioskDetail">
-                        {p.countryCode && p.phone
-                          ? `${p.countryCode} ${maskPhone(p.phone)}`
-                          : "(No phone number)"}
-                      </Typography>
-                    </Stack>
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      sx={{ alignItems: "center" }}
-                    >
-                      <EmailIcon sx={{ fontSize: 28 }} />
-                      <Typography variant="kioskDetail">
-                        {p.email ? maskEmail(p.email) : "(No email address)"}
-                      </Typography>
-                    </Stack>
+              <Stack spacing={1}>
+                <Typography variant="kioskNameSmall">
+                  {p.title ? `${p.title} ` : ""}
+                  {p.name}
+                </Typography>
+                <Stack spacing={0}>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: "center" }}
+                  >
+                    <PhoneIcon sx={{ fontSize: 28 }} />
+                    <Typography variant="kioskDetail">
+                      {p.countryCode && p.phone
+                        ? `${p.countryCode} ${maskPhone(p.phone)}`
+                        : "(No phone number)"}
+                    </Typography>
+                  </Stack>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: "center" }}
+                  >
+                    <EmailIcon sx={{ fontSize: 28 }} />
+                    <Typography variant="kioskDetail">
+                      {p.email ? maskEmail(p.email) : "(No email address)"}
+                    </Typography>
                   </Stack>
                 </Stack>
-                {errorById[p.id] && (
-                  <Typography
-                    variant="kioskSubtitle"
-                    color="error"
-                    sx={{ mt: 1 }}
-                  >
-                    {errorById[p.id]}
-                  </Typography>
-                )}
-                <Button
-                  variant="contained"
-                  color="success"
-                  startIcon={<CheckCircleIcon sx={{ fontSize: 32 }} />}
-                  onClick={() => handleCheckin(p.id)}
-                  disabled={isCheckedIn || pendingId !== null}
-                  loading={pendingId === p.id}
-                  sx={{
-                    py: 1,
-                    px: 2,
-                    fontSize: "1.3rem",
-                    width: 220,
-                  }}
-                >
-                  {isCheckedIn ? "Checked in" : "Check in"}
-                </Button>
               </Stack>
-            </Card>
-          );
-        })}
-        <Box sx={{ mt: 2 }}>
-          <Button
-            onClick={onClose}
-            variant="outlined"
-            sx={{
-              fontSize: "1.2rem",
-            }}
-          >
-            Close ({countdown}s)
-          </Button>
-        </Box>
-      </Stack>
-    </Dialog>
+              {errorById[p.id] && (
+                <Typography
+                  variant="kioskSubtitle"
+                  color="error"
+                  sx={{ mt: 1 }}
+                >
+                  {errorById[p.id]}
+                </Typography>
+              )}
+              <Button
+                variant="contained"
+                color="success"
+                startIcon={<CheckCircleIcon sx={{ fontSize: 32 }} />}
+                onClick={() => handleCheckin(p.id)}
+                disabled={isCheckedIn || pendingId !== null}
+                loading={pendingId === p.id}
+                sx={{
+                  py: 1,
+                  px: 2,
+                  fontSize: "1.3rem",
+                  width: 220,
+                }}
+              >
+                {isCheckedIn ? "Checked in" : "Check in"}
+              </Button>
+            </Stack>
+          </Card>
+        );
+      })}
+      <Box sx={{ mt: 2 }}>
+        <Button
+          onClick={onClose}
+          variant="outlined"
+          sx={{
+            fontSize: "1.2rem",
+          }}
+        >
+          Close ({countdown}s)
+        </Button>
+      </Box>
+    </Stack>
   );
 }
