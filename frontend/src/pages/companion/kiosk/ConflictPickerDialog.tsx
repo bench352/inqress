@@ -12,7 +12,11 @@ import { useCompanionApi } from "@/api";
 import { maskEmail, maskPhone } from "@/utils/masking";
 import { useConfetti } from "@/hooks/useConfetti";
 import { playSound } from "../sounds";
-import type { ConflictParticipant } from "./types";
+import {
+  type CheckinResponse,
+  type ConflictParticipant,
+  isSuccessDetail,
+} from "./types";
 import { accentOnSurface, KIOSK_MARKS_SURFACE } from "./kioskStyles";
 
 const INITIAL_TIMEOUT_S = 60;
@@ -23,6 +27,10 @@ interface Props {
   eventId: string;
   accentColor: string;
   participants: ConflictParticipant[];
+  /** A request is going out: hold the stream's copy of it. */
+  onCheckinStart?: () => void;
+  /** The request settled. The name is the guest's, or null when it did not check in. */
+  onCheckinSettled?: (name: string | null) => void;
   onClose: () => void;
   /** The kiosk frame the dialog portals into, so screen fades cover it. */
   container?: HTMLElement | null;
@@ -33,6 +41,8 @@ export default function ConflictPickerDialog({
   eventId,
   accentColor,
   participants,
+  onCheckinStart,
+  onCheckinSettled,
   onClose,
   container,
 }: Props) {
@@ -82,6 +92,7 @@ export default function ConflictPickerDialog({
 
   const handleCheckin = useCallback(
     async (participantId: string) => {
+      onCheckinStart?.();
       setPendingId(participantId);
       setErrorById((prev) => {
         if (!(participantId in prev)) return prev;
@@ -90,12 +101,10 @@ export default function ConflictPickerDialog({
         return next;
       });
       try {
-        const data = await api.post<{
-          success: boolean;
-          detail: { reason?: string } | Record<string, unknown>;
-        }>(`/api/events/${eventId}/companion/checkin/manual`, {
-          participantId,
-        });
+        const data = await api.post<CheckinResponse>(
+          `/api/events/${eventId}/companion/checkin/manual`,
+          { participantId },
+        );
         if (!data.success) {
           throw new Error(
             "reason" in data.detail && typeof data.detail.reason === "string"
@@ -103,12 +112,16 @@ export default function ConflictPickerDialog({
               : "Check-in failed",
           );
         }
+        onCheckinSettled?.(
+          isSuccessDetail(data.detail) ? data.detail.name : null,
+        );
         setCheckedInIds((prev) => new Set(prev).add(participantId));
         playSound(successSound);
         fireConfetti();
         countdownRef.current = INITIAL_TIMEOUT_S;
         setCountdown(INITIAL_TIMEOUT_S);
       } catch (e: unknown) {
+        onCheckinSettled?.(null);
         // keep the picker open; guest can try another entry or Close
         playSound(failSound);
         const detail =
@@ -124,7 +137,7 @@ export default function ConflictPickerDialog({
         setPendingId(null);
       }
     },
-    [api, eventId, fireConfetti],
+    [api, eventId, fireConfetti, onCheckinStart, onCheckinSettled],
   );
 
   return (

@@ -366,10 +366,6 @@ export default function CompanionKiosk() {
     walkInOpenRef.current = false;
     setWalkInOpen(false);
   }, []);
-  const markOwnCheckin = useCallback((name: string) => {
-    ownCheckinRef.current = { name, ts: Date.now() };
-  }, []);
-
   // Routes an attendance result: beside an open dialog, or over an idle booth.
   // Reads only refs, so the stream and a settling check-in share it.
   const presentAttendance = useCallback(
@@ -608,7 +604,8 @@ export default function CompanionKiosk() {
           phone={pendingConfirm.phone}
           email={pendingConfirm.email}
           accentColor={accentColor ?? "#000000"}
-          onOwnCheckin={markOwnCheckin}
+          onCheckinStart={beginOwnCheckin}
+          onCheckinSettled={finishOwnCheckin}
           onClose={closeConfirm}
           paused={batteryOpen}
           container={container}

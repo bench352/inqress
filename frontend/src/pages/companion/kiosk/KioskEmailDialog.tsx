@@ -135,6 +135,8 @@ export default function KioskEmailDialog({
             eventId={eventId}
             accentColor={accentColor}
             participants={conflicting}
+            onCheckinStart={onCheckinStart}
+            onCheckinSettled={onCheckinSettled}
             onClose={handleConflictClose}
             container={container}
           />

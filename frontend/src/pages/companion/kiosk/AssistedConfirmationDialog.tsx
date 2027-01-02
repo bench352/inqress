@@ -12,7 +12,7 @@ import { useCompanionApi } from "@/api";
 import { playSound } from "../sounds";
 import CheckinResultDisplay from "./CheckinResultDisplay";
 import { KioskPhaseFade } from "./KioskScreenTransition";
-import type { CheckinResponse } from "./types";
+import { type CheckinResponse, isSuccessDetail } from "./types";
 import { accentOnSurface, KIOSK_MARKS_SURFACE } from "./kioskStyles";
 
 type ConfirmPhase = "input" | "loading" | "success" | "error";
@@ -28,7 +28,10 @@ interface Props {
   phone: string | null;
   email: string | null;
   accentColor: string;
-  onOwnCheckin: (name: string) => void;
+  /** A request is going out: hold the stream's copy of it. */
+  onCheckinStart?: () => void;
+  /** The request settled. The name is the guest's, or null when it did not check in. */
+  onCheckinSettled?: (name: string | null) => void;
   onClose: () => void;
   /** The low battery card is in front: freeze the countdown. */
   paused?: boolean;
@@ -45,7 +48,8 @@ export default function AssistedConfirmationDialog({
   phone,
   email,
   accentColor,
-  onOwnCheckin,
+  onCheckinStart,
+  onCheckinSettled,
   onClose,
   paused = false,
   container,
@@ -91,6 +95,7 @@ export default function AssistedConfirmationDialog({
   }, [onClose]);
 
   const handleYes = () => {
+    onCheckinStart?.();
     setPhase("loading");
     api
       .post<CheckinResponse>(
@@ -98,11 +103,16 @@ export default function AssistedConfirmationDialog({
         { participantId },
       )
       .then((data) => {
+        onCheckinSettled?.(
+          data.success && isSuccessDetail(data.detail)
+            ? data.detail.name
+            : null,
+        );
         setResult(data);
         setPhase(data.success ? "success" : "error");
-        if (data.success) onOwnCheckin(name);
       })
       .catch((err: unknown) => {
+        onCheckinSettled?.(null);
         const detail =
           err && typeof err === "object" && "detail" in err
             ? (err as { detail: unknown }).detail

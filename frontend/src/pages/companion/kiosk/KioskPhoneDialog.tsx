@@ -128,6 +128,8 @@ export default function KioskPhoneDialog({
             eventId={eventId}
             accentColor={accentColor}
             participants={conflicting}
+            onCheckinStart={onCheckinStart}
+            onCheckinSettled={onCheckinSettled}
             onClose={handleConflictClose}
             container={container}
           />
