@@ -21,6 +21,7 @@ import schema.sse
 import service.attributes
 import service.checkin
 import service.db
+import service.email
 import service.errors
 import service.event_stream
 import service.job_registry
@@ -1053,6 +1054,7 @@ def bulk_create_and_notify(
         counts[outcome] += 1
         _send_progress(in_progress=True)
 
+    admitted_ids: list[uuid.UUID] = []
     try:
         _send_progress(in_progress=True)
         result = apply_participant_rows(
@@ -1094,6 +1096,12 @@ def bulk_create_and_notify(
             finally:
                 registry.mark_job_done(event_id, "ticket_qr")
 
+        admitted_ids = [
+            participant.id
+            for participant in result.created
+            if participant.activated is True
+        ]
+
     except Exception:
         logger.exception("Bulk create participants task failed for event %s", event_id)
 
@@ -1108,3 +1116,6 @@ def bulk_create_and_notify(
 
     finally:
         registry.mark_job_done(event_id, "import")
+
+    if admitted_ids:
+        service.email.send_admission_emails(event_id, admitted_ids)

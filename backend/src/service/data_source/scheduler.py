@@ -9,7 +9,7 @@ import service.db
 import service.job_registry
 import service.scheduler
 
-from .sync import sync_source
+from .sync import schedule_followup, sync_source
 
 logger = logging.getLogger(__name__)
 
@@ -53,12 +53,15 @@ def _poll_once() -> None:
     for source_id, event_id in due:
         if not registry.mark_job_active(event_id, "import"):
             continue
+        followup = None
         try:
-            sync_source(source_id, event_id)
+            followup = sync_source(source_id, event_id)
         except Exception:
             logger.exception("Data source %s sync failed in a poll cycle", source_id)
         finally:
             registry.mark_job_done(event_id, "import")
+        if followup is not None:
+            schedule_followup(followup)
 
 
 def _poll_interval_seconds() -> float:

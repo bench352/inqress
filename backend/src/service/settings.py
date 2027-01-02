@@ -15,12 +15,15 @@ def get_email_settings(event_id: uuid.UUID) -> schema.rest.EmailSettingsResponse
             select(
                 schema.orm.Event.email_subject,
                 schema.orm.Event.email_sender_name,
+                schema.orm.Event.email_on_admission,
             ).where(schema.orm.Event.id == event_id)
         ).first()
         if row is None:
             return None
         result = schema.rest.EmailSettingsResponse(
-            subject=row.email_subject, sender_name=row.email_sender_name
+            subject=row.email_subject,
+            sender_name=row.email_sender_name,
+            email_on_admission=row.email_on_admission,
         )
     cfg = config.get_config()
     sender_name = service.email.resolve_sender_name(
@@ -44,6 +47,7 @@ def update_email_settings(
             .values(
                 email_subject=settings.subject,
                 email_sender_name=settings.sender_name,
+                email_on_admission=settings.email_on_admission,
             )
         )
         return result.rowcount > 0  # type: ignore[attr-defined]

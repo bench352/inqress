@@ -34,6 +34,12 @@ class Event(Base):
     email_sender_name: Mapped[str | None] = mapped_column(
         sqlalchemy.String, nullable=True
     )
+    email_on_admission: Mapped[bool] = mapped_column(
+        sqlalchemy.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sqlalchemy.false(),
+    )
     booth_image: Mapped[bytes | None] = mapped_column(
         sqlalchemy.LargeBinary, nullable=True
     )

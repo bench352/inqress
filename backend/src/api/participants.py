@@ -116,6 +116,7 @@ def set_participant_activated(
     event_id: uuid.UUID,
     participant_id: uuid.UUID,
     payload: schema.rest.ParticipantActivatedUpdate,
+    background_tasks: fastapi.BackgroundTasks,
 ) -> schema.rest.ParticipantResponse:
     api.utils.check_event_exists(event_id)
     check_participant_exists(event_id, participant_id)
@@ -126,6 +127,14 @@ def set_participant_activated(
         raise fastapi.HTTPException(
             status_code=fastapi.status.HTTP_404_NOT_FOUND,
             detail="Participant not found",
+        )
+    if (
+        result.activated is True
+        and result.walk_in_code is None
+        and not result.is_ticket_delivered
+    ):
+        background_tasks.add_task(
+            service.email.send_admission_emails, event_id, [participant_id]
         )
     return result
 

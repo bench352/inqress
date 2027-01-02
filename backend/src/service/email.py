@@ -289,6 +289,80 @@ def walk_in_admitted_task(
         walk_in_ticket_task(event_id, participant_id)
 
 
+def send_admission_emails(
+    event_id: uuid.UUID, participant_ids: list[uuid.UUID]
+) -> None:
+    """Best-effort ticket emails after admission; never raises or notifies."""
+    if not participant_ids:
+        return
+    try:
+        settings = service.settings.get_email_settings(event_id)
+        if settings is None or not settings.email_on_admission:
+            return
+        event = service.events.get_event(event_id)
+        if event is None:
+            logger.error("Event %s not found for admission email", event_id)
+            return
+        smtp_cfg = config.get_config().email_smtp
+        if not smtp_cfg.host:
+            logger.info(
+                "Admission ticket email skipped for event %s: SMTP not configured",
+                event_id,
+            )
+            return
+        if load_email_setup(event) is None:
+            logger.info(
+                "Admission ticket email skipped for event %s: email template not found",
+                event_id,
+            )
+            return
+
+        attempted = False
+        for participant_id in participant_ids:
+            participant = service.participants.get_participant(event_id, participant_id)
+            if participant is None or not participant.email:
+                logger.info(
+                    "Admission ticket email skipped for participant %s: "
+                    "guest or email missing",
+                    participant_id,
+                )
+                continue
+            if participant.is_ticket_delivered:
+                logger.info(
+                    "Admission ticket email skipped for participant %s: "
+                    "ticket already delivered",
+                    participant_id,
+                )
+                continue
+            image_missing = (
+                service.checkin.get_ticket_image(event_id, participant_id) is None
+            )
+            if image_missing:
+                service.ticket.generate_qrs_task(
+                    event_id, [participant_id], notify=False
+                )
+                if service.checkin.get_ticket_image(event_id, participant_id) is None:
+                    logger.info(
+                        "Admission ticket email skipped for participant %s: "
+                        "ticket image not ready",
+                        participant_id,
+                    )
+                    continue
+            if attempted:
+                time.sleep(smtp_cfg.wait_between_delivery_second)
+            attempted = True
+            try:
+                deliver_ticket_email(event, participant)
+            except Exception:
+                logger.exception(
+                    "Admission ticket email failed for participant %s in event %s",
+                    participant_id,
+                    event_id,
+                )
+    except Exception:
+        logger.exception("Admission ticket email task failed for event %s", event_id)
+
+
 def bulk_send_task(event_id: uuid.UUID, participant_ids: list[uuid.UUID]) -> None:
     manager = service.event_stream.event_stream_manager
 

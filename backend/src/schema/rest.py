@@ -93,6 +93,7 @@ class EmailTemplateRequest(RestModel):
 class EmailSettingsResponse(RestModel):
     subject: str | None = None
     sender_name: str | None = None
+    email_on_admission: bool = False
     # Computed for the preview, not stored and not accepted on save.
     from_header: str | None = None
     from_error: str | None = None
@@ -101,6 +102,7 @@ class EmailSettingsResponse(RestModel):
 class EmailSettingsRequest(RestModel):
     subject: str | None = None
     sender_name: str | None = None
+    email_on_admission: bool = False
 
     @pydantic.field_validator("subject", "sender_name")
     @classmethod

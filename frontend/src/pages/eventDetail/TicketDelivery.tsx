@@ -3,8 +3,9 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
-  Divider,
+  FormControlLabel,
   IconButton,
   Skeleton,
   Stack,
@@ -15,6 +16,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import OutgoingMailIcon from "@mui/icons-material/OutgoingMail";
+import ScheduleSendIcon from "@mui/icons-material/ScheduleSend";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
 import { getErrorMessage, queryErrorState, retryQueries, useApi } from "@/api";
@@ -29,6 +31,7 @@ import HistoryEduIcon from "@mui/icons-material/HistoryEdu";
 interface EmailSettings {
   subject: string | null;
   senderName: string | null;
+  emailOnAdmission: boolean;
 }
 
 function errorDetail(error: unknown): string {
@@ -47,6 +50,9 @@ export default function TicketDelivery() {
 
   const [senderDraft, setSenderDraft] = useState<string | null>(null);
   const [subjectDraft, setSubjectDraft] = useState<string | null>(null);
+  const [emailOnAdmissionDraft, setEmailOnAdmissionDraft] = useState<
+    boolean | null
+  >(null);
   const [templateDraft, setTemplateDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -71,6 +77,8 @@ export default function TicketDelivery() {
   const template = templateQuery.data;
   const senderName = senderDraft ?? settings?.senderName ?? "";
   const subject = subjectDraft ?? settings?.subject ?? "";
+  const emailOnAdmission =
+    emailOnAdmissionDraft ?? settings?.emailOnAdmission ?? false;
   const templateText = templateDraft ?? template?.text ?? "";
   const ready = settings !== undefined && template !== undefined;
   const loadError = queryErrorState([eventQuery, settingsQuery, templateQuery]);
@@ -85,6 +93,7 @@ export default function TicketDelivery() {
       api.put(`/api/events/${eventId}/emailSettings`, {
         subject: cleanSubject,
         senderName: cleanSenderName,
+        emailOnAdmission,
       }),
       api.put(`/api/events/${eventId}/emailTemplate`, { text: templateText }),
     ]);
@@ -95,6 +104,7 @@ export default function TicketDelivery() {
     if (settingsResult.status === "fulfilled") {
       setSenderDraft(cleanSenderName);
       setSubjectDraft(cleanSubject);
+      setEmailOnAdmissionDraft(emailOnAdmission);
       void queryClient.invalidateQueries({
         queryKey: ["emailSettings", eventId],
       });
@@ -189,7 +199,19 @@ export default function TicketDelivery() {
         <SkeletonField label="Sender name" />
         <SkeletonField label="Subject line" />
 
-        <Divider />
+        <Stack spacing={1}>
+          <SectionHeading icon={<ScheduleSendIcon />}>
+            Auto email on admission
+          </SectionHeading>
+          <Typography variant="body1">
+            Email the ticket the first time a guest is admitted. Walk-in guests
+            will always receive emails when they are approved.
+          </Typography>
+          <FormControlLabel
+            control={<Checkbox disabled />}
+            label="Send a ticket email on first admission"
+          />
+        </Stack>
 
         <SectionHeading icon={<HistoryEduIcon />}>
           Message template
@@ -294,7 +316,27 @@ export default function TicketDelivery() {
         />
       </Stack>
 
-      <Divider />
+      <Stack spacing={1}>
+        <SectionHeading icon={<ScheduleSendIcon />}>
+          Auto email on admission
+        </SectionHeading>
+        <Typography variant="body1">
+          Email the ticket the first time a guest is admitted. Walk-in guests
+          will always receive emails when they are approved.
+        </Typography>
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={emailOnAdmission}
+              onChange={(event) =>
+                setEmailOnAdmissionDraft(event.target.checked)
+              }
+              disabled={saving}
+            />
+          }
+          label="Send a ticket email on first admission"
+        />
+      </Stack>
 
       <SectionHeading icon={<HistoryEduIcon />}>
         Message template

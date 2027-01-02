@@ -1,3 +1,4 @@
+import datetime
 import logging
 import uuid
 from typing import NamedTuple
@@ -9,10 +10,12 @@ import schema.orm
 import schema.rest
 import schema.sse
 import service.db
+import service.email
 import service.event_stream
 import service.job_registry
 import service.participants
 import service.push
+import service.scheduler
 import service.ticket
 
 from .fetch import fetch_bytes
@@ -180,13 +183,71 @@ def _error_text(error: Exception) -> str:
     return text if text else error.__class__.__name__
 
 
-def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
+class SyncFollowUp(NamedTuple):
+    source_id: uuid.UUID
+    event_id: uuid.UUID
+    source_name: str
+    added: int
+    notice: _PushNotice | None
+    admission_ids: list[uuid.UUID]
+
+
+def _run_followup(followup: SyncFollowUp) -> None:
+    """Push and admission mail, run after the import lock is released."""
+    try:
+        notice = followup.notice
+        if notice is not None:
+            if followup.added > 0:
+                service.push.send_push(
+                    f"New registrations on {notice.event_name}",
+                    f"{followup.added} new participants added via "
+                    f"{followup.source_name}",
+                    f"/admin/events/{followup.event_id}",
+                    tag=f"sync-{followup.source_id}",
+                    topic=f"sync-{str(followup.source_id)[:16]}",
+                    ttl=3600,
+                    urgency="normal",
+                    require_interaction=False,
+                )
+            if notice.notified:
+                if service.push.send_push(
+                    f"Data sync is restored on {notice.event_name}",
+                    f"Error is resolved on {followup.source_name}",
+                    f"/admin/events/{followup.event_id}/dataSources",
+                    tag=f"ds-{followup.source_id}",
+                    topic=f"ds-{str(followup.source_id)[:16]}",
+                    ttl=3600,
+                    urgency="normal",
+                    require_interaction=False,
+                ):
+                    _set_push_error_notified(followup.source_id, False)
+        if followup.admission_ids:
+            service.email.send_admission_emails(
+                followup.event_id, followup.admission_ids
+            )
+    except Exception:
+        logger.exception(
+            "Data source follow-up failed for source %s", followup.source_id
+        )
+
+
+def schedule_followup(followup: SyncFollowUp) -> None:
+    """Queue push and admission mail after the import lock is released."""
+    service.scheduler.add_job(
+        _run_followup,
+        "date",
+        run_date=datetime.datetime.now(datetime.timezone.utc),
+        args=(followup,),
+    )
+
+
+def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> SyncFollowUp | None:
     """Fetch one source and apply it. The caller holds the event's import lock."""
     spec = _load_spec(source_id)
     if spec is None:
         # Deleted before the job ran. Clear the sticky progress without a toast.
         _send_sync_event(event_id, source_id, "", in_progress=False)
-        return
+        return None
     _set_attempt(spec.id)
     _send_sync_event(spec.event_id, spec.id, spec.name, in_progress=True)
     try:
@@ -197,7 +258,7 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
             # Deleted while downloading. Do not apply its rows; just end the job
             # so the "Syncing..." chip clears.
             _send_sync_event(event_id, source_id, "", in_progress=False)
-            return
+            return None
         rows = map_numbered_rows(workbook, fresh)
         if fresh.tracking is schema.enum.DataSourceTracking.ROW:
             summary, created_ids = _apply_row_tracking(fresh, rows)
@@ -209,7 +270,7 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
         logger.warning("Data source '%s' sync failed: %s", spec.name, e)
         if _load_spec(spec.id) is None:
             _send_sync_event(event_id, source_id, "", in_progress=False)
-            return
+            return None
         detail = _error_text(e)
         _record_failure(spec.id, detail)
         _send_sync_event(
@@ -228,7 +289,7 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
                 require_interaction=False,
             ):
                 _set_push_error_notified(spec.id, True)
-        return
+        return None
 
     _record_success(spec.id, summary)
     _send_sync_event(
@@ -258,37 +319,28 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
             service.participants.notify_participant_changed(
                 spec.event_id, pid, is_ticket_ready=True
             )
-
+    admission_ids = created_ids if created_ids and fresh.activate_new else []
     notice = _push_notice(spec.id)
-    if notice is not None:
-        if summary.added > 0:
-            service.push.send_push(
-                f"New registrations on {notice.event_name}",
-                f"{summary.added} new participants added via {spec.name}",
-                f"/admin/events/{spec.event_id}",
-                tag=f"sync-{spec.id}",
-                topic=f"sync-{str(spec.id)[:16]}",
-                ttl=3600,
-                urgency="normal",
-                require_interaction=False,
-            )
-        if notice.notified:
-            if service.push.send_push(
-                f"Data sync is restored on {notice.event_name}",
-                f"Error is resolved on {spec.name}",
-                f"/admin/events/{spec.event_id}/dataSources",
-                tag=f"ds-{spec.id}",
-                topic=f"ds-{str(spec.id)[:16]}",
-                ttl=3600,
-                urgency="normal",
-                require_interaction=False,
-            ):
-                _set_push_error_notified(spec.id, False)
+    if notice is not None and summary.added == 0 and not notice.notified:
+        notice = None
+    if notice is None and not admission_ids:
+        return None
+    return SyncFollowUp(
+        source_id=spec.id,
+        event_id=spec.event_id,
+        source_name=spec.name,
+        added=summary.added,
+        notice=notice,
+        admission_ids=admission_ids,
+    )
 
 
 def run_sync_task(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
     """Save and Sync now call this. They have taken the event's import lock."""
+    followup: SyncFollowUp | None = None
     try:
-        sync_source(source_id, event_id)
+        followup = sync_source(source_id, event_id)
     finally:
         service.job_registry.job_registry.mark_job_done(event_id, "import")
+    if followup is not None:
+        schedule_followup(followup)
