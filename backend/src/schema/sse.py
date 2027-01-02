@@ -22,6 +22,8 @@ class SseEventType(enum.StrEnum):
     DATA_SOURCE_SYNC = "DATA_SOURCE_SYNC"
     CONTROL = "CONTROL"
     PARTICIPANT_CHANGED = "PARTICIPANT_CHANGED"
+    RING_FOR_HELP = "RING_FOR_HELP"
+    RING_FOR_HELP_ENDED = "RING_FOR_HELP_ENDED"
 
 
 class SseType(enum.StrEnum):
@@ -167,3 +169,11 @@ class DataSourceSyncData(schema.rest.RestModel):
 class ControlCommandData(schema.rest.RestModel):
     command: str
     params: dict = {}
+
+
+class RingForHelpData(schema.rest.RestModel):
+    token: str
+
+
+class RingForHelpEndedData(schema.rest.RestModel):
+    cut_sound: bool

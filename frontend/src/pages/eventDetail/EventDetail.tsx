@@ -46,6 +46,7 @@ import PairCompanionDialog from "./components/PairCompanionDialog";
 import SessionPickerDialog from "./components/SessionPickerDialog";
 import WalkInSection from "./components/WalkInSection";
 import WalkInAdmitDialog from "./components/WalkInAdmitDialog";
+import RingForHelpDialog from "./components/RingForHelpDialog";
 import ParticipantGrid from "./components/ParticipantGrid";
 import EmptyState from "@/components/EmptyState";
 import SectionHeading from "@/components/SectionHeading";
@@ -91,6 +92,9 @@ export default function EventDetail() {
       walkInAdmit,
       dismissWalkInAdmit,
       openWalkInAdmit,
+      ringForHelp,
+      dismissRingForHelp,
+      openRingForHelp,
     },
   } = useEventLayout();
 
@@ -138,6 +142,18 @@ export default function EventDetail() {
     dismissedWalkInIdRef.current = walkInAdmit?.participantId ?? null;
     dismissWalkInAdmit();
   }, [walkInAdmit, dismissWalkInAdmit]);
+
+  const handleDismissRingForHelp = useCallback(async () => {
+    dismissRingForHelp();
+    try {
+      await api.post(`/api/events/${eventId}/ringForHelp/dismiss`);
+    } catch {
+      openRingForHelp();
+      enqueueSnackbar("Could not dismiss the ring. Try again.", {
+        variant: "error",
+      });
+    }
+  }, [api, eventId, dismissRingForHelp, openRingForHelp, enqueueSnackbar]);
 
   const reviewWalkIn = useCallback(
     (id: string) => {
@@ -788,6 +804,11 @@ export default function EventDetail() {
           onClose={closeWalkInDialog}
         />
       )}
+
+      <RingForHelpDialog
+        open={ringForHelp}
+        onDismiss={() => void handleDismissRingForHelp()}
+      />
 
       {selectedParticipant && (
         <ParticipantDetailsDialog

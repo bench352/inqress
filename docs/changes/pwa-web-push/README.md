@@ -6,7 +6,7 @@
 - A service worker precaches every built asset on first visit: all route chunks, icons, and sounds. Guest walk-in pages never register it. API responses and streams stay network-only. A new build shows a snackbar with an Update action.
 - Each route tints the status bar: admin and companion `#003c6c`, scanner `#000000`, login and kiosk `#f5f5f5`. iPhones keep their opaque default bar.
 - Settings has a Notifications section with one per-device switch. Push covers five events: a sync digest of new participants, a data-source error onset and recovery, the kiosk doorbell, an export ZIP ready, and a bulk email batch result.
-- The kiosk has a Call for help button. A tap shows a full-screen notice and plays a looping chime. Subscribed devices get a high-urgency push, and open admin tabs show a snackbar.
+- The kiosk has a Ring for help button. A tap plays a 30-second soundtrack once, shows a ring screen, and reaches every open scanner and admin tab. Admin dismiss hangs up the kiosk and scanners; a tap on a scanner dismisses only that phone.
 
 ## Design
 
@@ -20,22 +20,22 @@ C4Component
     Component(ip, "InstallPrompt (NEW)", "React, MUI", "native prompt or steps dialog")
     Component(tc, "useThemeColor (NEW)", "React hook", "per-route theme-color meta")
     Component(st, "Settings Notifications (NEW)", "React, MUI", "per-device subscribe switch")
-    Component(kh, "Call for help (NEW)", "React, MUI, howler", "kiosk button, overlay, looping chime")
+    Component(kh, "Ring for help (NEW)", "React, MUI, howler", "kiosk button, ring screen, quiet notice")
     Component(up, "UpdatePrompt (NEW)", "notistack", "new-version snackbar")
   }
   Container_Boundary(be, "Backend (FastAPI, sync)") {
     Component(ps, "service/push.py (NEW)", "pywebpush", "VAPID bootstrap, send, dead-row cleanup")
     Component(pa, "api/push.py (NEW)", "FastAPI, session cookie", "subscribe and unsubscribe")
-    Component(ca, "api/companion.py", "FastAPI, companion cookie", "adds the help endpoint")
+    Component(ca, "api/companion.py", "FastAPI, companion cookie", "adds ring start and end endpoints")
     Component(sy, "sync.py", "existing choke point", "adds digest and error hooks")
-    Component(sb, "event_stream.py", "StreamBus", "adds HELP_REQUESTED")
+    Component(sb, "event_stream.py", "StreamBus", "adds RING_FOR_HELP and RING_FOR_HELP_ENDED")
     ComponentDb(db, "push_subscription, data_source flag", "SQLite, alembic", "one new revision")
   }
   System_Ext(push, "Push services", "FCM, Apple, Mozilla")
   Rel(st, pa, "subscribe, unsubscribe", "HTTPS, session cookie")
-  Rel(kh, ca, "POST help", "HTTPS, companion cookie")
+  Rel(kh, ca, "POST ringForHelp", "HTTPS, companion cookie")
   Rel(ca, ps, "send doorbell push")
-  Rel(ca, sb, "publish HELP_REQUESTED")
+  Rel(ca, sb, "publish RING_FOR_HELP")
   Rel(sy, ps, "send digest and error pushes")
   Rel(ps, push, "webpush", "HTTPS, VAPID, TTL, Urgency, Topic")
   Rel(push, sw, "push event", "browser delivery")
@@ -43,9 +43,9 @@ C4Component
 
 > **Legend**
 > - sw.ts: the one service worker source, bundled by vite-plugin-pwa (injectManifest).
-> - InstallPrompt, useThemeColor, UpdatePrompt, Notifications switch, Call for help: the new frontend pieces.
+> - InstallPrompt, useThemeColor, UpdatePrompt, Notifications switch, Ring for help: the new frontend pieces.
 > - service/push.py: owns the VAPID key in the data dir, sending, and 404/410 row cleanup.
-> - api/push.py: admin-session subscription endpoints. api/companion.py gains the companion-authed help POST.
+> - api/push.py: admin-session subscription endpoints. api/companion.py gains the companion-authed ring endpoints.
 > - sync.py: push hooks sit only at its success and failure branches.
 > - Push services: external. Delivery follows the TTL, Urgency, and Topic headers.
 
@@ -59,24 +59,28 @@ sequenceDiagram
   participant API as FastAPI
   participant Push as Push service
   participant Device as Admin device (session cookie)
-  Guest->>Kiosk: tap Call for help
-  Kiosk->>Kiosk: overlay, looping chime, vibrate
-  Kiosk->>API: POST /events/{id}/companion/help
-  alt a help request landed under 15 s ago
-    API-->>Kiosk: 204, push skipped
+  Guest->>Kiosk: tap Ring for help
+  Kiosk->>API: POST /events/{id}/companion/ringForHelp
+  alt a ring is active or ended under 15 s ago
+    API-->>Kiosk: active or quiet
   else
-    API->>Push: webpush, ttl 300, urgency high, topic help-{id}
-    API--)Device: SSE HELP_REQUESTED on the open tab
+    API->>Push: webpush, ttl 300, urgency high, topic ring-{id}
+    API--)Device: SSE RING_FOR_HELP on the open tab
+    API--)Scanner: SSE RING_FOR_HELP, prompt sound, five buzzes
     Push->>Device: push event, requireInteraction
     Device->>Device: click focuses tab and navigates, or opens the event URL
   end
-  Kiosk->>Kiosk: Cancel tap or 60 s timeout stops the chime
+  Kiosk->>Kiosk: plays soundtrack once and holds ring screen for 30 s
+  Admin->>API: Dismiss
+  API--)Kiosk: DROP_RING stops the sound
+  API--)Scanner: RING_FOR_HELP_ENDED stops the alert
+  Kiosk->>API: POST companion/ringForHelp/end on Cancel or screen end
 ```
 
 > **Legend**
-> - The 15 s throttle is in-memory per event and resets on restart.
+> - The active ring and its 15 s quiet period are in-memory per event and reset on restart.
 > - SSE covers an open admin tab. Push covers every other state.
-> - Topic and tag collapse repeated presses on Chrome and Firefox. iOS ignores tags, so the server throttle is the gate there.
+> - Topic and tag collapse repeated presses on Chrome and Firefox. iOS ignores tags, so the server gate is the one-ring rule there.
 
 ### Layout
 
@@ -94,7 +98,7 @@ Install control: an MUI Button labelled "Install" with the `InstallMobile` icon.
 
 Update snackbar: `BrowserUpdated` icon, "New version available", action "Update".
 
-Kiosk doorbell: a kiosk pill button, `NotificationsActive` icon, "Call for help", fixed top-right of paired kiosk screens. The overlay is a white card with a 2px black border, MUI default radius, no card shadow, and a static bell icon. The card background breathes between white and `#fff9c4`. Text: "Calling for help" and "Staff have been notified. Please wait a moment." The Cancel pill keeps `KIOSK_SHADOW`.
+Kiosk doorbell: a `#fff9c4` pill button, `NotificationsActive` icon, "Ring for help", fixed top-right of paired kiosk screens, scaled to 1.25rem type. The overlay is a white card with a 2px black border, MUI default radius, and no card shadow. Its top header band is full width, grey to `#fff9c4` blinking, with a centered static black bell icon. The white body reads "Ringing for help" and "Staff have been notified. Thank you for your patience." While the start request runs, the card opens immediately with a static grey band, "Contacting staff…", and a loading Cancel; confirmation starts the blink, soundtrack, and 30 s timer. The Cancel pill keeps `KIOSK_SHADOW` and shows loading while the end request runs. The admin and scanner copy is "A guest is waiting for staff at the reception." The admin dialog centers a black bell, the title, and the body. Small notices sit top-left for 5 s: the quiet-period one uses the black `HourglassTopOutlined` icon, the failed one the black `ErrorOutlined` icon with "Sorry, please try again."
 
 ## Decisions
 

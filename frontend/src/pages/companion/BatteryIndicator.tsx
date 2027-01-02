@@ -82,7 +82,8 @@ export function LowBatteryAlert({
       onClose={onClose}
       maxWidth="xs"
       fullWidth
-      // Above every other dialog, including the scan notice.
+      // Below the ring-for-help surfaces, which a guest must still reach while
+      // the battery is low.
       sx={{ zIndex: (theme) => theme.zIndex.modal + 2 }}
       slotProps={{ paper: { onClick: onClose } }}
     >

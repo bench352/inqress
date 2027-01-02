@@ -30,7 +30,8 @@ import { useSystemClock } from "@/providers/useSystemClock";
 import scannedBeep from "@/assets/soundEffects/scanner_beep.aac";
 import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
 import sessionSwitchedSound from "@/assets/soundEffects/companion_session_switched.aac";
-import { playSound, useSounds } from "./sounds";
+import ringForHelpSound from "@/assets/soundEffects/CompanionRingForHelp.aac";
+import { playSound, stopSound, useSounds } from "./sounds";
 import {
   type CheckinAttribute,
   type CheckinResponse,
@@ -41,6 +42,7 @@ import CompanionAdminSessionAlert from "./CompanionAdminSessionAlert";
 import useClearAdminSession from "./useClearAdminSession";
 import BatteryIndicator, { LowBatteryAlert } from "./BatteryIndicator";
 import SessionChangeAlert from "./SessionChangeAlert";
+import RingForHelpAlert from "./RingForHelpAlert";
 import { readSessionChange } from "./sessionChange";
 import useBattery, { type BatteryState, batteryAlertOpen } from "./useBattery";
 import useStreamWatchdog from "./useStreamWatchdog";
@@ -62,7 +64,13 @@ const SEEN_WINDOW_MS = 3000;
 // A failed display read on first load would otherwise leave the scanner waiting
 // until a reload.
 const DISPLAY_RETRY_MS = 5000;
-const SCANNER_SOUNDS = [scannedBeep, lowBatterySound, sessionSwitchedSound];
+const SCANNER_SOUNDS = [
+  scannedBeep,
+  lowBatterySound,
+  sessionSwitchedSound,
+  ringForHelpSound,
+];
+const RING_VIBRATION = [1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000];
 
 function rawValues(codes: unknown): string[] {
   if (!Array.isArray(codes)) {
@@ -231,6 +239,7 @@ export default function CompanionScanner() {
     name: string;
   } | null>(null);
   const [sessionAlertOpen, setSessionAlertOpen] = useState(false);
+  const [ringForHelpOpen, setRingForHelpOpen] = useState(false);
   const [cameraDeviceId] = useState(
     () => localStorage.getItem(CAMERA_KEY) || "",
   );
@@ -245,7 +254,40 @@ export default function CompanionScanner() {
   const resultRef = useRef<ScanOutcome>(null);
   const cameraOnRef = useRef(false);
   const displayRef = useRef<Display | null>(null);
+  const ringForHelpOpenRef = useRef(false);
+  const ringForHelpTokenRef = useRef<string | null>(null);
+  // A ring this phone dismissed stays dismissed across sticky replay; cleared
+  // when the ring ends globally.
+  const dismissedRingTokenRef = useRef<string | null>(null);
   const closeSessionAlert = useCallback(() => setSessionAlertOpen(false), []);
+  const openRingForHelp = useCallback((token: string | null) => {
+    if (ringForHelpOpenRef.current) return;
+    if (token !== null && token === dismissedRingTokenRef.current) return;
+    ringForHelpTokenRef.current = token;
+    ringForHelpOpenRef.current = true;
+    setRingForHelpOpen(true);
+    playSound(ringForHelpSound);
+    navigator.vibrate?.(RING_VIBRATION);
+  }, []);
+  const closeRingForHelp = useCallback((cutSound: boolean) => {
+    ringForHelpOpenRef.current = false;
+    setRingForHelpOpen(false);
+    if (cutSound) {
+      stopSound(ringForHelpSound);
+      navigator.vibrate?.(0);
+    }
+  }, []);
+  const dismissRingForHelp = useCallback(() => {
+    dismissedRingTokenRef.current = ringForHelpTokenRef.current;
+    closeRingForHelp(true);
+  }, [closeRingForHelp]);
+  useEffect(
+    () => () => {
+      stopSound(ringForHelpSound);
+      navigator.vibrate?.(0);
+    },
+    [],
+  );
   useEffect(() => {
     displayRef.current = display;
   }, [display]);
@@ -284,13 +326,14 @@ export default function CompanionScanner() {
       if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
         setUnpaired(true);
         pauseScanner();
+        closeRingForHelp(true);
         return false;
       }
       return true;
     } finally {
       setDisplayLoaded(true);
     }
-  }, [api, eventId, pauseScanner]);
+  }, [api, eventId, pauseScanner, closeRingForHelp]);
 
   const connectRef = useRef<() => void>(() => {});
   const markSeen = useStreamWatchdog(
@@ -309,6 +352,9 @@ export default function CompanionScanner() {
     es.onopen = () => {
       markSeen();
       setStatus("connected");
+      // A reconnect re-reads sticky frames, so a ring that ended while offline
+      // cannot leave this card up.
+      closeRingForHelp(true);
     };
     es.onerror = () => {
       setStatus("lost");
@@ -344,6 +390,14 @@ export default function CompanionScanner() {
           }
           setDisplay((d) => (d ? { ...d, ...fields } : d));
         }
+        if (parsed.eventType === "RING_FOR_HELP") {
+          const token = parsed.data?.token;
+          openRingForHelp(typeof token === "string" ? token : null);
+        }
+        if (parsed.eventType === "RING_FOR_HELP_ENDED") {
+          dismissedRingTokenRef.current = null;
+          closeRingForHelp(Boolean(parsed.data?.cutSound));
+        }
         if (parsed.eventType === "CONTROL") {
           if (parsed.data?.command === "CLOSE") {
             window.location.assign("/companion");
@@ -356,7 +410,14 @@ export default function CompanionScanner() {
         console.error("[SSE] handler error:", err);
       }
     };
-  }, [eventId, loadDisplay, pauseScanner, markSeen]);
+  }, [
+    eventId,
+    loadDisplay,
+    pauseScanner,
+    markSeen,
+    closeRingForHelp,
+    openRingForHelp,
+  ]);
   useEffect(() => {
     connectRef.current = connect;
   }, [connect]);
@@ -658,6 +719,7 @@ export default function CompanionScanner() {
         sessionName={sessionAlert?.name ?? ""}
         onClose={closeSessionAlert}
       />
+      <RingForHelpAlert open={ringForHelpOpen} onClose={dismissRingForHelp} />
 
       <Dialog
         open={!!result}

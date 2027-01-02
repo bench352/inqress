@@ -63,6 +63,7 @@ export interface KioskStreamOptions {
   clearWaitingGuest: () => void;
   onSessionChanged: (sessionId: string, sessionName: string) => void;
   closeSessionAlert: () => void;
+  onRingForHelpDropped: () => void;
   refs: {
     dialogRef: MutableRef<DialogKind>;
     displayRef: MutableRef<Display | null>;
@@ -97,6 +98,7 @@ export function useKioskStream(options: KioskStreamOptions): void {
     clearWaitingGuest,
     onSessionChanged,
     closeSessionAlert,
+    onRingForHelpDropped,
     refs,
   } = options;
   const {
@@ -263,6 +265,9 @@ export function useKioskStream(options: KioskStreamOptions): void {
           ) {
             clearWaitingGuest();
           }
+        }
+        if (parsed.data?.command === "DROP_RING") {
+          onRingForHelpDropped();
         }
         if (
           parsed.data?.command === "CLOSE" ||

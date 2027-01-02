@@ -515,3 +515,15 @@ class WalkInAcceptResponse(RestModel):
 
 class WalkInCancelRequest(RestModel):
     participant_id: uuid.UUID
+
+
+class RingForHelpResponse(RestModel):
+    result: schema.enum.RingResult
+    # Set only when this caller owns the ring, so it can end it later.
+    token: str | None = None
+
+
+class RingForHelpEndRequest(RestModel):
+    cut_sound: bool
+    # None ends whatever is active: admin dismiss is authoritative.
+    token: str | None = None
