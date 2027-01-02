@@ -49,10 +49,6 @@ function WalkInFormSkeleton() {
         />
         <Skeleton
           variant="text"
-          sx={{ fontSize: "0.875rem", mx: "auto", width: "50%" }}
-        />
-        <Skeleton
-          variant="text"
           sx={{ fontSize: "0.875rem", mx: "auto", width: "40%", mb: 2 }}
         />
         <Skeleton

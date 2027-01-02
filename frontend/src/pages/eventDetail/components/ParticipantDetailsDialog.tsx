@@ -114,6 +114,7 @@ export default function ParticipantDetailsDialog({
   const ticket = useTicketImage(eventId, participant.id, previewOpen);
 
   const name = `${participant.title ? `${participant.title} ` : ""}${participant.name}`;
+  const sourceName = participant.managedBy?.name ?? "the data source";
   const isWalkIn = participant.walkInCode != null;
   const activeSession =
     participant.sessions.find((session) => session.id === activeSessionId) ??
@@ -411,11 +412,9 @@ export default function ParticipantDetailsDialog({
                     ? `Not synced with ${participant.managedBy.name}`
                     : `Synced with ${participant.managedBy.name}`}
                 </AlertTitle>
-                {participant.detached
-                  ? "Your edits stay. Delete becomes available once the data source is removed."
-                  : participant.managedBy.overwritesDetails
-                    ? "Name and contact details cannot be edited while this data source is active."
-                    : "Details can be edited because this data source does not write them. Delete becomes available once it is removed."}
+                {identityLocked
+                  ? `Details cannot be edited while ${sourceName} is active. Delete stays unavailable until ${sourceName} is removed.`
+                  : `You can edit their details. Delete stays unavailable until ${sourceName} is removed.`}
               </Alert>
             )}
             <Divider />
@@ -690,7 +689,7 @@ export default function ParticipantDetailsDialog({
       {confirmDialog(
         confirm === "delete",
         "Delete this participant?",
-        `${name} and their ticket will be removed for good. Adding the same person again creates a different ticket.`,
+        `${name} and their ticket will be deleted. If you add the same person again, a different ticket is created.`,
         <Button
           onClick={() => deleteMutation.mutate()}
           color="error"
@@ -718,7 +717,7 @@ export default function ParticipantDetailsDialog({
       {confirmDialog(
         confirm === "detach",
         `Stop syncing with ${participant.managedBy?.name}?`,
-        `Edits to ${name} will no longer be overwritten. The participant stays linked, so Delete remains unavailable until the data source is removed.`,
+        `You will be able to edit ${name} without changes being overwritten. Delete stays unavailable until ${sourceName} is removed.`,
         <Button
           onClick={() => setDetachedMutation.mutate(true)}
           loading={setDetachedMutation.isPending}
@@ -731,7 +730,7 @@ export default function ParticipantDetailsDialog({
       {confirmDialog(
         confirm === "attach",
         `Sync with ${participant.managedBy?.name} again?`,
-        `Your changes to ${name} will be replaced by the data source on its next sync, and editing here will be unavailable.`,
+        `Your changes to ${name} will be replaced by ${sourceName} on its next sync, and editing here will be unavailable.`,
         <Button
           onClick={() => setDetachedMutation.mutate(false)}
           loading={setDetachedMutation.isPending}
