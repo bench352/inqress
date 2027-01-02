@@ -155,7 +155,7 @@ export default function BulkTicketDelivery() {
       sx={{
         display: "flex",
         flexDirection: { xs: "column", md: "row" },
-        height: { xs: "auto", md: "calc(100vh - 64px)" },
+        height: { xs: "auto", md: "100%" },
       }}
     >
       <Box sx={{ flex: 1, overflow: "auto", p: { xs: 2, md: 4 } }}>

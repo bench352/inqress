@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   Box,
   Divider,
@@ -14,7 +7,9 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useShellScrollRef } from "../../../providers/useShellScroll";
+import { useScrollerScrollMargin } from "../../../hooks/useScrollerScrollMargin";
 import type { ParticipantItem } from "../useEventDetail";
 import { ParticipantCard } from "./ParticipantCard";
 
@@ -67,28 +62,17 @@ export default function ParticipantGrid({
     return out;
   }, [participants, cols]);
 
-  // A window virtualizer positions rows in document space, so it needs the
-  // sizer's absolute Y offset (scrollMargin). Sibling grids above resize on
-  // measureElement corrections and on every check-in, which shifts this grid;
-  // observe <body> so any document-height change re-measures the offset.
+  // Rows are positioned inside the shell's main scroller, so scrollMargin is
+  // the sizer's offset from that scroller.
+  const scrollRef = useShellScrollRef();
   const sizerRef = useRef<HTMLDivElement>(null);
-  const [scrollMargin, setScrollMargin] = useState(0);
+  const scrollMargin = useScrollerScrollMargin(sizerRef, bands.length);
   const hasRows = participants.length > 0;
-  useLayoutEffect(() => {
-    const el = sizerRef.current;
-    if (!hasRows || !el) return;
-    const measure = () => {
-      const top = el.getBoundingClientRect().top + window.scrollY;
-      setScrollMargin((prev) => (Math.abs(prev - top) < 0.5 ? prev : top));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
-    return () => observer.disconnect();
-  }, [hasRows]);
 
-  const virtualizer = useWindowVirtualizer({
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual returns non-memoizable measurement callbacks
+  const virtualizer = useVirtualizer({
     count: bands.length,
+    getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_ESTIMATE_PX,
     overscan: 2,
     scrollMargin,
