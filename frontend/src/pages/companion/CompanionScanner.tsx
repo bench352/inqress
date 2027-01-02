@@ -44,6 +44,8 @@ import {
 } from "./kiosk/types";
 import CompanionAdminSessionAlert from "./CompanionAdminSessionAlert";
 import useClearAdminSession from "./useClearAdminSession";
+import FullscreenPrompt from "./FullscreenPrompt";
+import useWakeLock from "./useWakeLock";
 import BatteryIndicator, { LowBatteryAlert } from "./BatteryIndicator";
 import SessionChangeAlert from "./SessionChangeAlert";
 import RingForHelpAlert from "./RingForHelpAlert";
@@ -232,6 +234,7 @@ function ScannerFooter({
 export default function CompanionScanner() {
   useThemeColor(themeColor.scanner);
   useDocumentTitle("Scanner");
+  useWakeLock();
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const api = useCompanionApi();
   const [display, setDisplay] = useState<Display | null>(null);
@@ -879,6 +882,8 @@ export default function CompanionScanner() {
         failed={adminClearFailed}
         onRetry={retryClearAdmin}
       />
+
+      <FullscreenPrompt />
 
       {unpaired && (
         <Box

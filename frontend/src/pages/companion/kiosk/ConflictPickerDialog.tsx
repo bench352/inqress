@@ -24,6 +24,8 @@ interface Props {
   accentColor: string;
   participants: ConflictParticipant[];
   onClose: () => void;
+  /** The kiosk frame the dialog portals into, so screen fades cover it. */
+  container?: HTMLElement | null;
 }
 
 export default function ConflictPickerDialog({
@@ -32,6 +34,7 @@ export default function ConflictPickerDialog({
   accentColor,
   participants,
   onClose,
+  container,
 }: Props) {
   const api = useCompanionApi();
   const [checkedInIds, setCheckedInIds] = useState<Set<string>>(new Set());
@@ -125,7 +128,12 @@ export default function ConflictPickerDialog({
   );
 
   return (
-    <Dialog open={open} scroll="body" fullScreen transitionDuration={0}>
+    <Dialog
+      open={open}
+      scroll="body"
+      fullScreen
+      container={container ?? undefined}
+    >
       <Stack
         direction="column"
         spacing={3}

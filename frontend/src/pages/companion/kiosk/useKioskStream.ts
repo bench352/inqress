@@ -141,6 +141,8 @@ export function useKioskStream(options: KioskStreamOptions): void {
           setScanResult(null);
           setNotice(null);
           clearWaitingGuest();
+          setDialog(null);
+          setPendingConfirm(null);
           closeSessionAlert();
         }
       }
@@ -149,6 +151,8 @@ export function useKioskStream(options: KioskStreamOptions): void {
           displayRef.current,
           parsed.data,
         );
+        // A confirm request belongs to the session it was raised in.
+        if (changed) setPendingConfirm(null);
         if (changed && displayRef.current?.mode !== "disabled") {
           onSessionChanged(fields.sessionId, fields.sessionName);
         }
@@ -210,6 +214,7 @@ export function useKioskStream(options: KioskStreamOptions): void {
           confirm.name === data.name;
         if (sameGuest) {
           setPendingConfirm(null);
+          clearWaitingGuest();
           setNotice(null);
           setScanResult({
             key: ++scanSeqRef.current,
@@ -241,6 +246,7 @@ export function useKioskStream(options: KioskStreamOptions): void {
           // A confirm request takes over the screen; drop whatever the guest
           // was doing so it cannot re-appear behind the result.
           setDialog(null);
+          clearWaitingGuest();
           setScanResult(null);
           setNotice(null);
           setConfirmSeq((n) => n + 1);
@@ -301,6 +307,7 @@ export function useKioskStream(options: KioskStreamOptions): void {
             if (waitingGuestRef.current) clearWaitingGuest();
             return;
           }
+          setDialog(null);
           waitingGuestRef.current = res.guest;
           setWaitingGuest(res.guest);
           walkInOpenRef.current = true;

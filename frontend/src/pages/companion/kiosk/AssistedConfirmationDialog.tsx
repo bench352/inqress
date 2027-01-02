@@ -11,6 +11,7 @@ import { maskEmail, maskPhone } from "@/utils/masking";
 import { useCompanionApi } from "@/api";
 import { playSound } from "../sounds";
 import CheckinResultDisplay from "./CheckinResultDisplay";
+import { KioskPhaseFade } from "./KioskScreenTransition";
 import type { CheckinResponse } from "./types";
 import { accentOnSurface, KIOSK_MARKS_SURFACE } from "./kioskStyles";
 
@@ -31,6 +32,8 @@ interface Props {
   onClose: () => void;
   /** The low battery card is in front: freeze the countdown. */
   paused?: boolean;
+  /** The kiosk frame the dialog portals into, so screen fades cover it. */
+  container?: HTMLElement | null;
 }
 
 export default function AssistedConfirmationDialog({
@@ -45,6 +48,7 @@ export default function AssistedConfirmationDialog({
   onOwnCheckin,
   onClose,
   paused = false,
+  container,
 }: Props) {
   const api = useCompanionApi();
   const [phase, setPhase] = useState<ConfirmPhase>("input");
@@ -112,107 +116,112 @@ export default function AssistedConfirmationDialog({
         setPhase("error");
       });
   };
-  if (phase !== "input") {
-    return (
-      <Dialog open fullScreen transitionDuration={0}>
-        <CheckinResultDisplay
-          phase={phase}
-          result={result}
-          accentColor={accentColor}
-          onDismiss={onClose}
-        />
-      </Dialog>
-    );
-  }
-
   return (
-    <Dialog open fullScreen transitionDuration={0}>
-      <Box
-        sx={{
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 4,
-          p: 8,
-        }}
-      >
-        <PersonSearchIcon
-          sx={{
-            fontSize: 120,
-            color: accentOnSurface(accentColor, KIOSK_MARKS_SURFACE),
-          }}
-        />
-        <Typography variant="kioskResultTitle">Confirm this is you</Typography>
-        <Typography variant="kioskName">
-          {title ? `${title} ` : ""}
-          {name}
-        </Typography>
-        <Stack spacing={1}>
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-            <PhoneIcon fontSize="large" />
-            <Typography variant="kioskDetail" sx={{ fontSize: "2.125rem" }}>
-              {countryCode && phone
-                ? `${countryCode} ${maskPhone(phone)}`
-                : "(No phone number)"}
-            </Typography>
-          </Stack>
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-            <EmailIcon fontSize="large" />
-            <Typography variant="kioskDetail" sx={{ fontSize: "2.125rem" }}>
-              {email ? maskEmail(email) : "(No email address)"}
-            </Typography>
-          </Stack>
-        </Stack>
-        <Stack direction="row" spacing={4} sx={{ mt: 4 }}>
-          <Button
-            variant="contained"
-            size="large"
-            color="error"
-            onClick={onClose}
-            startIcon={<CancelIcon />}
+    <Dialog
+      open
+      fullScreen
+      transitionDuration={0}
+      container={container ?? undefined}
+    >
+      <KioskPhaseFade phaseKey={phase}>
+        {phase !== "input" ? (
+          <CheckinResultDisplay
+            phase={phase}
+            result={result}
+            accentColor={accentColor}
+            onDismiss={onClose}
+          />
+        ) : (
+          <Box
             sx={{
-              py: 2,
-              px: 4,
-              fontSize: "2rem",
-              width: "300px",
+              height: "100%",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 4,
+              p: 8,
             }}
           >
-            No ({countdown}s)
-          </Button>
-          <Button
-            variant="contained"
-            size="large"
-            color="success"
-            onClick={handleYes}
-            startIcon={<CheckCircleIcon />}
-            sx={{
-              py: 2,
-              px: 4,
-              fontSize: "2rem",
-              width: "300px",
-            }}
-          >
-            Yes
-          </Button>
-        </Stack>
+            <PersonSearchIcon
+              sx={{
+                fontSize: 120,
+                color: accentOnSurface(accentColor, KIOSK_MARKS_SURFACE),
+              }}
+            />
+            <Typography variant="kioskResultTitle">
+              Confirm this is you
+            </Typography>
+            <Typography variant="kioskName">
+              {title ? `${title} ` : ""}
+              {name}
+            </Typography>
+            <Stack spacing={1}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <PhoneIcon fontSize="large" />
+                <Typography variant="kioskDetail" sx={{ fontSize: "2.125rem" }}>
+                  {countryCode && phone
+                    ? `${countryCode} ${maskPhone(phone)}`
+                    : "(No phone number)"}
+                </Typography>
+              </Stack>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <EmailIcon fontSize="large" />
+                <Typography variant="kioskDetail" sx={{ fontSize: "2.125rem" }}>
+                  {email ? maskEmail(email) : "(No email address)"}
+                </Typography>
+              </Stack>
+            </Stack>
+            <Stack direction="row" spacing={4} sx={{ mt: 4 }}>
+              <Button
+                variant="contained"
+                size="large"
+                color="error"
+                onClick={onClose}
+                startIcon={<CancelIcon />}
+                sx={{
+                  py: 2,
+                  px: 4,
+                  fontSize: "2rem",
+                  width: "300px",
+                }}
+              >
+                No ({countdown}s)
+              </Button>
+              <Button
+                variant="contained"
+                size="large"
+                color="success"
+                onClick={handleYes}
+                startIcon={<CheckCircleIcon />}
+                sx={{
+                  py: 2,
+                  px: 4,
+                  fontSize: "2rem",
+                  width: "300px",
+                }}
+              >
+                Yes
+              </Button>
+            </Stack>
 
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{
-            alignItems: "center",
-            justifyContent: "center",
-            color: "text.secondary",
-          }}
-        >
-          <TouchAppOutlinedIcon fontSize="medium" />
-          <Typography variant="kioskHint">
-            Tap an option on the screen to select
-          </Typography>
-        </Stack>
-      </Box>
+            <Stack
+              direction="row"
+              spacing={1}
+              sx={{
+                alignItems: "center",
+                justifyContent: "center",
+                color: "text.secondary",
+              }}
+            >
+              <TouchAppOutlinedIcon fontSize="medium" />
+              <Typography variant="kioskHint">
+                Tap an option on the screen to select
+              </Typography>
+            </Stack>
+          </Box>
+        )}
+      </KioskPhaseFade>
     </Dialog>
   );
 }

@@ -4,6 +4,7 @@ import { Box, Slide, Stack, Typography } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
 import { KIOSK_EDGE, KIOSK_SHADOW } from "./kioskStyles";
+import { CARD_ENTER_MS, CARD_EXIT_MS } from "./KioskScreenTransition";
 import { type CheckinResponse, isErrorDetail, isSuccessDetail } from "./types";
 
 const NOTICE_MS = 5000;
@@ -61,7 +62,13 @@ export default function ScanNotice({ notice, paused, onDismiss }: Props) {
         zIndex: (theme) => theme.zIndex.modal + 1,
       }}
     >
-      <Slide direction="right" in={open} appear onExited={onDismiss}>
+      <Slide
+        direction="right"
+        in={open}
+        appear
+        timeout={{ enter: CARD_ENTER_MS, exit: CARD_EXIT_MS }}
+        onExited={onDismiss}
+      >
         <Box
           onClick={() => setOpen(false)}
           sx={{

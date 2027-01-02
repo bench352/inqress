@@ -7,6 +7,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { keyframes } from "@mui/material/styles";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -35,6 +36,13 @@ const RESULT_ICON_SIZE = 128;
 const LOADING_SIZE = 96;
 const DISMISS_DELAY_MS = 5000;
 const BAND_DISMISS_DELAY_MS = 10000;
+// A fast check-in settles before the spinner ever shows.
+const LOADING_DELAY_MS = 1000;
+const LOADING_REVEAL_MS = 250;
+const loadingReveal = keyframes`
+  from { opacity: 0; }
+  to { opacity: 1; }
+`;
 const TOP_SX = {
   flex: 1,
   minHeight: 0,
@@ -145,7 +153,14 @@ export default function CheckinResultDisplay({
     >
       <Box sx={TOP_SX}>
         {phase === "loading" && (
-          <>
+          <Stack
+            spacing={4}
+            sx={{
+              alignItems: "center",
+              opacity: 0,
+              animation: `${loadingReveal} ${LOADING_REVEAL_MS}ms ease ${LOADING_DELAY_MS}ms forwards`,
+            }}
+          >
             <CircularProgress
               size={LOADING_SIZE}
               sx={{
@@ -153,7 +168,7 @@ export default function CheckinResultDisplay({
               }}
             />
             <Typography variant="kioskResultTitle">Just a moment...</Typography>
-          </>
+          </Stack>
         )}
         {successDetail && (
           <>

@@ -6,6 +6,7 @@ import BatteryAlertIcon from "@mui/icons-material/BatteryAlert";
 import { type BatteryState, LOW_PERCENT } from "./useBattery";
 import lowBatterySound from "@/assets/soundEffects/CompanionBatteryLow.aac";
 import { playSound, stopSound } from "./sounds";
+import { CARD_ENTER_MS, CARD_EXIT_MS } from "./kiosk/KioskScreenTransition";
 
 interface Props {
   battery: BatteryState | null;
@@ -82,6 +83,7 @@ export function LowBatteryAlert({
       onClose={onClose}
       maxWidth="xs"
       fullWidth
+      transitionDuration={{ enter: CARD_ENTER_MS, exit: CARD_EXIT_MS }}
       // Below the ring-for-help surfaces, which a guest must still reach while
       // the battery is low.
       sx={{ zIndex: (theme) => theme.zIndex.modal + 2 }}

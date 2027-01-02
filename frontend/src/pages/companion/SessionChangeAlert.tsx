@@ -3,6 +3,7 @@ import { Dialog, DialogContent, Stack, Typography } from "@mui/material";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import sessionSwitchedSound from "@/assets/soundEffects/CompanionSessionSwitched.aac";
 import { playSound, stopSound } from "./sounds";
+import { CARD_ENTER_MS, CARD_EXIT_MS } from "./kiosk/KioskScreenTransition";
 
 const ICON_SIZE = 60;
 const DISMISS_MS = 5000;
@@ -40,6 +41,7 @@ export default function SessionChangeAlert({
       onClose={onClose}
       maxWidth="xs"
       fullWidth
+      transitionDuration={{ enter: CARD_ENTER_MS, exit: CARD_EXIT_MS }}
       aria-labelledby="session-change-title"
       sx={{ zIndex: (theme) => theme.zIndex.modal + 2 }}
       slotProps={{ paper: { onClick: onClose } }}

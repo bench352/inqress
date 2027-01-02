@@ -4,6 +4,7 @@ import { ApiError, useCompanionApi } from "@/api";
 import PhoneCheckinPanel from "./PhoneCheckinPanel";
 import CheckinResultDisplay from "./CheckinResultDisplay";
 import ConflictPickerDialog from "./ConflictPickerDialog";
+import { KioskPhaseFade, SlideUpTransition } from "./KioskScreenTransition";
 import useIdleDismiss from "./useIdleDismiss";
 import {
   type CheckinPhase,
@@ -28,6 +29,8 @@ interface Props {
   onUnpaired?: () => void;
   /** The low battery card is in front: freeze the idle countdown. */
   paused?: boolean;
+  /** The kiosk frame the dialog portals into, so screen fades cover it. */
+  container?: HTMLElement | null;
 }
 
 export default function KioskPhoneDialog({
@@ -41,6 +44,7 @@ export default function KioskPhoneDialog({
   onCheckinSettled,
   onUnpaired,
   paused = false,
+  container,
 }: Props) {
   const api = useCompanionApi();
   const [userSelectedCode, setUserSelectedCode] = useState<string | null>(null);
@@ -111,41 +115,49 @@ export default function KioskPhoneDialog({
   };
 
   return (
-    <Dialog open={open} fullScreen transitionDuration={0}>
-      {phase === "multiple" ? (
-        <ConflictPickerDialog
-          open
-          eventId={eventId}
-          accentColor={accentColor}
-          participants={conflicting}
-          onClose={handleConflictClose}
-        />
-      ) : phase !== "input" ? (
-        <CheckinResultDisplay
-          phase={phase}
-          result={result}
-          errorMessage={errorMessage}
-          accentColor={accentColor}
-          onDismiss={onClose}
-        />
-      ) : (
-        <PhoneCheckinPanel
-          accentColor={accentColor}
-          countryCodes={countryCodes}
-          selectedCountryCode={selectedCountryCode}
-          phoneNo={phoneNo}
-          onCountryCodeChange={(code) => {
-            setUserSelectedCode(code);
-            bumpIdle();
-          }}
-          onDigit={handleDigit}
-          onBackspace={handleBackspace}
-          onSubmit={handleSubmit}
-          onCancel={onClose}
-          disabled={false}
-          submitDisabled={!phoneNo}
-        />
-      )}
+    <Dialog
+      open={open}
+      fullScreen
+      container={container ?? undefined}
+      slots={{ transition: SlideUpTransition }}
+    >
+      <KioskPhaseFade phaseKey={phase}>
+        {phase === "multiple" ? (
+          <ConflictPickerDialog
+            open
+            eventId={eventId}
+            accentColor={accentColor}
+            participants={conflicting}
+            onClose={handleConflictClose}
+            container={container}
+          />
+        ) : phase !== "input" ? (
+          <CheckinResultDisplay
+            phase={phase}
+            result={result}
+            errorMessage={errorMessage}
+            accentColor={accentColor}
+            onDismiss={onClose}
+          />
+        ) : (
+          <PhoneCheckinPanel
+            accentColor={accentColor}
+            countryCodes={countryCodes}
+            selectedCountryCode={selectedCountryCode}
+            phoneNo={phoneNo}
+            onCountryCodeChange={(code) => {
+              setUserSelectedCode(code);
+              bumpIdle();
+            }}
+            onDigit={handleDigit}
+            onBackspace={handleBackspace}
+            onSubmit={handleSubmit}
+            onCancel={onClose}
+            disabled={false}
+            submitDisabled={!phoneNo}
+          />
+        )}
+      </KioskPhaseFade>
     </Dialog>
   );
 }

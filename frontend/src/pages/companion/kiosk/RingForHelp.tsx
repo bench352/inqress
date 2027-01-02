@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Box,
   Button,
   CircularProgress,
   Dialog,
+  Fade,
   Stack,
   Typography,
 } from "@mui/material";
@@ -14,6 +15,7 @@ import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
 import HourglassTopOutlinedIcon from "@mui/icons-material/HourglassTopOutlined";
 import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 import { KIOSK_EDGE, KIOSK_SHADOW, kioskAccentClass } from "./kioskStyles";
+import { CARD_ENTER_MS, CARD_EXIT_MS } from "./KioskScreenTransition";
 
 const NOTICE_MS = 5000;
 const ICON_SIZE = 60;
@@ -132,44 +134,52 @@ export function RingForHelpNotice({
   kind: "quiet" | "failed";
   onDismiss: () => void;
 }) {
+  const [open, setOpen] = useState(true);
+
   useEffect(() => {
-    const timer = window.setTimeout(onDismiss, NOTICE_MS);
+    const timer = window.setTimeout(() => setOpen(false), NOTICE_MS);
     return () => window.clearTimeout(timer);
-  }, [onDismiss]);
+  }, []);
 
   const failed = kind === "failed";
   const Icon = failed ? ErrorOutlinedIcon : HourglassTopOutlinedIcon;
 
   return createPortal(
-    <Box
-      onClick={onDismiss}
-      role="status"
-      aria-live="polite"
-      sx={{
-        position: "fixed",
-        top: 32,
-        left: 32,
-        width: 420,
-        maxWidth: "calc(100vw - 48px)",
-        zIndex: (theme) => theme.zIndex.modal + 5,
-        p: 2,
-        bgcolor: "background.paper",
-        border: `2px solid ${KIOSK_EDGE}`,
-        boxShadow: KIOSK_SHADOW,
-        borderRadius: 1,
-        textAlign: "center",
-        cursor: "pointer",
-      }}
+    <Fade
+      in={open}
+      timeout={{ enter: CARD_ENTER_MS, exit: CARD_EXIT_MS }}
+      onExited={onDismiss}
     >
-      <Stack spacing={1} sx={{ alignItems: "center" }}>
-        <Icon sx={{ fontSize: ICON_SIZE, color: KIOSK_EDGE }} />
-        <Typography variant="kioskDetail" sx={{ color: KIOSK_EDGE }}>
-          {failed
-            ? "Sorry, please try again."
-            : "Thank you for your patience. Please try ringing the bell after a moment."}
-        </Typography>
-      </Stack>
-    </Box>,
+      <Box
+        onClick={() => setOpen(false)}
+        role="status"
+        aria-live="polite"
+        sx={{
+          position: "fixed",
+          top: 32,
+          left: 32,
+          width: 420,
+          maxWidth: "calc(100vw - 48px)",
+          zIndex: (theme) => theme.zIndex.modal + 5,
+          p: 2,
+          bgcolor: "background.paper",
+          border: `2px solid ${KIOSK_EDGE}`,
+          boxShadow: KIOSK_SHADOW,
+          borderRadius: 1,
+          textAlign: "center",
+          cursor: "pointer",
+        }}
+      >
+        <Stack spacing={1} sx={{ alignItems: "center" }}>
+          <Icon sx={{ fontSize: ICON_SIZE, color: KIOSK_EDGE }} />
+          <Typography variant="kioskDetail" sx={{ color: KIOSK_EDGE }}>
+            {failed
+              ? "Sorry, please try again."
+              : "Thank you for your patience. Please try ringing the bell after a moment."}
+          </Typography>
+        </Stack>
+      </Box>
+    </Fade>,
     document.body,
   );
 }

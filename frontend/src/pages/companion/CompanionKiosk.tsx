@@ -42,7 +42,14 @@ import useBattery, { batteryAlertOpen } from "./useBattery";
 import { KIOSK_DISABLED_SX, useKioskTheme } from "./kiosk/kioskStyles";
 import KioskDisabledScreen from "./kiosk/KioskDisabledScreen";
 import KioskStatusLine from "./kiosk/KioskStatusLine";
+import {
+  FADE_OUT_MS,
+  KioskScreenTransition,
+  SLIDE_OUT_MS,
+} from "./kiosk/KioskScreenTransition";
 import { useKioskResources } from "./kiosk/useKioskResources";
+import FullscreenPrompt from "./FullscreenPrompt";
+import useWakeLock from "./useWakeLock";
 import {
   useKioskStream,
   type DialogKind,
@@ -76,10 +83,14 @@ const KIOSK_FONTS = [
 export default function CompanionKiosk() {
   useThemeColor(themeColor.light);
   useDocumentTitle("Kiosk");
+  useWakeLock();
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const api = useCompanionApi();
   const [unpaired, setUnpaired] = useState(false);
   const [dialog, setDialog] = useState<DialogKind>(null);
+  // Kept mounted while the option's slide-out plays.
+  const [dialogShown, setDialogShown] = useState<DialogKind>(null);
+  if (dialog !== null && dialogShown !== dialog) setDialogShown(dialog);
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [waitingGuest, setWaitingGuest] = useState<WalkInGuest | null>(null);
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
@@ -361,47 +372,51 @@ export default function CompanionKiosk() {
 
   // Routes an attendance result: beside an open dialog, or over an idle booth.
   // Reads only refs, so the stream and a settling check-in share it.
-  const presentAttendance = useCallback((result: CheckinResponse) => {
-    const name = isSuccessDetail(result.detail) ? result.detail.name : null;
-    const own = ownCheckinRef.current;
-    // Don't replay a success for a check-in this kiosk just performed itself
-    // (the stream echo that races the HTTP response).
-    if (own && name === own.name && Date.now() - own.ts < 5000) {
-      return;
-    }
-    const confirm = pendingConfirmRef.current;
-    if (confirm && confirm.name === name) {
-      // Staff scanned the guest the confirm screen is holding: that screen is
-      // superseded, so close it and take the whole booth.
-      setPendingConfirm(null);
+  const presentAttendance = useCallback(
+    (result: CheckinResponse) => {
+      const name = isSuccessDetail(result.detail) ? result.detail.name : null;
+      const own = ownCheckinRef.current;
+      // Don't replay a success for a check-in this kiosk just performed itself
+      // (the stream echo that races the HTTP response).
+      if (own && name === own.name && Date.now() - own.ts < 5000) {
+        return;
+      }
+      const confirm = pendingConfirmRef.current;
+      if (confirm && confirm.name === name) {
+        // Staff scanned the guest the confirm screen is holding: that screen is
+        // superseded, so close it and take the whole booth.
+        setPendingConfirm(null);
+        clearWaitingGuest();
+        setNotice(null);
+        setScanResult({
+          key: ++scanSeqRef.current,
+          phase: "success",
+          result,
+        });
+        return;
+      }
+      if (
+        confirm ||
+        dialogRef.current ||
+        walkInOpenRef.current ||
+        waitingGuestRef.current
+      ) {
+        // Beside the dialog, not over it: the guest keeps their screen,
+        // and its clock keeps running.
+        playSound(successSound);
+        setNotice({ key: ++noticeSeqRef.current, result });
+        return;
+      }
+      // Idle kiosk: full-screen check-in success, whose own sound plays.
       setNotice(null);
       setScanResult({
         key: ++scanSeqRef.current,
         phase: "success",
         result,
       });
-      return;
-    }
-    if (
-      confirm ||
-      dialogRef.current ||
-      walkInOpenRef.current ||
-      waitingGuestRef.current
-    ) {
-      // Beside the dialog, not over it: the guest keeps their screen,
-      // and its clock keeps running.
-      playSound(successSound);
-      setNotice({ key: ++noticeSeqRef.current, result });
-      return;
-    }
-    // Idle kiosk: full-screen check-in success, whose own sound plays.
-    setNotice(null);
-    setScanResult({
-      key: ++scanSeqRef.current,
-      phase: "success",
-      result,
-    });
-  }, []);
+    },
+    [clearWaitingGuest],
+  );
 
   const beginOwnCheckin = useCallback(() => {
     ownCheckinInflightRef.current = true;
@@ -454,8 +469,17 @@ export default function CompanionKiosk() {
   const waitingParticipantId = waitingGuest?.participantId;
   useEffect(() => {
     if (!soundsReady || !waitingParticipantId) return;
-    playSound(confirmSound);
+    // The wait screen mounts when the fade-in starts, one fade-out later.
+    const timer = window.setTimeout(() => playSound(confirmSound), FADE_OUT_MS);
+    return () => window.clearTimeout(timer);
   }, [soundsReady, waitingParticipantId]);
+
+  // Unmount the option once its slide-out has played.
+  useEffect(() => {
+    if (dialog !== null || dialogShown === null) return;
+    const timer = window.setTimeout(() => setDialogShown(null), SLIDE_OUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [dialog, dialogShown]);
 
   // Preload the faces the booth paints so the first frame cannot flash a
   // fallback font; finally (not then) so a failed face cannot pin the boot
@@ -520,7 +544,7 @@ export default function CompanionKiosk() {
     },
   });
 
-  const renderScreen = () => {
+  const renderScreen = (container: HTMLElement | null) => {
     if (unpaired) {
       return (
         <Box sx={KIOSK_DISABLED_SX}>
@@ -544,11 +568,14 @@ export default function CompanionKiosk() {
 
     if (display?.mode === "disabled") {
       return (
-        <KioskDisabledScreen
-          eventName={display.eventName}
-          status={streamStatus}
-          battery={battery}
-        />
+        <>
+          <KioskDisabledScreen
+            eventName={display.eventName}
+            status={streamStatus}
+            battery={battery}
+          />
+          {boothReady && <RingForHelpButton onClick={startRingForHelp} />}
+        </>
       );
     }
 
@@ -584,6 +611,7 @@ export default function CompanionKiosk() {
           onOwnCheckin={markOwnCheckin}
           onClose={closeConfirm}
           paused={batteryOpen}
+          container={container}
         />
       );
     }
@@ -644,10 +672,11 @@ export default function CompanionKiosk() {
           }
         />
 
-        {dialog === "phone" &&
+        {boothReady && <RingForHelpButton onClick={startRingForHelp} />}
+        {dialogShown === "phone" &&
           (phoneCountryCodes.length > 0 ? (
             <KioskPhoneDialog
-              open
+              open={dialog === "phone"}
               eventId={eventId}
               accentColor={accentColor ?? "#000000"}
               countryCodes={phoneCountryCodes}
@@ -657,9 +686,15 @@ export default function CompanionKiosk() {
               onCheckinSettled={finishOwnCheckin}
               onUnpaired={handleUnpaired}
               paused={batteryOpen}
+              container={container}
             />
           ) : (
-            <Dialog open fullScreen transitionDuration={0}>
+            <Dialog
+              open={dialog === "phone"}
+              fullScreen
+              transitionDuration={0}
+              container={container ?? undefined}
+            >
               <Box sx={KIOSK_DISABLED_SX}>
                 <EmptyState
                   icon={<WarningAmberIcon />}
@@ -678,9 +713,9 @@ export default function CompanionKiosk() {
               </Box>
             </Dialog>
           ))}
-        {dialog === "email" && (
+        {dialogShown === "email" && (
           <KioskEmailDialog
-            open
+            open={dialog === "email"}
             eventId={eventId}
             accentColor={accentColor ?? "#000000"}
             onClose={closeDialog}
@@ -688,50 +723,63 @@ export default function CompanionKiosk() {
             onCheckinSettled={finishOwnCheckin}
             onUnpaired={handleUnpaired}
             paused={batteryOpen}
+            container={container}
           />
         )}
       </Box>
     );
   };
 
+  let screenKey: string;
+  if (unpaired) screenKey = "unpaired";
+  else if (display?.mode === "disabled") screenKey = "disabled";
+  else if (scanResult) screenKey = `result:${scanResult.key}`;
+  else if (pendingConfirm) screenKey = `confirm:${confirmSeq}`;
+  else if (waitingGuest) screenKey = "wait";
+  else if (walkInOpen) screenKey = "walkin";
+  else screenKey = "home";
+  const booted = unpaired || boothReady;
+
   return (
-    <ThemeProvider theme={kioskTheme}>
-      {renderScreen()}
-      {!unpaired && boothReady && (
-        <RingForHelpButton onClick={startRingForHelp} />
-      )}
-      {ringForHelpOpen && (
-        <RingForHelpScreen
-          pending={ringForHelpPending}
-          cancelPending={ringForHelpCancelling}
-          onCancel={cancelRingForHelp}
+    <>
+      <ThemeProvider theme={kioskTheme}>
+        <KioskScreenTransition screenKey={screenKey} booted={booted}>
+          {(container) => renderScreen(container)}
+        </KioskScreenTransition>
+        {ringForHelpOpen && (
+          <RingForHelpScreen
+            pending={ringForHelpPending}
+            cancelPending={ringForHelpCancelling}
+            onCancel={cancelRingForHelp}
+          />
+        )}
+        {ringNotice !== null && (
+          <RingForHelpNotice
+            key={ringNotice.seq}
+            kind={ringNotice.kind}
+            onDismiss={dismissRingNotice}
+          />
+        )}
+        {/* Above every screen, because the screens it sits over unmount. */}
+        {battery && (
+          <LowBatteryAlert open={batteryOpen} onClose={battery.dismiss} />
+        )}
+        <SessionChangeAlert
+          open={sessionAlertOpen}
+          sessionId={sessionAlert?.id ?? null}
+          sessionName={sessionAlert?.name ?? ""}
+          onClose={closeSessionAlert}
         />
-      )}
-      {ringNotice !== null && (
-        <RingForHelpNotice
-          key={ringNotice.seq}
-          kind={ringNotice.kind}
-          onDismiss={dismissRingNotice}
-        />
-      )}
-      {/* Above every screen, because the screens it sits over unmount. */}
-      {battery && (
-        <LowBatteryAlert open={batteryOpen} onClose={battery.dismiss} />
-      )}
-      <SessionChangeAlert
-        open={sessionAlertOpen}
-        sessionId={sessionAlert?.id ?? null}
-        sessionName={sessionAlert?.name ?? ""}
-        onClose={closeSessionAlert}
-      />
-      {notice && (
-        <ScanNotice
-          key={notice.key}
-          notice={notice}
-          paused={batteryOpen}
-          onDismiss={() => setNotice(null)}
-        />
-      )}
-    </ThemeProvider>
+        {notice && (
+          <ScanNotice
+            key={notice.key}
+            notice={notice}
+            paused={batteryOpen}
+            onDismiss={() => setNotice(null)}
+          />
+        )}
+      </ThemeProvider>
+      <FullscreenPrompt />
+    </>
   );
 }
