@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath } from "url";
+import { themeColor } from "./src/themeColor.ts";
 import path from "path";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -10,6 +11,12 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
     plugins: [
+      {
+        name: "theme-color-meta",
+        transformIndexHtml(html) {
+          return html.replace("__THEME_COLOR__", themeColor.admin);
+        },
+      },
       react(),
       VitePWA({
         strategies: "injectManifest",
@@ -25,7 +32,7 @@ export default defineConfig(({ mode }) => {
           start_url: "/",
           scope: "/",
           display: "standalone",
-          theme_color: "#003c6c",
+          theme_color: themeColor.admin,
           background_color: "#ffffff",
           icons: [
             {

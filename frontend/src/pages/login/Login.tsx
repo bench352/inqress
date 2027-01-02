@@ -6,6 +6,7 @@ import {
   Card,
   CardContent,
   Divider,
+  Stack,
   TextField,
   Typography,
 } from "@mui/material";
@@ -13,8 +14,12 @@ import { useSnackbar } from "notistack";
 import { brandFontFamily } from "@/brandFont.ts";
 import { isSafeRedirectPath } from "@/providers/redirectToLogin.ts";
 import { useAuth } from "@/providers/useAuth.ts";
+import InstallPrompt from "@/components/InstallPrompt";
+import { useThemeColor } from "@/hooks/useThemeColor";
+import { themeColor } from "@/themeColor";
 import PhonelinkIcon from "@mui/icons-material/Phonelink";
 export default function Login() {
+  useThemeColor(themeColor.light);
   const { login, isAuthenticated, logout } = useAuth();
   const { enqueueSnackbar } = useSnackbar();
   const [username, setUsername] = useState("");
@@ -74,115 +79,127 @@ export default function Login() {
   return (
     <Box
       sx={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
+        pb: "env(safe-area-inset-bottom, 0px)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        bgcolor: "#f5f5f5",
+        bgcolor: themeColor.light,
       }}
     >
-      <Card sx={{ width: 500, mx: 2 }}>
-        <CardContent sx={{ p: 4 }}>
-          <Typography
-            variant="h1"
-            gutterBottom
-            sx={{
-              fontFamily: brandFontFamily,
-              fontWeight: 700,
-              textAlign: "center",
-            }}
-          >
-            InQRess
-          </Typography>
-          {isAuthenticated ? (
-            <>
-              <Typography
-                variant="h6"
-                component="h2"
-                sx={{ mb: 3, textAlign: "center" }}
-              >
-                Signed in as administrator
-              </Typography>
-              <Button
-                variant="contained"
-                size="large"
-                fullWidth
-                onClick={() => window.location.assign("/admin")}
-              >
-                Login as admin
-              </Button>
-              <Button
-                variant="text"
-                size="small"
-                fullWidth
-                sx={{ mt: 1 }}
-                onClick={() => {
-                  void logout().then((ok) => {
-                    if (!ok)
-                      enqueueSnackbar("Cannot sign out. Please try again.", {
-                        variant: "error",
-                      });
-                  });
-                }}
-              >
-                Logout
-              </Button>
-            </>
-          ) : (
-            <>
-              <Typography
-                variant="h6"
-                component="h2"
-                sx={{ mb: 3, textAlign: "center" }}
-              >
-                Login as administrator
-              </Typography>
-              <Box component="form" onSubmit={handleSubmit} noValidate>
-                <TextField
-                  label="Username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  fullWidth
-                  autoFocus
-                  required
-                  error={usernameError}
-                  helperText={
-                    usernameError ? "Enter your username." : undefined
-                  }
-                  sx={{ mb: 2 }}
-                />
-                <TextField
-                  label="Password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  fullWidth
-                  required
-                  error={passwordError}
-                  helperText={
-                    passwordError ? "Enter your password." : undefined
-                  }
-                  sx={{ mb: 2 }}
-                />
-                {error && (
-                  <Alert severity="error" sx={{ mb: 2 }}>
-                    {error}
-                  </Alert>
-                )}
-                <Button
-                  type="submit"
-                  variant="contained"
-                  fullWidth
-                  loading={loading}
+      <Stack
+        spacing={2}
+        sx={{
+          alignItems: "center",
+          width: 500,
+          maxWidth: "100%",
+          mx: 2,
+        }}
+      >
+        <Card sx={{ width: "100%" }}>
+          <CardContent sx={{ p: 4 }}>
+            <Typography
+              variant="h1"
+              gutterBottom
+              sx={{
+                fontFamily: brandFontFamily,
+                fontWeight: 700,
+                textAlign: "center",
+              }}
+            >
+              InQRess
+            </Typography>
+            {isAuthenticated ? (
+              <>
+                <Typography
+                  variant="h6"
+                  component="h2"
+                  sx={{ mb: 3, textAlign: "center" }}
                 >
-                  Login
+                  Signed in as administrator
+                </Typography>
+                <Button
+                  variant="contained"
+                  size="large"
+                  fullWidth
+                  onClick={() => window.location.assign("/admin")}
+                >
+                  Login as admin
                 </Button>
-              </Box>
-            </>
-          )}
-          {companionSection}
-        </CardContent>
-      </Card>
+                <Button
+                  variant="text"
+                  size="small"
+                  fullWidth
+                  sx={{ mt: 1 }}
+                  onClick={() => {
+                    void logout().then((ok) => {
+                      if (!ok)
+                        enqueueSnackbar("Cannot sign out. Please try again.", {
+                          variant: "error",
+                        });
+                    });
+                  }}
+                >
+                  Logout
+                </Button>
+              </>
+            ) : (
+              <>
+                <Typography
+                  variant="h6"
+                  component="h2"
+                  sx={{ mb: 3, textAlign: "center" }}
+                >
+                  Login as administrator
+                </Typography>
+                <Box component="form" onSubmit={handleSubmit} noValidate>
+                  <TextField
+                    label="Username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    fullWidth
+                    autoFocus
+                    required
+                    error={usernameError}
+                    helperText={
+                      usernameError ? "Enter your username." : undefined
+                    }
+                    sx={{ mb: 2 }}
+                  />
+                  <TextField
+                    label="Password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    fullWidth
+                    required
+                    error={passwordError}
+                    helperText={
+                      passwordError ? "Enter your password." : undefined
+                    }
+                    sx={{ mb: 2 }}
+                  />
+                  {error && (
+                    <Alert severity="error" sx={{ mb: 2 }}>
+                      {error}
+                    </Alert>
+                  )}
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    fullWidth
+                    loading={loading}
+                  >
+                    Login
+                  </Button>
+                </Box>
+              </>
+            )}
+            {companionSection}
+          </CardContent>
+        </Card>
+        <InstallPrompt variant="text" color="primary" />
+      </Stack>
     </Box>
   );
 }

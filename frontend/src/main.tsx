@@ -7,6 +7,7 @@ import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/700.css";
 import "./assets/fonts/Reglo/reglo.css";
+import { isInstalled } from "./installEvent";
 import { SnackbarProvider } from "notistack";
 import { registerSW } from "virtual:pwa-register";
 import SessionAuthProvider from "./providers/SessionAuthProvider";
@@ -31,17 +32,18 @@ const theme = createTheme({
     // The paper carries tabIndex={-1} so the focus trap can reach it. A press
     // focuses it, and the browser then paints its outline. Same declaration
     // MUI already puts on the dialog container.
-    MuiDialog: { styleOverrides: { paper: { outline: 0 } } },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          outline: 0,
+          "&.MuiDialog-paperFullScreen": {
+            paddingBottom: "env(safe-area-inset-bottom, 0px)",
+          },
+        },
+      },
+    },
   },
 });
-
-// navigator.standalone is iOS Safari's way to report a home-screen launch.
-function isInstalled() {
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
 
 function watchForUpdates(
   getRegistration: () => ServiceWorkerRegistration | undefined,

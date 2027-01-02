@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, ThemeProvider, Typography } from "@mui/material";
+import { useThemeColor } from "@/hooks/useThemeColor";
+import { themeColor } from "@/themeColor";
 
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { useParams } from "@tanstack/react-router";
@@ -59,6 +61,7 @@ const KIOSK_FONTS = [
 ] as const;
 
 export default function CompanionKiosk() {
+  useThemeColor(themeColor.light);
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const api = useCompanionApi();
   const [unpaired, setUnpaired] = useState(false);

@@ -29,7 +29,7 @@ export default function KioskStatusLine({
       sx={{
         position: "absolute",
         right: 32,
-        bottom: 32,
+        bottom: "max(32px, env(safe-area-inset-bottom, 0px))",
         alignItems: "center",
         lineHeight: 1,
         color: "textPrimary",
