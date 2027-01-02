@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
-import { getErrorMessage, useApi } from "@/api";
+import { getErrorMessage, queryErrorState, useApi } from "@/api";
 import {
   getEventSessions,
   queryKeys,
@@ -176,22 +176,24 @@ export function useEventDetail(eventId: string) {
     [participantsQuery.data],
   );
 
+  const loadError = queryErrorState([
+    eventQuery,
+    participantsQuery,
+    sessionsQuery,
+  ]);
+
   return useMemo(
     () => ({
       event: eventQuery.data,
       isEventLoading: eventQuery.isLoading,
       eventError: eventQuery.error,
-      refetchEvent: eventQuery.refetch,
+      loadError,
       participants,
       attended,
       isParticipantsLoading: participantsQuery.isLoading,
-      participantsError: participantsQuery.error,
-      refetchParticipants: participantsQuery.refetch,
       sessions,
       activeSession,
       isSessionsLoading: sessionsQuery.isLoading,
-      sessionsError: sessionsQuery.error,
-      refetchSessions: sessionsQuery.refetch,
       setActiveSession: setActiveSessionMutation.mutate,
       saveEvent: saveEventMutation.mutateAsync,
       isSavingEvent: saveEventMutation.isPending,
@@ -204,17 +206,13 @@ export function useEventDetail(eventId: string) {
       eventQuery.data,
       eventQuery.isLoading,
       eventQuery.error,
-      eventQuery.refetch,
+      loadError,
       participants,
       attended,
       participantsQuery.isLoading,
-      participantsQuery.error,
-      participantsQuery.refetch,
       sessions,
       activeSession,
       sessionsQuery.isLoading,
-      sessionsQuery.error,
-      sessionsQuery.refetch,
       setActiveSessionMutation.mutate,
       saveEventMutation.mutateAsync,
       saveEventMutation.isPending,

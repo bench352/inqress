@@ -62,7 +62,12 @@ def _contact_keys(
     new_p: schema.rest.ParticipantCreate,
     existing: ExistingParticipant,
     default_region: str,
-) -> tuple[str | None, str | None, str | None, str | None]:
+) -> tuple[
+    str | None,
+    str | None,
+    tuple[str, str] | None,
+    tuple[str, str] | None,
+]:
     new_email = _text(new_p.email)
     existing_email = _text(existing.email)
     new_phone = service.normalize.parse_phone(new_p.raw_phone, default_region)
@@ -70,8 +75,8 @@ def _contact_keys(
     return (
         new_email.lower() if new_email else None,
         existing_email.lower() if existing_email else None,
-        new_phone[1] if new_phone else None,
-        existing_phone[1] if existing_phone else None,
+        new_phone,
+        existing_phone,
     )
 
 
@@ -214,7 +219,7 @@ def _apply_smart_merge(
     default_region: str,
     replace_name: bool,
 ) -> dict:
-    title = new_p.title if new_p.title is not None else existing.title
+    title = _text(new_p.title) or existing.title
     name = new_p.name if replace_name else existing.name
     email = (
         new_p.email
@@ -299,19 +304,25 @@ def _write_match(
     values: dict,
     source_id: uuid.UUID | None,
     claimed_ids: set[uuid.UUID],
-) -> bool:
+) -> tuple[bool, schema.orm.Participant | None]:
     """Write the changed fields and take the claim. True when a field changed."""
     changed = _changed_values(existing, values)
     field_changed = bool(changed)
     if _claim_differs(existing, source_id, claimed_ids):
         changed["managed_by_data_source_id"] = source_id
-    if changed:
+    if not changed:
+        return field_changed, None
+    row = (
         session.execute(
             update(schema.orm.Participant)
             .where(schema.orm.Participant.id == existing.id)
             .values(**changed)
+            .returning(schema.orm.Participant)
         )
-    return field_changed
+        .scalars()
+        .first()
+    )
+    return field_changed, row
 
 
 def _reload(session, participant_id: uuid.UUID) -> schema.orm.Participant:
@@ -571,7 +582,9 @@ def update_participant(
             participant_id,
             [(attribute.id, attribute.value) for attribute in payload.attributes],
         )
-        return _to_single_response(session, row, _managed_source(session, row))
+        response = _to_single_response(session, row, _managed_source(session, row))
+    notify_participant_changed(event_id, participant_id)
+    return response
 
 
 def notify_participant_changed(
@@ -623,6 +636,7 @@ def mark_ticket_delivered(
 def set_participant_activated(
     event_id: uuid.UUID, participant_id: uuid.UUID, activated: bool
 ) -> schema.rest.ParticipantResponse | None:
+    response: schema.rest.ParticipantResponse | None = None
     with service.db.get_session() as session:
         result = session.execute(
             update(schema.orm.Participant)
@@ -634,17 +648,18 @@ def set_participant_activated(
             .returning(schema.orm.Participant)
         )
         row = result.scalars().first()
-        return (
-            _to_single_response(session, row, _managed_source(session, row))
-            if row
-            else None
-        )
+        if row is not None:
+            response = _to_single_response(session, row, _managed_source(session, row))
+    if response is not None:
+        notify_participant_changed(event_id, participant_id, activated=activated)
+    return response
 
 
 def set_participant_detached(
     event_id: uuid.UUID, participant_id: uuid.UUID, detached: bool
 ) -> schema.rest.ParticipantResponse | None:
     """Stop or resume the source's writes. The row link and claim stay."""
+    response: schema.rest.ParticipantResponse | None = None
     with service.db.get_session() as session:
         row = session.execute(
             select(schema.orm.Participant).where(
@@ -669,7 +684,9 @@ def set_participant_detached(
                 raise DetachNotAllowed
         row.detached = detached
         session.flush()
-        return _to_single_response(session, row, source)
+        response = _to_single_response(session, row, source)
+    notify_participant_changed(event_id, participant_id)
+    return response
 
 
 def bulk_delete(
@@ -689,13 +706,21 @@ def bulk_delete(
             raise service.errors.Conflict(
                 "Some participants are managed by a data source and cannot be deleted."
             )
-        result = session.execute(
-            delete(schema.orm.Participant).where(
-                schema.orm.Participant.event_id == event_id,
-                schema.orm.Participant.id.in_(ids),
+        deleted_ids = (
+            session.execute(
+                delete(schema.orm.Participant)
+                .where(
+                    schema.orm.Participant.event_id == event_id,
+                    schema.orm.Participant.id.in_(ids),
+                )
+                .returning(schema.orm.Participant.id)
             )
+            .scalars()
+            .all()
         )
-        return schema.rest.BulkDeleteResponse(num_deleted=result.rowcount)  # type: ignore[attr-defined]
+    for participant_id in deleted_ids:
+        notify_participant_changed(event_id, participant_id)
+    return schema.rest.BulkDeleteResponse(num_deleted=len(deleted_ids))
 
 
 def apply_participant_rows(
@@ -760,6 +785,38 @@ def apply_participant_rows(
             session_context = _session_context(
                 session, event_id, [row.id for row in existing_db]
             )
+            attribute_definitions = service.attributes.event_definitions(
+                session, event_id
+            )
+            valid_attribute_ids = {attribute.id for attribute in attribute_definitions}
+            stored_attributes = service.attributes.stored_values(
+                session, [row.id for row in existing_db]
+            )
+            source_ids = {
+                row.managed_by_data_source_id
+                for row in existing_db
+                if row.managed_by_data_source_id is not None
+            }
+            if source_id is not None:
+                source_ids.add(source_id)
+            source_locks = service.attributes.source_attribute_ids(session, source_ids)
+            attribute_batch = service.attributes.MappedAttributeBatch(
+                valid_attribute_ids, session
+            )
+
+            def _row_response(
+                row: schema.orm.Participant, stored: dict[uuid.UUID, str]
+            ) -> schema.rest.ParticipantResponse:
+                source = _managed_source(session, row)
+                attributes = service.attributes.participant_values(
+                    attribute_definitions,
+                    stored,
+                    source,
+                    row.detached,
+                    source_locks,
+                )
+                return _to_response(row, source, attributes, session_context)
+
             # Hoisted once; put() folds in each row's writes as they happen.
             index = _NameIndex(existing_db)
             for p in payload:
@@ -827,26 +884,27 @@ def apply_participant_rows(
                         continue
                     elif strategy is schema.enum.DuplicateStrategy.OVERWRITE:
                         values = _apply_overwrite(p, default_region, overwrite_columns)
-                        field_changed = _write_match(
+                        field_changed, written_row = _write_match(
                             session, dup, values, source_id, claimed_ids
                         )
-                        attributes_changed = service.attributes.write_mapped(
-                            session,
-                            event_id,
+                        stored = stored_attributes.setdefault(dup.id, {})
+                        attributes_changed = attribute_batch.plan(
                             dup.id,
                             [
                                 (attribute.id, attribute.value)
                                 for attribute in p.attributes
                             ],
+                            stored,
                         )
                         if field_changed or attributes_changed:
-                            row = _reload(session, dup.id)
-                            response = _to_single_response(
-                                session,
-                                row,
-                                _managed_source(session, row),
-                                session_context,
-                            )
+                            row = written_row
+                            if row is None:
+                                row = (
+                                    dup
+                                    if isinstance(dup, schema.orm.Participant)
+                                    else _reload(session, dup.id)
+                                )
+                            response = _row_response(row, stored)
                             overwritten.append(response)
                             index.put(response.id, response)
                             _report("overwritten")
@@ -858,26 +916,27 @@ def apply_participant_rows(
                         values = _apply_smart_merge(
                             dup, p, default_region, found.replace_name
                         )
-                        field_changed = _write_match(
+                        field_changed, written_row = _write_match(
                             session, dup, values, source_id, claimed_ids
                         )
-                        attributes_changed = service.attributes.write_mapped(
-                            session,
-                            event_id,
+                        stored = stored_attributes.setdefault(dup.id, {})
+                        attributes_changed = attribute_batch.plan(
                             dup.id,
                             [
                                 (attribute.id, attribute.value)
                                 for attribute in p.attributes
                             ],
+                            stored,
                         )
                         if field_changed or attributes_changed:
-                            row = _reload(session, dup.id)
-                            response = _to_single_response(
-                                session,
-                                row,
-                                _managed_source(session, row),
-                                session_context,
-                            )
+                            row = written_row
+                            if row is None:
+                                row = (
+                                    dup
+                                    if isinstance(dup, schema.orm.Participant)
+                                    else _reload(session, dup.id)
+                                )
+                            response = _row_response(row, stored)
                             merged.append(response)
                             index.put(response.id, response)
                             _report("merged")
@@ -920,19 +979,14 @@ def apply_participant_rows(
                         .returning(schema.orm.Participant)
                     )
                     row = db_result.scalars().one()
-                    service.attributes.write_mapped(
-                        session,
-                        event_id,
+                    stored = stored_attributes.setdefault(participant_id, {})
+                    attribute_batch.plan(
                         participant_id,
                         [(attribute.id, attribute.value) for attribute in p.attributes],
+                        stored,
                     )
                     session.flush()
-                    response = _to_single_response(
-                        session,
-                        row,
-                        _managed_source(session, row),
-                        session_context,
-                    )
+                    response = _row_response(row, stored)
                     created.append(response)
                     index.put(response.id, response)
                     _report("created")
@@ -943,6 +997,8 @@ def apply_participant_rows(
                     )
                     errors.append(err)
                     _report("error")
+
+            attribute_batch.flush()
 
         return schema.rest.BulkCreateResponse(
             created=created,

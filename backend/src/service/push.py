@@ -137,7 +137,7 @@ def send_push(
                 )
             ).all()
         if not rows:
-            return True
+            return False
         vapid = _load_vapid()
         sub = _vapid_sub()
         payload = json.dumps(

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Dialog } from "@mui/material";
-import { ApiError, useCompanionApi } from "@/api";
+import { ApiError, getErrorMessage, useCompanionApi } from "@/api";
 import PhoneCheckinPanel from "./PhoneCheckinPanel";
 import CheckinResultDisplay from "./CheckinResultDisplay";
 import ConflictPickerDialog from "./ConflictPickerDialog";
@@ -103,7 +103,7 @@ export default function KioskPhoneDialog({
         onUnpaired?.();
         return;
       }
-      setErrorMessage(e instanceof Error ? e.message : "Check-in failed");
+      setErrorMessage(getErrorMessage(e));
       setPhase("error");
     }
   };

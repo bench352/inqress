@@ -77,16 +77,11 @@ export default function EventSettings() {
     detail: {
       event,
       isEventLoading,
-      eventError,
-      refetchEvent,
+      loadError,
       sessions,
       isSessionsLoading,
-      sessionsError,
-      refetchSessions,
       participants,
       isParticipantsLoading,
-      participantsError,
-      refetchParticipants,
       saveEvent,
       isSavingEvent,
       deleteEvent,
@@ -102,7 +97,7 @@ export default function EventSettings() {
     mutationFn: () => api.post(`/api/events/${eventId}/ticketImages`),
     onSuccess: () =>
       enqueueSnackbar(
-        "Export started but it'll take a while. Check the progress on the event page.",
+        "Export started, but it'll take a while. Check the progress on the event page.",
         {
           variant: "success",
         },
@@ -134,18 +129,8 @@ export default function EventSettings() {
       ),
   });
 
-  if (eventError || sessionsError || participantsError) {
-    return (
-      <Stack spacing={2}>
-        {eventError && <ErrorState error={eventError} onRetry={refetchEvent} />}
-        {sessionsError && (
-          <ErrorState error={sessionsError} onRetry={refetchSessions} />
-        )}
-        {participantsError && (
-          <ErrorState error={participantsError} onRetry={refetchParticipants} />
-        )}
-      </Stack>
-    );
+  if (loadError) {
+    return <ErrorState {...loadError} />;
   }
 
   const loading =
@@ -217,7 +202,7 @@ export default function EventSettings() {
             </ListItemIcon>
             <ListItemText
               primary="Ticket delivery"
-              secondary="Sender, subject, and the message sent with every ticket."
+              secondary="Customize email behavior and the message sent along with every ticket."
             />
           </ListItemButton>
           <ListItemButton
@@ -234,13 +219,7 @@ export default function EventSettings() {
             </ListItemIcon>
             <ListItemText
               primary="Kiosk customization"
-              secondary={
-                event
-                  ? event.hasBoothImage
-                    ? "Cover image, accent color, and guest message. A cover image is set."
-                    : "Cover image, accent color, and guest message. No cover image is set."
-                  : "Cover image, accent color, and guest message."
-              }
+              secondary="Customize how your kiosk looks with a custom image and more."
             />
           </ListItemButton>
           <ListItemButton
@@ -274,7 +253,7 @@ export default function EventSettings() {
             </ListItemIcon>
             <ListItemText
               primary="Additional attributes"
-              secondary="Saved with each guest. Optionally shown on the ticket or at check-in."
+              secondary="Additional info saved along with each participant. Optionally shown on the ticket or at check-in."
             />
           </ListItemButton>
           <ListItemButton
@@ -291,7 +270,7 @@ export default function EventSettings() {
             </ListItemIcon>
             <ListItemText
               primary="Data sources"
-              secondary="Spreadsheets that keep the guest list up to date."
+              secondary="Connect external spreadsheets to keep your participant list up to date."
             />
           </ListItemButton>
           <ListItemButton
@@ -318,7 +297,7 @@ export default function EventSettings() {
             </ListItemIcon>
             <ListItemText
               primary="Export attendance"
-              secondary="Download a CSV that contains every participant, with a check-in time for each session."
+              secondary="Download a CSV file that contains every participant and their check-in times."
             />
             {exportAttendanceMutation.isPending && <DelayedSpinner />}
           </ListItemButton>
@@ -331,7 +310,7 @@ export default function EventSettings() {
             </ListItemIcon>
             <ListItemText
               primary="Delete event"
-              secondary="Removes the event, its people, and its check-in history."
+              secondary="Removes this event and everything on it."
               slotProps={{
                 primary: { sx: { color: "error.main" } },
                 secondary: { sx: { color: "error.main" } },
@@ -345,8 +324,8 @@ export default function EventSettings() {
         <DialogTitle>Delete this event?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            &ldquo;{event?.name}&rdquo; and everyone on its guest list will be
-            removed for good. This cannot be undone.
+            &ldquo;{event?.name}&rdquo;, its participant list, and check-in
+            records will be deleted completely. This cannot be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>

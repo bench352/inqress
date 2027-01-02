@@ -63,13 +63,23 @@ def fetch_bytes(
 
     max_bytes = service.uploads.max_upload_bytes()
     current_url = url
+    current_scheme = parsed.scheme
     try:
         # Redirects are followed by hand so every hop's host is checked before
         # connecting; custom headers only travel to the original host.
         with httpx.Client(timeout=_TIMEOUT_SECONDS, follow_redirects=False) as client:
             for _ in range(_MAX_REDIRECTS + 1):
                 hop = urllib.parse.urlsplit(current_url)
-                _assert_host_allowed(hop.hostname or "")
+                if hop.scheme not in ("http", "https"):
+                    raise ValueError("The link must start with http:// or https://")
+                if current_scheme == "https" and hop.scheme == "http":
+                    raise ValueError(
+                        "The link redirected from https:// to http://, which is not allowed"
+                    )
+                if not hop.hostname:
+                    raise ValueError("The link has no host")
+                _assert_host_allowed(hop.hostname)
+                current_scheme = hop.scheme
                 hop_headers = request_headers if hop.hostname == original_host else {}
                 with client.stream("GET", current_url, headers=hop_headers) as response:
                     if (

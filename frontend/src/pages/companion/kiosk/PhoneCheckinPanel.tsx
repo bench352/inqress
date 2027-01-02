@@ -112,6 +112,7 @@ export default function PhoneCheckinPanel({
             <Select
               value={selectedCountryCode}
               variant="standard"
+              inputProps={{ "aria-label": "Country code" }}
               onChange={(e) => onCountryCodeChange?.(e.target.value)}
               sx={{
                 fontSize: PHONE_NO_FONT_SIZE,
@@ -142,6 +143,7 @@ export default function PhoneCheckinPanel({
                 readOnly: true,
                 sx: { fontSize: PHONE_NO_FONT_SIZE },
               },
+              htmlInput: { "aria-label": "Phone number" },
             }}
           />
         </Stack>

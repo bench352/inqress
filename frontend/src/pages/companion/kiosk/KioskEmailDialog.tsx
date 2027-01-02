@@ -17,7 +17,7 @@ import EmailIcon from "@mui/icons-material/Email";
 import CheckIcon from "@mui/icons-material/Check";
 import Keyboard from "react-simple-keyboard";
 import "react-simple-keyboard/build/css/index.css";
-import { ApiError, useCompanionApi } from "@/api";
+import { ApiError, getErrorMessage, useCompanionApi } from "@/api";
 import CheckinResultDisplay from "./CheckinResultDisplay";
 import ConflictPickerDialog from "./ConflictPickerDialog";
 import { KioskPhaseFade, SlideUpTransition } from "./KioskScreenTransition";
@@ -110,7 +110,7 @@ export default function KioskEmailDialog({
         onUnpaired?.();
         return;
       }
-      setErrorMessage(e instanceof Error ? e.message : "Check-in failed");
+      setErrorMessage(getErrorMessage(e));
       setPhase("error");
     }
   };
@@ -200,6 +200,7 @@ export default function KioskEmailDialog({
                       readOnly: true,
                       sx: { fontSize: 28, textAlign: "center" },
                     },
+                    htmlInput: { "aria-label": "Email address" },
                   }}
                 />
                 <Stack

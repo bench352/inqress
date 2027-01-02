@@ -315,6 +315,12 @@ def _apply_row_tracking(
                 )
             ).scalar_one()
         )
+        attribute_batch = service.attributes.MappedAttributeBatch(
+            service.attributes.event_attribute_ids(session, spec.event_id), session
+        )
+        stored_attribute_maps = service.attributes.stored_values(
+            session, [row_update.participant_id for row_update in plan.updates]
+        )
         for create in plan.creates:
             values = create.values
             participant_id = uuid.uuid4()
@@ -342,8 +348,10 @@ def _apply_row_tracking(
                     participant_id=participant_id,
                 )
             )
-            service.attributes.write_mapped(
-                session, spec.event_id, participant_id, list(values.attributes)
+            attribute_batch.plan(
+                participant_id,
+                list(values.attributes),
+                stored_attribute_maps.setdefault(participant_id, {}),
             )
             created_ids.append(participant_id)
         for row_update in plan.updates:
@@ -352,12 +360,12 @@ def _apply_row_tracking(
                 .where(schema.orm.Participant.id == row_update.participant_id)
                 .values(**_update_values(row_update.values))
             )
-            service.attributes.write_mapped(
-                session,
-                spec.event_id,
+            attribute_batch.plan(
                 row_update.participant_id,
                 list(row_update.values.attributes),
+                stored_attribute_maps.setdefault(row_update.participant_id, {}),
             )
+        attribute_batch.flush()
         # Rows whose values matched still belong to this source — unless the
         # admin detached them; a detached participant is never (re-)claimed.
         session.execute(

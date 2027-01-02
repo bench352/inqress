@@ -42,6 +42,13 @@ class EventModeUpdate(RestModel):
     mode: schema.enum.EventMode
 
 
+def _clean_name(value: str) -> str:
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError("Name is required")
+    return cleaned
+
+
 class SessionWrite(RestModel):
     id: uuid.UUID | None = None
     name: str
@@ -50,10 +57,7 @@ class SessionWrite(RestModel):
     @pydantic.field_validator("name")
     @classmethod
     def clean_name(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Name is required")
-        return cleaned
+        return _clean_name(value)
 
 
 class SessionsPut(RestModel):
@@ -172,6 +176,11 @@ class ParticipantPut(RestModel):
     email: str | None = None
     raw_phone: str | None = None
     attributes: list[AttributeWrite] = []
+
+    @pydantic.field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        return _clean_name(value)
 
 
 class ParticipantActivatedUpdate(RestModel):

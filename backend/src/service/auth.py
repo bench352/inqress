@@ -109,12 +109,9 @@ def create_session() -> tuple[str, int]:
     return token, max_age
 
 
-def verify_session_cookie(
-    request: fastapi.Request,
-    response: fastapi.Response,
-) -> str:
+def verify_session_cookie(request: fastapi.Request) -> str:
     """Dependency that validates the session cookie. Returns username on success.
-    Refreshes the cookie on slide.
+    Records a cookie refresh on request.state for the response middleware.
     """
     session_token = request.cookies.get(get_session_cookie_name())
     if not session_token:
@@ -159,7 +156,7 @@ def verify_session_cookie(
             row.last_seen_at = now
             row.expires_at = new_expires
             max_age = int((new_expires - now).total_seconds())
-            set_session_cookie(response, session_token, max_age)
+            request.state.session_cookie_refresh = (session_token, max_age)
 
     return config.get_config().auth.admin_username
 
@@ -264,6 +261,15 @@ def clear_companion_cookie(response: fastapi.Response) -> None:
     _expire_cookie(response, get_companion_cookie_name(), secure=cfg.auth.cookie_secure)
 
 
+def companion_token_matches(candidate: str, current: str) -> bool:
+    try:
+        candidate_bytes = candidate.encode()
+        current_bytes = current.encode()
+    except UnicodeEncodeError:
+        return False
+    return secrets.compare_digest(candidate_bytes, current_bytes)
+
+
 def verify_companion_for_event(event_id: uuid.UUID, request: fastapi.Request) -> None:
     """Raises 401 if no/invalid companion cookie for this event's current token.
     Uses constant-time compare. No redirect (caller is responsible).
@@ -283,5 +289,5 @@ def verify_companion_for_event(event_id: uuid.UUID, request: fastapi.Request) ->
             raise service.errors.Unauthorized("Invalid pairing token")
         current = row[0]
 
-    if not secrets.compare_digest(cookie_token, current):
+    if not companion_token_matches(cookie_token, current):
         raise service.errors.Unauthorized("Invalid pairing token")

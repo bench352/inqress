@@ -21,6 +21,7 @@ import api.spreadsheet
 import api.streams
 import api.walk_in
 import config
+import service.auth
 import service.runtime
 
 # force= because an imported library may call bare basicConfig() first, which
@@ -62,6 +63,16 @@ _CSP_POLICY = (
     "font-src 'self' data:; connect-src 'self'; object-src 'none'; "
     "base-uri 'self'; form-action 'self'"
 )
+
+
+@app.middleware("http")
+async def _session_cookie_refresh(request, call_next):
+    response = await call_next(request)
+    refresh = getattr(request.state, "session_cookie_refresh", None)
+    # Let an explicit cookie (logout clearing it, login setting it) win.
+    if refresh is not None and "set-cookie" not in response.headers:
+        service.auth.set_session_cookie(response, *refresh)
+    return response
 
 
 @app.middleware("http")

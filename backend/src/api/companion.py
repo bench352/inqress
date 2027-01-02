@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import secrets
 import uuid
 from collections.abc import AsyncIterator
 
@@ -55,7 +54,7 @@ def create_companion_session(
             raise fastapi.HTTPException(status_code=404, detail="Event not found")
 
         event_id, name, current_token = row
-        if not current_token or not secrets.compare_digest(
+        if not current_token or not service.auth.companion_token_matches(
             payload.token, current_token
         ):
             raise fastapi.HTTPException(status_code=401, detail="Invalid pairing token")
@@ -94,20 +93,13 @@ def delete_companion_session(response: fastapi.Response) -> None:
 @router.get(
     "/events/{event_id}/companion/streams",
     response_class=fastapi.sse.EventSourceResponse,
+    dependencies=[fastapi.Depends(_companion_dep)],
 )
 async def companion_streams(
     event_id: uuid.UUID,
     request: fastapi.Request,
     mode: str = fastapi.Query(..., pattern="^(kiosk|scanner)$"),
 ) -> AsyncIterator[fastapi.sse.ServerSentEvent]:
-    # Verify companion auth (raises 401, no login redirect)
-    try:
-        await asyncio.to_thread(
-            service.auth.verify_companion_for_event, event_id, request
-        )
-    except service.errors.Unauthorized as exc:
-        raise api.utils.http_error(exc)
-
     seed = await asyncio.to_thread(
         service.companion_stream.active_session_event, event_id
     )

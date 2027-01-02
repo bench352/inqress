@@ -25,7 +25,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { useSnackbar } from "notistack";
-import { getErrorMessage, useApi } from "@/api";
+import { getErrorMessage, queryErrorState, retryQueries, useApi } from "@/api";
 import { downloadBlob } from "@/utils/download";
 import {
   deleteWalkInImage,
@@ -321,11 +321,39 @@ export default function WalkInSettings() {
       params: { eventId },
     });
 
-  if (eventQuery.isLoading || settingsQuery.isLoading) {
+  if (eventQuery.isPending || settingsQuery.isPending) {
     return <WalkInSettingsSkeleton onBack={goBack} />;
   }
 
   const ready = !!eventQuery.data && !!settings;
+  const loadError = queryErrorState([eventQuery, settingsQuery]);
+  if (loadError) {
+    return (
+      <Stack spacing={3} sx={{ maxWidth: 720 }}>
+        <PageHeader
+          title="Walk-in guests"
+          subtitle={eventQuery.data?.name}
+          onBack={goBack}
+        />
+        <ErrorState {...loadError} />
+      </Stack>
+    );
+  }
+  if (!ready) {
+    return (
+      <Stack spacing={3} sx={{ maxWidth: 720 }}>
+        <PageHeader
+          title="Walk-in guests"
+          subtitle={eventQuery.data?.name}
+          onBack={goBack}
+        />
+        <ErrorState
+          error={new Error("Could not load walk-in settings.")}
+          onRetry={retryQueries([eventQuery, settingsQuery])}
+        />
+      </Stack>
+    );
+  }
   const displayUrl = removePending ? null : (previewUrl ?? imageUrl);
 
   return (
@@ -335,20 +363,6 @@ export default function WalkInSettings() {
         subtitle={eventQuery.data?.name}
         onBack={goBack}
       />
-
-      {!ready && (
-        <ErrorState
-          error={
-            settingsQuery.error ??
-            eventQuery.error ??
-            new Error("Could not load the walk-in settings.")
-          }
-          onRetry={() => {
-            void eventQuery.refetch();
-            void settingsQuery.refetch();
-          }}
-        />
-      )}
 
       <Stack spacing={1}>
         <SectionHeading icon={<ToggleOnOutlinedIcon />}>

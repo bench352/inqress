@@ -33,8 +33,9 @@ import CheckIcon from "@mui/icons-material/Check";
 import { useNavigate } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
 import { useAuth } from "@/providers/useAuth";
-import { useCompanionApi } from "@/api";
+import { ApiError, useCompanionApi } from "@/api";
 import EmptyState from "@/components/EmptyState";
+import ErrorState from "@/components/ErrorState";
 import InstallPrompt from "@/components/InstallPrompt";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import { themeColor } from "@/themeColor";
@@ -73,8 +74,11 @@ export default function CompanionDevices() {
   const [session, setSession] = useState<CompanionSession | null>(null);
   const [pairing, setPairing] = useState<StoredPairing | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
       const stored = readPairing();
       let sess: CompanionSession | null;
@@ -82,12 +86,29 @@ export default function CompanionDevices() {
         sess = await companionApi.get<CompanionSession>(
           "/api/companion/session",
         );
-      } catch {
-        sess = null; // 401 or unreachable — no live pairing
+      } catch (err) {
+        if (
+          !(
+            err instanceof ApiError &&
+            (err.status === 401 || err.status === 404)
+          )
+        ) {
+          // Unreachable or server-side failure: keep the stored pairing and
+          // let the user retry instead of dropping a live session.
+          if (!cancelled) {
+            setPairing(stored);
+            setLoadError(err);
+            setLoaded(true);
+          }
+          return;
+        }
+        sess = null;
       }
       if (sess && stored && stored.eventId === sess.eventId) {
+        if (cancelled) return;
         setSession(sess);
         setPairing(stored);
+        setLoadError(null);
       } else {
         // Any mismatch (session without storage, storage without session,
         // or two different events) means unpaired; drop the stale storage and
@@ -98,12 +119,23 @@ export default function CompanionDevices() {
           // Already gone — nothing to clear.
         }
         clearPairing();
+        if (cancelled) return;
         setSession(null);
         setPairing(null);
+        setLoadError(null);
       }
       setLoaded(true);
     })();
-  }, [companionApi]);
+    return () => {
+      cancelled = true;
+    };
+  }, [companionApi, loadAttempt]);
+
+  const retryLoad = () => {
+    setLoadError(null);
+    setLoaded(false);
+    setLoadAttempt((n) => n + 1);
+  };
 
   const handleLogout = async () => {
     const signedOut = await logout();
@@ -287,7 +319,11 @@ export default function CompanionDevices() {
           </Card>
         )}
 
-        {loaded && !pairing && (
+        {loaded && loadError !== null && (
+          <ErrorState error={loadError} onRetry={retryLoad} />
+        )}
+
+        {loaded && !loadError && !pairing && (
           <EmptyState
             icon={<DeviceUnknownIcon />}
             actions={

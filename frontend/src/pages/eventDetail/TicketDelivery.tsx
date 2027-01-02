@@ -17,7 +17,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import OutgoingMailIcon from "@mui/icons-material/OutgoingMail";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
-import { getErrorMessage, useApi } from "@/api";
+import { getErrorMessage, queryErrorState, retryQueries, useApi } from "@/api";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
@@ -67,11 +67,13 @@ export default function TicketDelivery() {
     enabled: !!eventId,
   });
 
-  const senderName = senderDraft ?? settingsQuery.data?.senderName ?? "";
-  const subject = subjectDraft ?? settingsQuery.data?.subject ?? "";
-  const templateText = templateDraft ?? templateQuery.data?.text ?? "";
-  const ready =
-    settingsQuery.data !== undefined && templateQuery.data !== undefined;
+  const settings = settingsQuery.data;
+  const template = templateQuery.data;
+  const senderName = senderDraft ?? settings?.senderName ?? "";
+  const subject = subjectDraft ?? settings?.subject ?? "";
+  const templateText = templateDraft ?? template?.text ?? "";
+  const ready = settings !== undefined && template !== undefined;
+  const loadError = queryErrorState([eventQuery, settingsQuery, templateQuery]);
 
   const handleSave = async () => {
     const cleanSenderName = senderName.trim() || null;
@@ -131,9 +133,9 @@ export default function TicketDelivery() {
     });
 
   if (
-    eventQuery.isLoading ||
-    settingsQuery.isLoading ||
-    templateQuery.isLoading
+    eventQuery.isPending ||
+    settingsQuery.isPending ||
+    templateQuery.isPending
   ) {
     return (
       <Stack
@@ -213,6 +215,34 @@ export default function TicketDelivery() {
     );
   }
 
+  if (loadError) {
+    return (
+      <Stack spacing={2} sx={{ maxWidth: 960 }}>
+        <PageHeader
+          title="Ticket delivery"
+          subtitle={eventQuery.data?.name}
+          onBack={goBack}
+        />
+        <ErrorState {...loadError} />
+      </Stack>
+    );
+  }
+  if (!settings || !template) {
+    return (
+      <Stack spacing={2} sx={{ maxWidth: 960 }}>
+        <PageHeader
+          title="Ticket delivery"
+          subtitle={eventQuery.data?.name}
+          onBack={goBack}
+        />
+        <ErrorState
+          error={new Error("Could not load ticket delivery settings.")}
+          onRetry={retryQueries([eventQuery, settingsQuery, templateQuery])}
+        />
+      </Stack>
+    );
+  }
+
   return (
     <Stack spacing={2} sx={{ maxWidth: 960 }}>
       <PageHeader
@@ -233,69 +263,52 @@ export default function TicketDelivery() {
           />
         )}
       </Stack>
-      {settingsQuery.data ? (
-        <Stack spacing={2}>
-          <Typography variant="body1">
-            Customize how email ticket delivery works. Leave blank to use
-            default value shown.
-          </Typography>
-          <TextField
-            label="Sender name"
-            value={senderName}
-            onChange={(event) => setSenderDraft(event.target.value)}
-            placeholder={orgName || "Event Organizer"}
-            fullWidth
-            disabled={saving}
-            slotProps={{
-              inputLabel: { shrink: true },
-              htmlInput: { maxLength: 200 },
-            }}
-          />
-          <TextField
-            label="Subject line"
-            value={subject}
-            onChange={(event) => setSubjectDraft(event.target.value)}
-            placeholder={`[Ticket] ${eventQuery.data?.name ?? ""}`}
-            fullWidth
-            disabled={saving}
-            slotProps={{
-              inputLabel: { shrink: true },
-              htmlInput: { maxLength: 200 },
-            }}
-          />
-        </Stack>
-      ) : (
-        <ErrorState
-          error={settingsQuery.error}
-          onRetry={() => settingsQuery.refetch()}
+      <Stack spacing={2}>
+        <Typography variant="body1">
+          Customize how email ticket delivery works. Leave blank to use default
+          value shown.
+        </Typography>
+        <TextField
+          label="Sender name"
+          value={senderName}
+          onChange={(event) => setSenderDraft(event.target.value)}
+          placeholder={orgName || "Event Organizer"}
+          fullWidth
+          disabled={saving}
+          slotProps={{
+            inputLabel: { shrink: true },
+            htmlInput: { maxLength: 200 },
+          }}
         />
-      )}
+        <TextField
+          label="Subject line"
+          value={subject}
+          onChange={(event) => setSubjectDraft(event.target.value)}
+          placeholder={`[Ticket] ${eventQuery.data?.name ?? ""}`}
+          fullWidth
+          disabled={saving}
+          slotProps={{
+            inputLabel: { shrink: true },
+            htmlInput: { maxLength: 200 },
+          }}
+        />
+      </Stack>
 
       <Divider />
 
       <SectionHeading icon={<HistoryEduIcon />}>
         Message template
       </SectionHeading>
-      {templateQuery.data ? (
-        <>
-          <Typography variant="body1">
-            Write the message that is delivered alongside every ticket. Use{" "}
-            <strong>[+ Field]</strong> to include key information into the
-            template.
-            {emailFooterEnabled &&
-              " (A short InQRess footer is also added when this is sent by email.)"}
-          </Typography>
-          <MessageTemplateEditor
-            initialText={templateQuery.data.text}
-            onChange={setTemplateDraft}
-          />
-        </>
-      ) : (
-        <ErrorState
-          error={templateQuery.error}
-          onRetry={() => templateQuery.refetch()}
-        />
-      )}
+      <Typography variant="body1">
+        Write the message that is delivered alongside every ticket. Use{" "}
+        <strong>[+ Field]</strong> to include key information into the template.
+        {emailFooterEnabled &&
+          " (A short InQRess footer is also added when this is sent by email.)"}
+      </Typography>
+      <MessageTemplateEditor
+        initialText={template.text}
+        onChange={setTemplateDraft}
+      />
 
       {saveError && <Alert severity="error">{saveError}</Alert>}
 

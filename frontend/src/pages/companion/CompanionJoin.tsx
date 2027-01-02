@@ -26,6 +26,7 @@ import { Scanner as QrScanner } from "@yudiel/react-qr-scanner";
 import { useCompanionApi } from "@/api";
 import CenterWait from "@/components/CenterWait";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { isCameraStartError } from "./camera";
 import {
   companionModeTo,
   readPairHash,
@@ -40,6 +41,8 @@ const MISSING_MODE =
   "This pairing link is missing a mode. Please pair again by scanning the QR Code from the admin page.";
 const PAIR_FAILED =
   "Pairing failed. Please pair again by scanning the QR Code from the admin page.";
+const CAMERA_UNAVAILABLE =
+  "Camera unavailable. Check camera settings on the Companion device page.";
 
 interface PairError {
   message: string;
@@ -78,7 +81,14 @@ export default function CompanionJoin() {
   const [replacePrompt, setReplacePrompt] = useState<
     (ReadyPair & { oldName: string }) | null
   >(null);
+  const [cameraError, setCameraError] = useState(false);
+  const [scannerKey, setScannerKey] = useState(0);
+  const scannerMountedAt = useRef(0);
   const exchangingRef = useRef(false);
+
+  useEffect(() => {
+    scannerMountedAt.current = Date.now();
+  }, [scannerKey]);
 
   // The destructive step: exchanges the token, replacing the session cookie.
   const exchangePairing = useCallback(
@@ -281,8 +291,13 @@ export default function CompanionJoin() {
             <Card variant="outlined" sx={{ overflow: "hidden" }}>
               <Box sx={{ aspectRatio: "1 / 1", bgcolor: "#000" }}>
                 <QrScanner
+                  key={scannerKey}
                   onScan={onQrDecode}
-                  onError={() => {}}
+                  onError={(error) => {
+                    if (isCameraStartError(error, scannerMountedAt.current)) {
+                      setCameraError(true);
+                    }
+                  }}
                   sound={false}
                   components={{
                     finder: false,
@@ -305,6 +320,25 @@ export default function CompanionJoin() {
                 />
               </Box>
             </Card>
+            {cameraError && (
+              <Alert
+                severity="error"
+                action={
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => {
+                      setCameraError(false);
+                      setScannerKey((n) => n + 1);
+                    }}
+                  >
+                    Retry
+                  </Button>
+                }
+              >
+                {CAMERA_UNAVAILABLE}
+              </Alert>
+            )}
             <Typography
               variant="body1"
               color="textSecondary"

@@ -17,7 +17,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import { MuiColorInput } from "mui-color-input";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getErrorMessage, useApi } from "@/api";
+import { getErrorMessage, queryErrorState, retryQueries, useApi } from "@/api";
 import {
   deleteBoothImage,
   getBoothImage,
@@ -394,9 +394,9 @@ export default function CustomizeKiosk() {
     });
 
   if (
-    eventQuery.isLoading ||
-    accentColorQuery.isLoading ||
-    kioskMessageQuery.isLoading
+    eventQuery.isPending ||
+    accentColorQuery.isPending ||
+    kioskMessageQuery.isPending
   ) {
     return <CustomizeKioskSkeleton onBack={goBack} />;
   }
@@ -406,6 +406,42 @@ export default function CustomizeKiosk() {
     accentColorQuery.data &&
     kioskMessageQuery.data
   );
+  const loadError = queryErrorState([
+    eventQuery,
+    accentColorQuery,
+    kioskMessageQuery,
+  ]);
+  if (loadError) {
+    return (
+      <Stack spacing={2} sx={{ maxWidth: 960 }}>
+        <PageHeader
+          title="Kiosk customization"
+          subtitle={eventQuery.data?.name}
+          onBack={goBack}
+        />
+        <ErrorState {...loadError} />
+      </Stack>
+    );
+  }
+  if (!ready) {
+    return (
+      <Stack spacing={2} sx={{ maxWidth: 960 }}>
+        <PageHeader
+          title="Kiosk customization"
+          subtitle={eventQuery.data?.name}
+          onBack={goBack}
+        />
+        <ErrorState
+          error={new Error("Could not load kiosk settings.")}
+          onRetry={retryQueries([
+            eventQuery,
+            accentColorQuery,
+            kioskMessageQuery,
+          ])}
+        />
+      </Stack>
+    );
+  }
   const displayUrl = removePending ? null : (previewUrl ?? imageUrl);
 
   return (
@@ -415,22 +451,6 @@ export default function CustomizeKiosk() {
         subtitle={eventQuery.data?.name}
         onBack={goBack}
       />
-
-      {!ready && (
-        <ErrorState
-          error={
-            eventQuery.error ??
-            accentColorQuery.error ??
-            kioskMessageQuery.error ??
-            new Error("Could not load the kiosk settings.")
-          }
-          onRetry={() => {
-            void eventQuery.refetch();
-            void accentColorQuery.refetch();
-            void kioskMessageQuery.refetch();
-          }}
-        />
-      )}
 
       <Box
         sx={{

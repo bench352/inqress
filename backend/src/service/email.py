@@ -291,37 +291,6 @@ def walk_in_admitted_task(
 
 def bulk_send_task(event_id: uuid.UUID, participant_ids: list[uuid.UUID]) -> None:
     manager = service.event_stream.event_stream_manager
-    event = service.events.get_event(event_id)
-    if event is None:
-        logger.error("Event %s not found during bulk email task", event_id)
-        manager.send(
-            event_id,
-            schema.sse.SseEvent[schema.sse.SendEmailErrorData](
-                event_type=schema.sse.SseEventType.SEND_EMAIL,
-                type=schema.sse.SseType.NOTIFICATION,
-                data=schema.sse.SendEmailErrorData(detail="Event not found"),
-            ),
-        )
-        return
-
-    setup = load_email_setup(event)
-    if setup is None:
-        logger.error("Email template not found for event %s", event_id)
-        manager.send(
-            event_id,
-            schema.sse.SseEvent[schema.sse.SendEmailErrorData](
-                event_type=schema.sse.SseEventType.SEND_EMAIL,
-                type=schema.sse.SseType.NOTIFICATION,
-                data=schema.sse.SendEmailErrorData(detail="Email template not found"),
-            ),
-        )
-        return
-
-    smtp_cfg = config.get_config().email_smtp
-    total = len(participant_ids)
-    num_completed = 0
-    num_errors = 0
-    start_time = time.monotonic()
 
     def _notify_error(detail: str) -> None:
         manager.send(
@@ -332,6 +301,29 @@ def bulk_send_task(event_id: uuid.UUID, participant_ids: list[uuid.UUID]) -> Non
                 data=schema.sse.SendEmailErrorData(detail=detail),
             ),
         )
+
+    event = service.events.get_event(event_id)
+    if event is None:
+        logger.error("Event %s not found during bulk email task", event_id)
+        _notify_error("Event not found")
+        return
+
+    setup = load_email_setup(event)
+    if setup is None:
+        logger.error("Email template not found for event %s", event_id)
+        _notify_error("Email template not found")
+        return
+
+    smtp_cfg = config.get_config().email_smtp
+    if not smtp_cfg.host:
+        logger.error("SMTP is not configured for event %s bulk email", event_id)
+        _notify_error("SMTP is not configured")
+        return
+
+    total = len(participant_ids)
+    num_completed = 0
+    num_errors = 0
+    start_time = time.monotonic()
 
     def _send_progress():
         est = None

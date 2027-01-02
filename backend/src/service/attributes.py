@@ -1,7 +1,9 @@
+import dataclasses
 import typing
 import uuid
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 import schema.enum
@@ -12,6 +14,8 @@ import service.errors
 
 MAX_TICKET_MARKS = 4
 MAX_CHECKIN_MARKS = 4
+# Keep each three-column upsert under SQLite's older 999-parameter limit.
+_ATTRIBUTE_UPSERT_CHUNK = 250
 
 
 def overwrites_details(source: schema.orm.DataSource | None) -> bool:
@@ -140,11 +144,184 @@ def replace_attributes(
         return [_to_definition(row) for row in rows]
 
 
+def event_attribute_ids(session: Session, event_id: uuid.UUID) -> set[uuid.UUID]:
+    return set(
+        session.execute(
+            select(schema.orm.EventAttribute.id).where(
+                schema.orm.EventAttribute.event_id == event_id
+            )
+        ).scalars()
+    )
+
+
+def event_definitions(
+    session: Session, event_id: uuid.UUID
+) -> list[schema.orm.EventAttribute]:
+    return list(
+        session.execute(
+            select(schema.orm.EventAttribute)
+            .where(schema.orm.EventAttribute.event_id == event_id)
+            .order_by(schema.orm.EventAttribute.position)
+        ).scalars()
+    )
+
+
+def stored_values(
+    session: Session, participant_ids: typing.Iterable[uuid.UUID]
+) -> dict[uuid.UUID, dict[uuid.UUID, str]]:
+    ids = list(participant_ids)
+    if not ids:
+        return {}
+    result: dict[uuid.UUID, dict[uuid.UUID, str]] = {}
+    for participant_id, attribute_id, value in session.execute(
+        select(
+            schema.orm.ParticipantAttribute.participant_id,
+            schema.orm.ParticipantAttribute.attribute_id,
+            schema.orm.ParticipantAttribute.value,
+        ).where(schema.orm.ParticipantAttribute.participant_id.in_(ids))
+    ):
+        result.setdefault(participant_id, {})[attribute_id] = value
+    return result
+
+
+def source_attribute_ids(
+    session: Session, source_ids: set[uuid.UUID]
+) -> dict[uuid.UUID, set[uuid.UUID]]:
+    mapped: dict[uuid.UUID, set[uuid.UUID]] = {}
+    if source_ids:
+        for source_id, attribute_id in session.execute(
+            select(
+                schema.orm.DataSourceAttribute.data_source_id,
+                schema.orm.DataSourceAttribute.attribute_id,
+            ).where(schema.orm.DataSourceAttribute.data_source_id.in_(source_ids))
+        ):
+            mapped.setdefault(source_id, set()).add(attribute_id)
+    return mapped
+
+
+def build_values(
+    definitions: list[schema.orm.EventAttribute],
+    stored: dict[uuid.UUID, str],
+    locked_ids: set[uuid.UUID],
+) -> list[schema.rest.AttributeValue]:
+    return [
+        schema.rest.AttributeValue(
+            id=attribute.id,
+            name=attribute.name,
+            value=stored.get(attribute.id, ""),
+            locked=attribute.id in locked_ids,
+            ask_on_walk_in=attribute.ask_on_walk_in,
+        )
+        for attribute in definitions
+    ]
+
+
+def participant_values(
+    definitions: list[schema.orm.EventAttribute],
+    stored: dict[uuid.UUID, str],
+    source: schema.orm.DataSource | None,
+    detached: bool,
+    source_attributes: dict[uuid.UUID, set[uuid.UUID]],
+) -> list[schema.rest.AttributeValue]:
+    locked_ids = (
+        source_attributes.get(source.id, set())
+        if source is not None and overwrites_details(source) and not detached
+        else set()
+    )
+    return build_values(definitions, stored, locked_ids)
+
+
+def _normalize_values(
+    values: list[tuple[uuid.UUID, str]], valid_ids: set[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    normalized: dict[uuid.UUID, str] = {}
+    for attribute_id, value in values:
+        if attribute_id in valid_ids:
+            normalized[attribute_id] = value[: schema.rest.ATTRIBUTE_VALUE_MAX_LENGTH]
+    return normalized
+
+
+def _plan_changes(
+    participant_id: uuid.UUID,
+    new_values: dict[uuid.UUID, str],
+    stored: dict[uuid.UUID, str],
+) -> dict[tuple[uuid.UUID, uuid.UUID], str]:
+    writes: dict[tuple[uuid.UUID, uuid.UUID], str] = {}
+    for attribute_id, value in new_values.items():
+        if attribute_id in stored:
+            if stored[attribute_id] != value:
+                stored[attribute_id] = value
+                writes[(participant_id, attribute_id)] = value
+        elif value:
+            stored[attribute_id] = value
+            writes[(participant_id, attribute_id)] = value
+    return writes
+
+
+def _upsert_many(
+    session: Session, writes: dict[tuple[uuid.UUID, uuid.UUID], str]
+) -> None:
+    items = list(writes.items())
+    for start in range(0, len(items), _ATTRIBUTE_UPSERT_CHUNK):
+        chunk = items[start : start + _ATTRIBUTE_UPSERT_CHUNK]
+        rows = [
+            {
+                "participant_id": participant_id,
+                "attribute_id": attribute_id,
+                "value": value,
+            }
+            for (participant_id, attribute_id), value in chunk
+        ]
+        statement = sqlite_insert(schema.orm.ParticipantAttribute).values(rows)
+        statement = statement.on_conflict_do_update(
+            index_elements=["participant_id", "attribute_id"],
+            set_={"value": statement.excluded.value},
+        )
+        session.execute(statement)
+
+
+@dataclasses.dataclass
+class MappedAttributeBatch:
+    """Buffer mapped attribute writes so an import flushes them in chunks."""
+
+    valid_ids: set[uuid.UUID]
+    session: Session
+    pending: dict[tuple[uuid.UUID, uuid.UUID], str] = dataclasses.field(
+        default_factory=dict
+    )
+
+    def plan(
+        self,
+        participant_id: uuid.UUID,
+        values: list[tuple[uuid.UUID, str]],
+        stored: dict[uuid.UUID, str],
+    ) -> bool:
+        new_values = _normalize_values(values, self.valid_ids)
+        if not new_values:
+            return False
+        writes = _plan_changes(participant_id, new_values, stored)
+        if not writes:
+            return False
+        self.pending.update(writes)
+        if len(self.pending) >= _ATTRIBUTE_UPSERT_CHUNK:
+            self.flush()
+        return True
+
+    def flush(self) -> None:
+        if not self.pending:
+            return
+        _upsert_many(self.session, self.pending)
+        self.pending.clear()
+
+
 def write_mapped(
     session: Session,
     event_id: uuid.UUID,
     participant_id: uuid.UUID,
     values: list[tuple[uuid.UUID, str]],
+    *,
+    valid_ids: set[uuid.UUID] | None = None,
+    stored: dict[uuid.UUID, str] | None = None,
 ) -> bool:
     """Upsert the mapped attribute values for one participant.
 
@@ -152,57 +329,29 @@ def write_mapped(
     """
     if not values:
         return False
-    valid_ids = set(
-        session.execute(
-            select(schema.orm.EventAttribute.id).where(
-                schema.orm.EventAttribute.event_id == event_id
-            )
-        ).scalars()
-    )
-    new_values: dict[uuid.UUID, str] = {}
-    for attribute_id, value in values:
-        if attribute_id in valid_ids:
-            new_values[attribute_id] = value[: schema.rest.ATTRIBUTE_VALUE_MAX_LENGTH]
+    if valid_ids is None:
+        valid_ids = event_attribute_ids(session, event_id)
+    new_values = _normalize_values(values, valid_ids)
     if not new_values:
         return False
-    existing = {
-        attribute_id: value
-        for attribute_id, value in session.execute(
-            select(
-                schema.orm.ParticipantAttribute.attribute_id,
-                schema.orm.ParticipantAttribute.value,
-            ).where(
-                schema.orm.ParticipantAttribute.participant_id == participant_id,
-                schema.orm.ParticipantAttribute.attribute_id.in_(new_values),
-            )
-        )
-    }
-    changed = False
-    for attribute_id, value in new_values.items():
-        if attribute_id in existing:
-            if existing[attribute_id] != value:
-                session.execute(
-                    update(schema.orm.ParticipantAttribute)
-                    .where(
-                        schema.orm.ParticipantAttribute.participant_id
-                        == participant_id,
-                        schema.orm.ParticipantAttribute.attribute_id == attribute_id,
-                    )
-                    .values(value=value)
-                )
-                changed = True
-        else:
-            if not value:
-                continue
-            session.execute(
-                insert(schema.orm.ParticipantAttribute).values(
-                    participant_id=participant_id,
-                    attribute_id=attribute_id,
-                    value=value,
+    if stored is None:
+        stored = {
+            attribute_id: value
+            for attribute_id, value in session.execute(
+                select(
+                    schema.orm.ParticipantAttribute.attribute_id,
+                    schema.orm.ParticipantAttribute.value,
+                ).where(
+                    schema.orm.ParticipantAttribute.participant_id == participant_id,
+                    schema.orm.ParticipantAttribute.attribute_id.in_(new_values),
                 )
             )
-            changed = True
-    return changed
+        }
+    writes = _plan_changes(participant_id, new_values, stored)
+    if not writes:
+        return False
+    _upsert_many(session, writes)
+    return True
 
 
 def values_for(
@@ -232,45 +381,17 @@ def values_for(
     ).scalars():
         definitions.setdefault(attribute.event_id, []).append(attribute)
 
-    stored = {
-        (participant_id, attribute_id): value
-        for participant_id, attribute_id, value in session.execute(
-            select(
-                schema.orm.ParticipantAttribute.participant_id,
-                schema.orm.ParticipantAttribute.attribute_id,
-                schema.orm.ParticipantAttribute.value,
-            ).where(schema.orm.ParticipantAttribute.participant_id.in_(ids))
-        )
-    }
-
+    stored = stored_values(session, ids)
     source_ids = {source.id for _, source in participants if source is not None}
-    mapped: dict[uuid.UUID, set[uuid.UUID]] = {}
-    if source_ids:
-        for source_id, attribute_id in session.execute(
-            select(
-                schema.orm.DataSourceAttribute.data_source_id,
-                schema.orm.DataSourceAttribute.attribute_id,
-            ).where(schema.orm.DataSourceAttribute.data_source_id.in_(source_ids))
-        ):
-            mapped.setdefault(source_id, set()).add(attribute_id)
+    mapped = source_attribute_ids(session, source_ids)
 
     result: dict[uuid.UUID, list[schema.rest.AttributeValue]] = {}
     for participant, source in participants:
-        locked_ids = (
-            mapped.get(source.id, set())
-            if source is not None
-            and overwrites_details(source)
-            and not participant.detached
-            else set()
+        result[participant.id] = participant_values(
+            definitions.get(participant.event_id, []),
+            stored.get(participant.id, {}),
+            source,
+            participant.detached,
+            mapped,
         )
-        result[participant.id] = [
-            schema.rest.AttributeValue(
-                id=attribute.id,
-                name=attribute.name,
-                value=stored.get((participant.id, attribute.id), ""),
-                locked=attribute.id in locked_ids,
-                ask_on_walk_in=attribute.ask_on_walk_in,
-            )
-            for attribute in definitions.get(participant.event_id, [])
-        ]
     return result

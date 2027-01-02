@@ -42,7 +42,7 @@ def start() -> None:
 def stop() -> None:
     """Stop background jobs, dispose the engine, and end open streams."""
     service.data_source.unschedule_poller()
-    service.scheduler.shutdown(wait=True)
+    service.scheduler.shutdown(wait=False)
     service.db.dispose_engine()
     service.event_stream.event_stream_manager.shutdown()
     service.companion_stream.companion_stream_manager.shutdown()

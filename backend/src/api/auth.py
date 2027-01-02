@@ -13,9 +13,9 @@ import service.errors
 router = fastapi.APIRouter(prefix="/auth", tags=["Auth"])
 
 
-def require_session(request: fastapi.Request, response: fastapi.Response) -> str:
+def require_session(request: fastapi.Request) -> str:
     try:
-        return service.auth.verify_session_cookie(request, response)
+        return service.auth.verify_session_cookie(request)
     except service.errors.Unauthorized as exc:
         raise api.utils.http_error(exc)
 
@@ -62,6 +62,15 @@ def _get_client_key(request: fastapi.Request) -> str:
     return "global"
 
 
+def _prune_login_failures(now: float, window_seconds: float) -> None:
+    """Drop expired entries. Caller holds _login_failures_lock."""
+    while _login_failures:
+        key, (_, start) = next(iter(_login_failures.items()))
+        if now - start < window_seconds:
+            break
+        del _login_failures[key]
+
+
 def _rate_limit_retry_after(key: str) -> int | None:
     """Seconds until this key may try again, or None if it is not limited."""
     cfg = config.get_config().auth.login_rate_limit
@@ -69,10 +78,11 @@ def _rate_limit_retry_after(key: str) -> int | None:
         return None
     now = time.time()
     with _login_failures_lock:
-        count, start = _login_failures.get(key, (0, now))
-        if now - start >= cfg.window_seconds:
-            _login_failures.pop(key, None)
+        _prune_login_failures(now, cfg.window_seconds)
+        entry = _login_failures.get(key)
+        if entry is None:
             return None
+        count, start = entry
         if count >= cfg.max_failures:
             return max(int(cfg.window_seconds - (now - start)), 1)
     return None
@@ -84,9 +94,8 @@ def _record_login_failure(key: str) -> None:
         return
     now = time.time()
     with _login_failures_lock:
+        _prune_login_failures(now, cfg.window_seconds)
         count, start = _login_failures.get(key, (0, now))
-        if now - start >= cfg.window_seconds:
-            count, start = 0, now
         _login_failures[key] = (count + 1, start)
 
 

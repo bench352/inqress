@@ -15,15 +15,15 @@ import {
 // Pins the self-hosted scanner WASM before this module uses it.
 import "../../wasm-pin";
 import { Scanner, useDevices } from "@yudiel/react-qr-scanner";
-
-const CAMERA_KEY = "settings.webcamDeviceId";
+import { CAMERA_KEY } from "./camera";
 
 interface Props {
   open: boolean;
   onClose: () => void;
+  onSave?: (deviceId: string) => void;
 }
 
-export default function CameraSettingsDialog({ open, onClose }: Props) {
+export default function CameraSettingsDialog({ open, onClose, onSave }: Props) {
   const devices = useDevices();
   const videoDevices = devices.filter((d) => d.kind === "videoinput");
   const [deviceId, setDeviceId] = useState(
@@ -32,6 +32,7 @@ export default function CameraSettingsDialog({ open, onClose }: Props) {
 
   const handleSave = () => {
     localStorage.setItem(CAMERA_KEY, deviceId);
+    onSave?.(deviceId);
     onClose();
   };
 

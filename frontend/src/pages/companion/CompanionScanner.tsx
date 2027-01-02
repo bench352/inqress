@@ -1,4 +1,12 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Box,
   Button,
@@ -20,6 +28,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import SensorsOutlinedIcon from "@mui/icons-material/SensorsOutlined";
 import SensorsOffOutlinedIcon from "@mui/icons-material/SensorsOffOutlined";
+import VideocamOffOutlinedIcon from "@mui/icons-material/VideocamOffOutlined";
 import ErrorIcon from "@mui/icons-material/Error";
 import { useParams } from "@tanstack/react-router";
 import { ApiError, useCompanionApi } from "@/api";
@@ -53,17 +62,15 @@ import { readSessionChange } from "./sessionChange";
 import useBattery, { type BatteryState, batteryAlertOpen } from "./useBattery";
 import useStreamWatchdog from "./useStreamWatchdog";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import { CAMERA_KEY, cameraErrorMessage, isCameraStartError } from "./camera";
 
-const CAMERA_KEY = "settings.webcamDeviceId";
+const CameraSettingsDialog = lazy(() => import("./CameraSettingsDialog"));
 const RESULT_MS = 6000;
 const RESULT_WITH_ATTRIBUTES_MS = 10000;
 const RESULT_ICON_SIZE = 60;
 // A tracker drops the library's idle rate to 33ms. Stay at the idle pace so a
 // result dialog does not keep the decoder hot.
 const SCAN_INTERVAL_MS = 500;
-// Camera start errors arrive within this window; later errors are per-frame
-// detection hiccups and should not swap the preview for an error message.
-const CAMERA_START_MS = 4000;
 // A ticket seen again within this window is the same hold, not a new scan.
 // Long enough to survive a dropped detection frame, short enough to retry.
 const SEEN_WINDOW_MS = 3000;
@@ -241,7 +248,7 @@ export default function CompanionScanner() {
   const [displayLoaded, setDisplayLoaded] = useState(false);
   const [unpaired, setUnpaired] = useState(false);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
-  const [cameraFailed, setCameraFailed] = useState(false);
+  const [cameraErrorKind, setCameraErrorKind] = useState<string | null>(null);
   const [result, setResult] = useState<ScanOutcome>(null);
   const [busy, setBusy] = useState(false);
   const [sessionAlert, setSessionAlert] = useState<{
@@ -250,9 +257,12 @@ export default function CompanionScanner() {
   } | null>(null);
   const [sessionAlertOpen, setSessionAlertOpen] = useState(false);
   const [ringForHelpOpen, setRingForHelpOpen] = useState(false);
-  const [cameraDeviceId] = useState(
+  const [cameraDeviceId, setCameraDeviceId] = useState(
     () => localStorage.getItem(CAMERA_KEY) || "",
   );
+  const [cameraDialogOpen, setCameraDialogOpen] = useState(false);
+  const [scannerKey, setScannerKey] = useState(0);
+  const tryAgainRef = useRef<HTMLButtonElement | null>(null);
   const esRef = useRef<EventSource | null>(null);
   const resultTimer = useRef<number | null>(null);
   const resultLeftRef = useRef(RESULT_MS);
@@ -270,6 +280,11 @@ export default function CompanionScanner() {
   // when the ring ends globally.
   const dismissedRingTokenRef = useRef<string | null>(null);
   const closeSessionAlert = useCallback(() => setSessionAlertOpen(false), []);
+  const handleCameraSaved = useCallback((deviceId: string) => {
+    setCameraDeviceId(deviceId);
+    setCameraErrorKind(null);
+    setScannerKey((n) => n + 1);
+  }, []);
   const openRingForHelp = useCallback((token: string | null) => {
     if (ringForHelpOpenRef.current) return;
     if (token !== null && token === dismissedRingTokenRef.current) return;
@@ -303,6 +318,10 @@ export default function CompanionScanner() {
   }, [display]);
 
   useEffect(() => {
+    if (cameraErrorKind !== null) tryAgainRef.current?.focus();
+  }, [cameraErrorKind]);
+
+  useEffect(() => {
     const root = document.documentElement;
     const prevRoot = root.style.overflow;
     const prevBody = document.body.style.overflow;
@@ -328,7 +347,7 @@ export default function CompanionScanner() {
     // result after the mode left live/test.
     cameraOnRef.current = false;
     dismissResult();
-    setCameraFailed(false);
+    setCameraErrorKind(null);
     seenTicket.current = null;
   }, [dismissResult]);
 
@@ -516,7 +535,7 @@ export default function CompanionScanner() {
       // The error window starts when the lens starts, not when the page does.
       mountedAt.current = Date.now();
     }
-  }, [cameraOn]);
+  }, [cameraOn, scannerKey]);
 
   useEffect(() => {
     if (!displayLoaded || display || unpaired) return;
@@ -628,16 +647,12 @@ export default function CompanionScanner() {
         }}
       >
         <QrScanner
-          paused={!cameraOn}
+          key={scannerKey}
+          paused={!cameraOn || cameraErrorKind !== null || cameraDialogOpen}
           onScan={onScan}
           onError={(error) => {
-            const denied =
-              error.kind === "permission-denied" || error.kind === "no-camera";
-            if (
-              cameraOn &&
-              (denied || Date.now() - mountedAt.current < CAMERA_START_MS)
-            ) {
-              setCameraFailed(true);
+            if (cameraOn && isCameraStartError(error, mountedAt.current)) {
+              setCameraErrorKind(error.kind);
             }
           }}
           allowMultiple
@@ -717,12 +732,13 @@ export default function CompanionScanner() {
               The scanner will activate once the host opens check-in.
             </Typography>
           </Box>
-        ) : cameraFailed ? (
-          <Box
+        ) : cameraErrorKind !== null ? (
+          <Stack
+            role="alert"
+            spacing={2}
             sx={{
               position: "absolute",
               inset: 0,
-              display: "flex",
               alignItems: "center",
               justifyContent: "center",
               p: 3,
@@ -730,11 +746,56 @@ export default function CompanionScanner() {
               bgcolor: "#000",
             }}
           >
-            <Typography color="warning">
-              Camera unavailable. Check camera settings on the Companion device
-              page.
+            <Box
+              sx={{
+                width: 64,
+                height: 64,
+                borderRadius: "50%",
+                bgcolor: "rgba(237, 108, 2, 0.14)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <VideocamOffOutlinedIcon
+                sx={{ fontSize: 34, color: "warning.main" }}
+              />
+            </Box>
+            <Typography variant="h5" component="h2">
+              Camera unavailable
             </Typography>
-          </Box>
+            <Typography
+              variant="body1"
+              sx={{ color: "#b8b8b8", maxWidth: 300 }}
+            >
+              {cameraErrorMessage(cameraErrorKind)}
+            </Typography>
+            <Button
+              ref={tryAgainRef}
+              variant="contained"
+              size="large"
+              onClick={() => {
+                setCameraErrorKind(null);
+                setScannerKey((n) => n + 1);
+              }}
+              sx={{ width: "100%", maxWidth: 240 }}
+            >
+              Try again
+            </Button>
+            <Button
+              variant="outlined"
+              size="large"
+              color="inherit"
+              onClick={() => setCameraDialogOpen(true)}
+              sx={{
+                width: "100%",
+                maxWidth: 240,
+                borderColor: "rgba(255, 255, 255, 0.55)",
+              }}
+            >
+              Switch camera
+            </Button>
+          </Stack>
         ) : null}
       </Box>
 
@@ -884,6 +945,14 @@ export default function CompanionScanner() {
       />
 
       <FullscreenPrompt />
+
+      <Suspense fallback={null}>
+        <CameraSettingsDialog
+          open={cameraDialogOpen}
+          onSave={handleCameraSaved}
+          onClose={() => setCameraDialogOpen(false)}
+        />
+      </Suspense>
 
       {unpaired && (
         <Box

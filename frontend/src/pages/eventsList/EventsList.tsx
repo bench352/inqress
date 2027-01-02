@@ -175,7 +175,7 @@ export default function EventsList() {
 
         {!isLoading && !isError && events.length === 0 && (
           <EmptyState icon={<EventIcon />}>
-            No events yet. Create one to start adding people.
+            No events yet. Create one to start issuing tickets.
           </EmptyState>
         )}
 

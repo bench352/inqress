@@ -64,16 +64,13 @@ export default function EventDetail() {
     detail: {
       event,
       isEventLoading,
-      eventError,
-      refetchEvent,
+      loadError,
       participants,
       attended,
       isParticipantsLoading,
       sessions,
       activeSession,
       isSessionsLoading,
-      sessionsError,
-      refetchSessions,
       setActiveSession,
       updateMode,
       isUpdatingMode,
@@ -392,15 +389,8 @@ export default function EventDetail() {
     !!exportTicketZipProgress?.inProgress ||
     !!ticketZipDownloadId;
 
-  if (eventError || sessionsError) {
-    return (
-      <Stack spacing={2}>
-        {eventError && <ErrorState error={eventError} onRetry={refetchEvent} />}
-        {sessionsError && (
-          <ErrorState error={sessionsError} onRetry={refetchSessions} />
-        )}
-      </Stack>
-    );
+  if (loadError) {
+    return <ErrorState {...loadError} />;
   }
 
   if (isEventLoading || isSessionsLoading || !event || !activeSession) {

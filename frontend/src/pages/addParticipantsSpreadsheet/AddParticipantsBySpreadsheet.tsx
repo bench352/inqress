@@ -27,7 +27,7 @@ import ResponsiveStepper from "@/components/ResponsiveStepper";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
-import { ApiError, useApi } from "@/api";
+import { ApiError, getErrorMessage, useApi } from "@/api";
 import { listAttributes } from "@/api/attributes";
 import { queryKeys } from "@/api/events";
 import TabIcon from "@mui/icons-material/Tab";
@@ -148,8 +148,8 @@ export default function AddParticipantsBySpreadsheet() {
         } else {
           setActiveStep(1);
         }
-      } catch {
-        setUploadError("The file could not be read. Use an Excel or CSV file.");
+      } catch (err) {
+        setUploadError(getErrorMessage(err));
       } finally {
         setUploading(false);
       }

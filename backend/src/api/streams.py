@@ -17,12 +17,14 @@ manager = service.event_stream.event_stream_manager
 router = fastapi.APIRouter(prefix="/events/{event_id}", tags=["Streams"])
 
 
-@router.get("/streams", response_class=fastapi.sse.EventSourceResponse)
+@router.get(
+    "/streams",
+    response_class=fastapi.sse.EventSourceResponse,
+    dependencies=[fastapi.Depends(api.utils.check_event_exists)],
+)
 async def stream_events(
     event_id: uuid.UUID,
 ) -> AsyncIterator[fastapi.sse.ServerSentEvent]:
-    await asyncio.to_thread(api.utils.check_event_exists, event_id)
-
     q: asyncio.Queue = manager.subscribe(event_id)
     try:
         while True:

@@ -194,7 +194,7 @@ def map_rows(
     result: list[schema.rest.ParticipantCreate] = []
     for row in rows:
         title = (
-            _get(row, idx_by_field["title"]).strip()
+            (_get(row, idx_by_field["title"]).strip() or None)
             if "title" in idx_by_field
             else None
         )
