@@ -298,6 +298,18 @@ export default function CompanionScanner() {
   useEffect(() => {
     displayRef.current = display;
   }, [display]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const prevRoot = root.style.overflow;
+    const prevBody = document.body.style.overflow;
+    root.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = prevRoot;
+      document.body.style.overflow = prevBody;
+    };
+  }, []);
   const dismissResult = useCallback(() => {
     resultRef.current = null;
     setResult(null);
@@ -592,13 +604,15 @@ export default function CompanionScanner() {
   return (
     <Box
       sx={{
-        position: "relative",
-        height: "100dvh",
+        position: "fixed",
+        inset: 0,
         pb: "env(safe-area-inset-bottom, 0px)",
         display: "flex",
         flexDirection: "column",
         bgcolor: "#000",
         color: "#fff",
+        overflow: "hidden",
+        overscrollBehavior: "none",
       }}
     >
       <Box
@@ -654,7 +668,14 @@ export default function CompanionScanner() {
           }}
           styles={{
             container: { width: "100%", height: "100%", aspectRatio: "auto" },
-            video: { width: "100%", height: "100%", objectFit: "cover" },
+            video: {
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+            },
           }}
         />
 
