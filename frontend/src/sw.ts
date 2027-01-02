@@ -14,7 +14,7 @@ cleanupOutdatedCaches();
 
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL("index.html"), {
-    denylist: [/^\/api\//],
+    denylist: [/^\/api\//, /^\/docs(?:\/|$)/],
   }),
 );
 

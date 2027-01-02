@@ -1,7 +1,9 @@
 import contextlib
 import logging
 import os
+import pathlib
 
+import fastapi.responses
 import fastapi.staticfiles
 import uvicorn
 
@@ -49,10 +51,21 @@ app = fastapi.FastAPI(
     title="InQRess",
     version=app_version,
     lifespan=lifespan,
-    docs_url="/docs" if cfg.server.api_docs else None,
-    redoc_url="/redoc" if cfg.server.api_docs else None,
+    docs_url=None,
+    redoc_url=None,
     openapi_url="/openapi.json" if cfg.server.api_docs else None,
 )
+
+_SWAGGER_UI_DIR = pathlib.Path(__file__).resolve().parent / "assets" / "swagger-ui"
+
+if cfg.server.api_docs:
+    app.mount(
+        "/docs-assets", fastapi.staticfiles.StaticFiles(directory=_SWAGGER_UI_DIR)
+    )
+
+    @app.get("/docs", include_in_schema=False)
+    def swagger_ui() -> fastapi.responses.FileResponse:
+        return fastapi.responses.FileResponse(_SWAGGER_UI_DIR / "index.html")
 
 
 # Enforced CSP. 'wasm-unsafe-eval' lets the self-hosted scanner WASM compile
