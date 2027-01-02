@@ -29,3 +29,9 @@ class NameMatchMode(enum.StrEnum):
 class DataSourceTracking(enum.StrEnum):
     ROW = "row"
     MATCH = "match"
+
+
+class RingResult(enum.StrEnum):
+    STARTED = "started"
+    ACTIVE = "active"
+    QUIET = "quiet"

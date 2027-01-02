@@ -59,6 +59,14 @@ interface SseWalkInWaitingData {
   participantId: string;
 }
 
+interface SseRingForHelpData {
+  token: string;
+}
+
+interface SseRingForHelpEndedData {
+  cutSound: boolean;
+}
+
 interface SseDataSourceSyncData {
   sourceId: string;
   sourceName: string;
@@ -81,6 +89,8 @@ interface SseRawEvent {
     | SseAttendanceData
     | SseAttendanceClearedData
     | SseWalkInWaitingData
+    | SseRingForHelpData
+    | SseRingForHelpEndedData
     | SseDataSourceSyncData;
 }
 
@@ -97,6 +107,9 @@ export interface UseEventStreamReturn {
   walkInAdmit: { participantId: string } | null;
   dismissWalkInAdmit: () => void;
   openWalkInAdmit: (participantId: string) => void;
+  ringForHelp: boolean;
+  dismissRingForHelp: () => void;
+  openRingForHelp: () => void;
   dataSourceSync: DataSourceSyncState | null;
 }
 
@@ -139,6 +152,7 @@ export function useEventStream(
   const [walkInAdmit, setWalkInAdmit] = useState<{
     participantId: string;
   } | null>(null);
+  const [ringForHelp, setRingForHelp] = useState(false);
   const [dataSourceSync, setDataSourceSync] =
     useState<DataSourceSyncState | null>(null);
 
@@ -159,6 +173,14 @@ export function useEventStream(
 
   const openWalkInAdmit = useCallback((participantId: string) => {
     setWalkInAdmit({ participantId });
+  }, []);
+
+  const dismissRingForHelp = useCallback(() => {
+    setRingForHelp(false);
+  }, []);
+
+  const openRingForHelp = useCallback(() => {
+    setRingForHelp(true);
   }, []);
 
   const invalidateParticipants = () =>
@@ -366,6 +388,10 @@ export function useEventStream(
           }
         }
       }
+    } else if (ev.eventType === "RING_FOR_HELP") {
+      setRingForHelp(true);
+    } else if (ev.eventType === "RING_FOR_HELP_ENDED") {
+      setRingForHelp(false);
     } else if (ev.eventType === "WALK_IN_WAITING") {
       if (ev.type === "NOTIFICATION") {
         invalidateParticipants();
@@ -399,6 +425,9 @@ export function useEventStream(
     url: `${apiUrl}/api/events/${eventId}/streams`,
     enabled: Boolean(eventId) && isAuthenticated,
     onOpen: () => {
+      // A ring that ended while offline is not replayed; sticky frames that
+      // follow this open the dialog again if the ring is still up.
+      setRingForHelp(false);
       // Missed events during the drop left the list stale; refetch it.
       invalidateParticipants();
     },
@@ -424,6 +453,9 @@ export function useEventStream(
     walkInAdmit,
     dismissWalkInAdmit,
     openWalkInAdmit,
+    ringForHelp,
+    dismissRingForHelp,
+    openRingForHelp,
     dataSourceSync,
   };
 }

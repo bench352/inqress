@@ -14,6 +14,7 @@ import service.events
 import service.filenames
 import service.job_registry
 import service.participants
+import service.ring_for_help
 import service.sessions
 import service.ticket
 
@@ -83,6 +84,16 @@ def delete_event(event_id: uuid.UUID) -> schema.rest.EventResponse:
             status_code=fastapi.status.HTTP_404_NOT_FOUND, detail="Event not found"
         )
     return deleted_event
+
+
+@router.post(
+    "/{event_id}/ringForHelp/dismiss",
+    status_code=fastapi.status.HTTP_204_NO_CONTENT,
+)
+def dismiss_ring_for_help(event_id: uuid.UUID) -> fastapi.responses.Response:
+    api.utils.check_event_exists(event_id)
+    service.ring_for_help.dismiss(event_id)
+    return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{event_id}/attributes")

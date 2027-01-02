@@ -12,9 +12,15 @@ import failSound from "@/assets/soundEffects/kiosk_error.aac";
 import confirmSound from "@/assets/soundEffects/kiosk_confirmation_needed.aac";
 import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
 import sessionSwitchedSound from "@/assets/soundEffects/companion_session_switched.aac";
+import ringForHelpSound from "@/assets/soundEffects/CompanionRingForHelp.aac";
 import CoverScreen from "./kiosk/CoverScreen";
 import ScanNotice from "./kiosk/ScanNotice";
-import { playSound, useSounds } from "./sounds";
+import {
+  RingForHelpButton,
+  RingForHelpNotice,
+  RingForHelpScreen,
+} from "./kiosk/RingForHelp";
+import { playSound, stopSound, useSounds } from "./sounds";
 import KioskPhoneDialog from "./kiosk/KioskPhoneDialog";
 import KioskEmailDialog from "./kiosk/KioskEmailDialog";
 import AssistedConfirmationDialog from "./kiosk/AssistedConfirmationDialog";
@@ -50,7 +56,11 @@ const KIOSK_SOUNDS = [
   confirmSound,
   lowBatterySound,
   sessionSwitchedSound,
+  ringForHelpSound,
 ];
+const RING_SCREEN_MS = 30_000;
+const RING_QUIET_MS = 15_000;
+const RING_START_TIMEOUT_MS = 10_000;
 // Weights must match the @font-face rules imported by the app, or the face is
 // not loaded.
 const KIOSK_FONTS = [
@@ -84,6 +94,13 @@ export default function CompanionKiosk() {
     name: string;
   } | null>(null);
   const [sessionAlertOpen, setSessionAlertOpen] = useState(false);
+  const [ringForHelpOpen, setRingForHelpOpen] = useState(false);
+  const [ringForHelpPending, setRingForHelpPending] = useState(false);
+  const [ringForHelpCancelling, setRingForHelpCancelling] = useState(false);
+  const [ringNotice, setRingNotice] = useState<{
+    seq: number;
+    kind: "quiet" | "failed";
+  } | null>(null);
   const handleUnpaired = useCallback(() => {
     setUnpaired(true);
   }, []);
@@ -144,6 +161,179 @@ export default function CompanionKiosk() {
   const heldAttendanceRef = useRef<CheckinResponse[]>([]);
   const scanSeqRef = useRef(0);
   const noticeSeqRef = useRef(0);
+  const ringForHelpOpenRef = useRef(false);
+  const ringForHelpStartingRef = useRef(false);
+  const ringForHelpTimerRef = useRef<number | null>(null);
+  const ringForHelpQuietUntilRef = useRef(0);
+  // Set only when this kiosk started the ring; null means another device owns it.
+  const ringForHelpTokenRef = useRef<string | null>(null);
+
+  const dismissRingNotice = useCallback(() => {
+    setRingNotice(null);
+  }, []);
+
+  const showRingNotice = useCallback((kind: "quiet" | "failed") => {
+    setRingNotice((n) => ({ seq: n === null ? 1 : n.seq + 1, kind }));
+  }, []);
+
+  const notifyRingForHelpEnded = useCallback(
+    (token: string, cutSound: boolean) => {
+      void api
+        .post(`/api/events/${eventId}/companion/ringForHelp/end`, {
+          cutSound,
+          token,
+        })
+        .catch((e: unknown) => {
+          console.warn("Ring for help end failed", e);
+        });
+    },
+    [api, eventId],
+  );
+
+  const closeRingForHelp = useCallback(() => {
+    if (ringForHelpTimerRef.current !== null) {
+      window.clearTimeout(ringForHelpTimerRef.current);
+      ringForHelpTimerRef.current = null;
+    }
+    ringForHelpOpenRef.current = false;
+    ringForHelpTokenRef.current = null;
+    setRingForHelpOpen(false);
+    setRingForHelpPending(false);
+    setRingForHelpCancelling(false);
+  }, []);
+
+  const clearRingForHelp = useCallback(
+    (cutSound: boolean) => {
+      closeRingForHelp();
+      if (cutSound) stopSound(ringForHelpSound);
+    },
+    [closeRingForHelp],
+  );
+
+  const hideRingForHelp = useCallback(
+    (cutSound: boolean) => {
+      clearRingForHelp(cutSound);
+      ringForHelpQuietUntilRef.current = Date.now() + RING_QUIET_MS;
+    },
+    [clearRingForHelp],
+  );
+
+  const showRingForHelp = useCallback(
+    (token: string | null) => {
+      ringForHelpTokenRef.current = token;
+      ringForHelpOpenRef.current = true;
+      setRingForHelpOpen(true);
+      setRingForHelpPending(false);
+      setRingForHelpCancelling(false);
+      playSound(ringForHelpSound);
+      if (ringForHelpTimerRef.current !== null) {
+        window.clearTimeout(ringForHelpTimerRef.current);
+      }
+      ringForHelpTimerRef.current = window.setTimeout(() => {
+        ringForHelpTimerRef.current = null;
+        const owner = ringForHelpTokenRef.current;
+        if (owner === null) {
+          clearRingForHelp(false);
+          return;
+        }
+        hideRingForHelp(false);
+        notifyRingForHelpEnded(owner, false);
+      }, RING_SCREEN_MS);
+    },
+    [clearRingForHelp, hideRingForHelp, notifyRingForHelpEnded],
+  );
+
+  const startRingForHelp = useCallback(() => {
+    if (ringForHelpOpenRef.current || ringForHelpStartingRef.current) return;
+    if (Date.now() < ringForHelpQuietUntilRef.current) {
+      showRingNotice("quiet");
+      return;
+    }
+    ringForHelpStartingRef.current = true;
+    ringForHelpOpenRef.current = true;
+    setRingForHelpOpen(true);
+    setRingForHelpPending(true);
+    let timeoutId: number | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timeoutId = window.setTimeout(
+        () => reject(new Error("Ring for help request timed out")),
+        RING_START_TIMEOUT_MS,
+      );
+    });
+    void Promise.race([
+      api.post<{
+        result: "started" | "active" | "quiet";
+        token?: string | null;
+      }>(`/api/events/${eventId}/companion/ringForHelp`),
+      timeout,
+    ])
+      .then((res) => {
+        if (!ringForHelpOpenRef.current) return;
+        if (res.result === "quiet") {
+          closeRingForHelp();
+          showRingNotice("quiet");
+        } else {
+          showRingForHelp(
+            res.result === "started" ? (res.token ?? null) : null,
+          );
+        }
+      })
+      .catch((e: unknown) => {
+        console.warn("Ring for help request failed", e);
+        if (!ringForHelpOpenRef.current) return;
+        closeRingForHelp();
+        showRingNotice("failed");
+      })
+      .finally(() => {
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        ringForHelpStartingRef.current = false;
+      });
+  }, [api, closeRingForHelp, eventId, showRingForHelp, showRingNotice]);
+
+  const cancelRingForHelp = useCallback(() => {
+    if (ringForHelpTimerRef.current !== null) {
+      window.clearTimeout(ringForHelpTimerRef.current);
+      ringForHelpTimerRef.current = null;
+    }
+    const token = ringForHelpTokenRef.current;
+    if (token === null) {
+      // Another device owns this ring; this kiosk cannot end it.
+      clearRingForHelp(true);
+      return;
+    }
+    setRingForHelpCancelling(true);
+    void api
+      .post(`/api/events/${eventId}/companion/ringForHelp/end`, {
+        cutSound: true,
+        token,
+      })
+      .then(() => {
+        hideRingForHelp(true);
+      })
+      .catch((e: unknown) => {
+        console.warn("Ring for help cancel failed", e);
+        if (!ringForHelpOpenRef.current) return;
+        setRingForHelpCancelling(false);
+      });
+  }, [api, clearRingForHelp, eventId, hideRingForHelp]);
+
+  const handleRingForHelpDropped = useCallback(() => {
+    hideRingForHelp(true);
+  }, [hideRingForHelp]);
+
+  useEffect(() => {
+    if (!unpaired || !ringForHelpOpenRef.current) return;
+    hideRingForHelp(true);
+  }, [unpaired, hideRingForHelp]);
+
+  useEffect(
+    () => () => {
+      if (ringForHelpTimerRef.current !== null) {
+        window.clearTimeout(ringForHelpTimerRef.current);
+      }
+    },
+    [],
+  );
 
   const closeDialog = useCallback(() => {
     setDialog(null);
@@ -300,6 +490,7 @@ export default function CompanionKiosk() {
     clearWaitingGuest,
     onSessionChanged: handleSessionChanged,
     closeSessionAlert,
+    onRingForHelpDropped: handleRingForHelpDropped,
     refs: {
       dialogRef,
       displayRef,
@@ -471,6 +662,23 @@ export default function CompanionKiosk() {
   return (
     <ThemeProvider theme={kioskTheme}>
       {renderScreen()}
+      {!unpaired && boothReady && (
+        <RingForHelpButton onClick={startRingForHelp} />
+      )}
+      {ringForHelpOpen && (
+        <RingForHelpScreen
+          pending={ringForHelpPending}
+          cancelPending={ringForHelpCancelling}
+          onCancel={cancelRingForHelp}
+        />
+      )}
+      {ringNotice !== null && (
+        <RingForHelpNotice
+          key={ringNotice.seq}
+          kind={ringNotice.kind}
+          onDismiss={dismissRingNotice}
+        />
+      )}
       {/* Above every screen, because the screens it sits over unmount. */}
       {battery && (
         <LowBatteryAlert open={batteryOpen} onClose={battery.dismiss} />

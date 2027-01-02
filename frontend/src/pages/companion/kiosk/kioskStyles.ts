@@ -199,10 +199,18 @@ const KIOSK_BUTTON_BASE = {
   "&:active": { boxShadow: KIOSK_SHADOW },
   "&.Mui-focusVisible": { boxShadow: KIOSK_SHADOW },
   "&.Mui-disabled": { boxShadow: "none" },
-  // MUI animates background-color for up to ~250ms while loading, delaying the disabled grey.
+  // MUI animates background-color while loading, delaying the loading paint.
   transition: "none",
-  ["&.MuiButton-loading"]: { backgroundColor: "action.disabledBackground" },
-  ["& .MuiButton-loadingIndicator"]: { color: "action.disabled" },
+  // A loading button is busy, not disabled: the outlined pill keeps its white
+  // fill, edge and hard shadow, and the indicator draws in ink.
+  [`&.${buttonClasses.loading}.${buttonClasses.outlined}`]: {
+    backgroundColor: "transparent",
+    border: `2px solid ${KIOSK_EDGE}`,
+    boxShadow: KIOSK_SHADOW,
+  },
+  [`&.${buttonClasses.loading} .${buttonClasses.loadingIndicator}`]: {
+    color: KIOSK_EDGE,
+  },
 } as const;
 
 /** The app theme plus the booth's type roles and button shape. Guest kiosk and preview both use it. */

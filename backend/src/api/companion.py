@@ -5,6 +5,7 @@ import uuid
 from collections.abc import AsyncIterator
 
 import fastapi
+import fastapi.responses
 import fastapi.sse
 from sqlalchemy import select
 
@@ -18,6 +19,7 @@ import service.companion_stream
 import service.db
 import service.errors
 import service.events
+import service.ring_for_help
 import service.sessions
 import service.uploads
 import service.walk_in
@@ -264,6 +266,32 @@ def cancel_walk_in_wait_companion(
     _auth: None = fastapi.Depends(_companion_dep),
 ) -> fastapi.responses.Response:
     service.walk_in.cancel_wait(event_id, payload.participant_id)
+    return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/events/{event_id}/companion/ringForHelp")
+def ring_for_help_companion(
+    event_id: uuid.UUID,
+    _auth: None = fastapi.Depends(_companion_dep),
+) -> schema.rest.RingForHelpResponse:
+    try:
+        return service.ring_for_help.start(event_id)
+    except service.errors.DomainError as exc:
+        raise api.utils.http_error(exc)
+
+
+@router.post(
+    "/events/{event_id}/companion/ringForHelp/end",
+    status_code=fastapi.status.HTTP_204_NO_CONTENT,
+)
+def end_ring_for_help_companion(
+    event_id: uuid.UUID,
+    payload: schema.rest.RingForHelpEndRequest,
+    _auth: None = fastapi.Depends(_companion_dep),
+) -> fastapi.responses.Response:
+    service.ring_for_help.end(
+        event_id, cut_sound=payload.cut_sound, token=payload.token
+    )
     return fastapi.responses.Response(status_code=fastapi.status.HTTP_204_NO_CONTENT)
 
 
