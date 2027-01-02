@@ -258,6 +258,12 @@ class DataSource(Base):
     last_summary: Mapped[dict[str, object] | None] = mapped_column(
         sqlalchemy.JSON, nullable=True
     )
+    push_error_notified: Mapped[bool] = mapped_column(
+        sqlalchemy.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sqlalchemy.false(),
+    )
 
     rows: Mapped[list["DataSourceRow"]] = relationship(
         back_populates="data_source", cascade="all, delete-orphan"
@@ -371,3 +377,18 @@ class AdminSession(Base):
         sqlalchemy.DateTime(timezone=True), nullable=False
     )
     password_tag: Mapped[str] = mapped_column(sqlalchemy.String(64), nullable=False)
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscription"
+
+    endpoint: Mapped[str] = mapped_column(sqlalchemy.String, primary_key=True)
+    p256dh: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
+    auth: Mapped[str] = mapped_column(sqlalchemy.String, nullable=False)
+    user_agent: Mapped[str | None] = mapped_column(sqlalchemy.String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        sqlalchemy.DateTime(timezone=True), nullable=False
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        sqlalchemy.DateTime(timezone=True), nullable=False
+    )

@@ -19,6 +19,8 @@ dependencies = [
     "pypdfium2>=5.0.0",
     "markdown-it-py>=4.2.0",
     "httpx>=0.28.1",
+    "pywebpush>=2.5",
+    "cryptography>=50.0.2",
 ]
 
 [dependency-groups]

@@ -3,6 +3,7 @@ import fastapi
 import config
 import schema.rest
 import service.email
+import service.push
 
 router = fastapi.APIRouter(prefix="/info", tags=["Info"])
 
@@ -22,4 +23,5 @@ def get_info(request: fastapi.Request) -> schema.rest.InfoResponse:
         email_configured=bool(cfg.email_smtp.host),
         app_version=request.app.version,
         max_upload_mb=cfg.app.max_upload_mb,
+        push_public_key=service.push.public_key(),
     )

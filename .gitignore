@@ -171,6 +171,7 @@ cython_debug/
 
 # InQRess server config
 backend/data/config.yaml
+backend/data/vapid_private.pem
 .cortexkit/magic-context/
 
 # Local dev data directory and local config (template is local_dev/config.yaml.example)
