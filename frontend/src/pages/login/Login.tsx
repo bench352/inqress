@@ -12,13 +12,17 @@ import {
 } from "@mui/material";
 import { useSnackbar } from "notistack";
 import { brandFontFamily } from "@/brandFont.ts";
+import { getErrorMessage } from "@/api/client";
 import { isSafeRedirectPath } from "@/providers/redirectToLogin.ts";
 import { useAuth } from "@/providers/useAuth.ts";
 import InstallPrompt from "@/components/InstallPrompt";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import { themeColor } from "@/themeColor";
 import PhonelinkIcon from "@mui/icons-material/Phonelink";
+import { router } from "@/router";
 export default function Login() {
+  useDocumentTitle("Sign in");
   useThemeColor(themeColor.light);
   const { login, isAuthenticated, logout } = useAuth();
   const { enqueueSnackbar } = useSnackbar();
@@ -44,18 +48,11 @@ export default function Login() {
       const redirect = params.get("redirect");
       const safeRedirect =
         redirect && isSafeRedirectPath(redirect) ? redirect : "/admin";
-      window.location.assign(safeRedirect);
+      // Stay loading until the route commits: the admin shell paints in place
+      // of the form, so the signed-in card never flashes mid-login.
+      router.history.replace(safeRedirect);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "";
-      if (
-        message.startsWith("Too many login attempts") ||
-        message.startsWith("Session cookie was not stored")
-      ) {
-        setError(message);
-      } else {
-        setError("Invalid username or password");
-      }
-    } finally {
+      setError(getErrorMessage(err));
       setLoading(false);
     }
   };
@@ -109,7 +106,7 @@ export default function Login() {
             >
               InQRess
             </Typography>
-            {isAuthenticated ? (
+            {isAuthenticated && !loading ? (
               <>
                 <Typography
                   variant="h6"
@@ -122,7 +119,7 @@ export default function Login() {
                   variant="contained"
                   size="large"
                   fullWidth
-                  onClick={() => window.location.assign("/admin")}
+                  onClick={() => router.history.replace("/admin")}
                 >
                   Login as admin
                 </Button>
@@ -159,6 +156,7 @@ export default function Login() {
                     onChange={(e) => setUsername(e.target.value)}
                     fullWidth
                     autoFocus
+                    autoComplete="username"
                     required
                     error={usernameError}
                     helperText={
@@ -172,6 +170,7 @@ export default function Login() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     fullWidth
+                    autoComplete="current-password"
                     required
                     error={passwordError}
                     helperText={

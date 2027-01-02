@@ -24,11 +24,13 @@ import { useAppInfo } from "@/providers/useAppInfo";
 import { isInstalled, isIos } from "@/installEvent";
 import { applicationServerKey } from "@/pushKey";
 import SectionHeading from "@/components/SectionHeading";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import CallToActionOutlinedIcon from "@mui/icons-material/CallToActionOutlined";
 import LicenseDialog from "./components/LicenseDialog";
 import { useSnackbar } from "notistack";
 
 export default function Settings() {
+  useDocumentTitle("Settings");
   const {
     orgName,
     fromHeader,

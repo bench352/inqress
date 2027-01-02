@@ -4,7 +4,7 @@ import {
   createRouter,
   lazyRouteComponent,
 } from "@tanstack/react-router";
-import { RoutePending } from "./components/boot";
+import { ContentPending, RoutePending } from "./components/boot";
 import FullPage from "./layouts/FullPage";
 import { validateEventSearch } from "./pages/eventDetail/types";
 
@@ -71,16 +71,19 @@ const GuestAttributes = lazyRouteComponent(
 
 const rootRoute = createRootRoute();
 
+// The shell itself is not mounted yet, so its chunk wait holds the boot screen.
 const fullPageLayout = createRoute({
   getParentRoute: () => rootRoute,
   id: "full-page",
   component: FullPage,
+  pendingComponent: RoutePending,
 });
 
 const appShellLayout = createRoute({
   getParentRoute: () => rootRoute,
   id: "app-shell",
   component: AppShell,
+  pendingComponent: RoutePending,
 });
 
 const loginRoute = createRoute({
@@ -266,7 +269,10 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
   routeTree,
-  defaultPendingComponent: RoutePending,
+  defaultPendingComponent: ContentPending,
+  defaultPendingMs: 1000,
+  defaultPendingMinMs: 500,
+  defaultPreload: "intent",
 });
 
 declare module "@tanstack/react-router" {

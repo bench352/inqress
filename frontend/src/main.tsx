@@ -15,8 +15,26 @@ import SessionAuthProvider from "./providers/SessionAuthProvider";
 import SystemClockProvider from "./providers/SystemClockProvider";
 import BootHost from "./components/boot";
 import SnackbarAlert from "./components/SnackbarAlert";
-import UpdatePrompt, { showUpdatePrompt } from "./components/UpdatePrompt";
+import UpdatePrompt, {
+  dismissUpdating,
+  showUpdatePrompt,
+  showUpdating,
+} from "./components/UpdatePrompt";
+import { applyUpdateWhenIdle } from "./utils/updateGate";
 import { router } from "./router";
+
+const COMPANION_DEVICE_PATH = /^\/companion\/events\/[^/]+\/(kiosk|scanner)$/;
+const UPDATE_CHECK_MS = 15 * 60_000;
+const PRELOAD_RELOAD_KEY = "inqress-preload-reload";
+const PRELOAD_RELOAD_WINDOW_MS = 10_000;
+
+// A missing chunk after a deploy: reload once, not in a loop while it stays missing.
+window.addEventListener("vite:preloadError", () => {
+  const last = Number(sessionStorage.getItem(PRELOAD_RELOAD_KEY) ?? 0);
+  if (Date.now() - last <= PRELOAD_RELOAD_WINDOW_MS) return;
+  sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(Date.now()));
+  window.location.reload();
+});
 
 const theme = createTheme({
   cssVariables: true,
@@ -59,15 +77,35 @@ function watchForUpdates(
 function registerAppWorker() {
   if (window.location.pathname.startsWith("/walk-in/")) return;
   let swRegistration: ServiceWorkerRegistration | undefined;
+  // Checked at decision time, not registration: SPA navigation changes the
+  // page without re-registering, and a pending idle update may fire later.
+  const onCompanionDevice = () =>
+    COMPANION_DEVICE_PATH.test(window.location.pathname);
   const updateSW = registerSW({
     onNeedRefresh() {
-      showUpdatePrompt(updateSW);
+      if (onCompanionDevice()) {
+        showUpdating();
+        applyUpdateWhenIdle(() => {
+          if (onCompanionDevice()) {
+            void updateSW(true);
+          } else {
+            dismissUpdating();
+            showUpdatePrompt(updateSW);
+          }
+        });
+      } else {
+        showUpdatePrompt(updateSW);
+      }
     },
     onRegisteredSW(_swScriptUrl, registration) {
       swRegistration = registration;
     },
   });
   watchForUpdates(() => swRegistration);
+  // A kiosk display is never hidden, so the visibility check may never run.
+  window.setInterval(() => {
+    if (onCompanionDevice()) void swRegistration?.update();
+  }, UPDATE_CHECK_MS);
 }
 
 createRoot(document.getElementById("root")!).render(

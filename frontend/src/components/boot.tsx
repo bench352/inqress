@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from "react";
+import { Skeleton, Stack } from "@mui/material";
 import BootScreen from "./BootScreen";
 import { useBootHold, useBootState } from "./bootHold";
 
@@ -22,4 +23,28 @@ export default function BootHost({ children }: PropsWithChildren) {
 export function RoutePending() {
   useBootHold(true);
   return null;
+}
+
+// Child-route chunk loading inside a mounted shell: the shell stays put and
+// only the outlet area shows a placeholder. No boot hold, no overlay.
+export function ContentPending() {
+  return (
+    <Stack
+      spacing={2}
+      role="status"
+      aria-label="Loading"
+      aria-busy="true"
+      sx={{ width: "100%" }}
+    >
+      <Skeleton variant="rounded" height={40} width="45%" />
+      <Skeleton variant="rounded" height={56} />
+      <Stack spacing={1}>
+        <Skeleton variant="text" sx={{ fontSize: "1rem" }} />
+        <Skeleton variant="text" sx={{ fontSize: "1rem" }} />
+        <Skeleton variant="text" sx={{ fontSize: "1rem" }} width="60%" />
+      </Stack>
+      <Skeleton variant="rounded" height={160} />
+      <Skeleton variant="rounded" height={160} />
+    </Stack>
+  );
 }

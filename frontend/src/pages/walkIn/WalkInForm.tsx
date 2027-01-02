@@ -3,15 +3,15 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
   MenuItem,
+  Skeleton,
+  Stack,
   TextField,
-  Typography,
 } from "@mui/material";
-import DoorSlidingOutlinedIcon from "@mui/icons-material/DoorSlidingOutlined";
-import RefreshIcon from "@mui/icons-material/Refresh";
 import { useParams } from "@tanstack/react-router";
 import { ApiError, useCompanionApi } from "@/api";
+import ErrorState from "@/components/ErrorState";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import WalkInCode from "./WalkInCode";
 import {
   readWalkInCode,
@@ -34,11 +34,48 @@ function errorText(err: unknown, fallback: string): string {
   return fallback;
 }
 
+function WalkInFormSkeleton() {
+  return (
+    <WalkInPage>
+      <Stack
+        spacing={0}
+        role="status"
+        aria-label="Loading the form"
+        aria-busy="true"
+      >
+        <Skeleton
+          variant="text"
+          sx={{ fontSize: "1.5rem", mx: "auto", width: "60%" }}
+        />
+        <Skeleton
+          variant="text"
+          sx={{ fontSize: "0.875rem", mx: "auto", width: "50%" }}
+        />
+        <Skeleton
+          variant="text"
+          sx={{ fontSize: "0.875rem", mx: "auto", width: "40%", mb: 2 }}
+        />
+        <Skeleton
+          variant="text"
+          sx={{ fontSize: "1rem", width: "60%", mb: 1 }}
+        />
+        {[0, 1, 2, 3].map((field) => (
+          <Skeleton key={field} variant="rounded" height={56} sx={{ mb: 2 }} />
+        ))}
+        <Skeleton variant="rounded" height={44} />
+      </Stack>
+    </WalkInPage>
+  );
+}
+
 export default function WalkInForm() {
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const api = useCompanionApi();
   const [form, setForm] = useState<WalkInFormData | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{
+    error: unknown;
+    message: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saved, setSaved] = useState<WalkInCodeData | null>(() =>
@@ -54,6 +91,7 @@ export default function WalkInForm() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useDocumentTitle(form?.eventName ?? "Walk-in");
 
   useEffect(() => {
     let cancelled = false;
@@ -64,9 +102,13 @@ export default function WalkInForm() {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setLoadError(
-            errorText(err, "Could not load this form. Refresh to try again."),
-          );
+          setLoadError({
+            error: err,
+            message: errorText(
+              err,
+              "Could not load this form. Refresh to try again.",
+            ),
+          });
         }
       })
       .finally(() => {
@@ -117,34 +159,38 @@ export default function WalkInForm() {
     try {
       setForm(await api.get<WalkInFormData>(`/api/walkIn/${eventId}`));
     } catch (err: unknown) {
-      setLoadError(
-        errorText(err, "Could not load this form. Refresh to try again."),
-      );
+      setLoadError({
+        error: err,
+        message: errorText(
+          err,
+          "Could not load this form. Refresh to try again.",
+        ),
+      });
     } finally {
       setRefreshing(false);
     }
   };
+
+  const loadErrorValue =
+    loadError?.error instanceof Error
+      ? loadError.error
+      : new Error(
+          loadError?.message ??
+            "Could not load this form. Refresh to try again.",
+        );
 
   if (saved) {
     return <WalkInCode saved={saved} />;
   }
 
   if (loading) {
-    return (
-      <WalkInPage>
-        <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-          <CircularProgress aria-label="Loading the form" />
-        </Box>
-      </WalkInPage>
-    );
+    return <WalkInFormSkeleton />;
   }
 
   if (loadError || !form) {
     return (
       <WalkInPage>
-        <Alert severity="error">
-          {loadError ?? "Could not load this form. Refresh to try again."}
-        </Alert>
+        <ErrorState error={loadErrorValue} onRetry={() => void refreshForm()} />
       </WalkInPage>
     );
   }
@@ -250,21 +296,10 @@ export default function WalkInForm() {
           </Box>
         </WalkInStepper>
       ) : (
-        <Box sx={{ py: 1, textAlign: "center" }}>
-          <DoorSlidingOutlinedIcon sx={{ fontSize: 80 }} />
-          <Typography color="text.secondary" sx={{ mt: 2 }}>
-            Sign-up is currently closed.
-          </Typography>
-          <Button
-            variant="text"
-            startIcon={<RefreshIcon />}
-            loading={refreshing}
-            onClick={() => void refreshForm()}
-            sx={{ mt: 1, minHeight: 44 }}
-          >
-            Refresh
-          </Button>
-        </Box>
+        <ErrorState
+          error={new Error("Sign-up is currently closed.")}
+          onRetry={() => void refreshForm()}
+        />
       )}
     </WalkInPage>
   );

@@ -1,16 +1,24 @@
 import type { ReactNode } from "react";
-import { IconButton, Stack, Typography } from "@mui/material";
+import { IconButton, Skeleton, Stack, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 
 interface Props {
   title: string;
   subtitle?: string;
+  /** Show a skeleton in the subtitle slot while its value loads. */
+  subtitleLoading?: boolean;
   onBack: () => void;
   action?: ReactNode;
 }
 
 /** Page heading with a back button, used by every page below the event. */
-export default function PageHeader({ title, subtitle, onBack, action }: Props) {
+export default function PageHeader({
+  title,
+  subtitle,
+  subtitleLoading,
+  onBack,
+  action,
+}: Props) {
   return (
     <Stack
       direction={{ xs: "column", sm: "row" }}
@@ -34,11 +42,16 @@ export default function PageHeader({ title, subtitle, onBack, action }: Props) {
           <Typography variant="h6" component="h1" noWrap>
             {title}
           </Typography>
-          {subtitle && (
+          {subtitle ? (
             <Typography variant="subtitle2" color="textSecondary" noWrap>
               {subtitle}
             </Typography>
-          )}
+          ) : subtitleLoading ? (
+            <Skeleton
+              variant="text"
+              sx={{ fontSize: "0.875rem", width: 160 }}
+            />
+          ) : null}
         </Stack>
       </Stack>
       {action}

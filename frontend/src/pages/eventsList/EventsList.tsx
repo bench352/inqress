@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import {
-  Alert,
   Box,
   Card,
   CardActionArea,
@@ -9,7 +8,7 @@ import {
   Grid,
   IconButton,
   InputAdornment,
-  LinearProgress,
+  Skeleton,
   Stack,
   TextField,
   Typography,
@@ -23,10 +22,12 @@ import dayjs from "dayjs";
 import { useEvents } from "./useEvents";
 import AddEventDialog from "./components/AddEventDialog";
 import EmptyState from "@/components/EmptyState";
+import ErrorState from "@/components/ErrorState";
 import SectionHeading from "@/components/SectionHeading";
 
 import { useAppInfo } from "@/providers/useAppInfo.ts";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 function formatSpan(dates: string[]): string {
   const days = [...new Set(dates)].sort();
@@ -41,7 +42,16 @@ function formatSpan(dates: string[]): string {
 }
 
 export default function EventsList() {
-  const { events, isLoading, createEvent, isCreating, isError } = useEvents();
+  useDocumentTitle("Events");
+  const {
+    events,
+    isLoading,
+    createEvent,
+    isCreating,
+    isError,
+    error,
+    refetch,
+  } = useEvents();
   const { orgName } = useAppInfo();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -123,9 +133,45 @@ export default function EventsList() {
           />
         </Stack>
 
-        {isError && <Alert severity="error">Cannot load events</Alert>}
+        {isError && (
+          <ErrorState
+            error={error ?? new Error("Cannot load events")}
+            onRetry={() => void refetch()}
+          />
+        )}
 
-        {isLoading && <LinearProgress aria-label="Loading events" />}
+        {isLoading && (
+          <Grid
+            container
+            spacing={2}
+            role="status"
+            aria-label="Loading events"
+            aria-busy="true"
+          >
+            {Array.from({ length: 4 }, (_, index) => (
+              <Grid key={index} size={{ xs: 12, sm: 6 }}>
+                <Card variant="outlined" sx={{ height: "100%" }}>
+                  <CardContent>
+                    <Skeleton
+                      variant="text"
+                      sx={{ fontSize: "1.25rem" }}
+                      width="70%"
+                    />
+                    <Skeleton
+                      variant="text"
+                      sx={{ fontSize: "1rem", mb: 0.25 }}
+                    />
+                    <Skeleton
+                      variant="text"
+                      sx={{ fontSize: "1rem" }}
+                      width="60%"
+                    />
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        )}
 
         {!isLoading && !isError && events.length === 0 && (
           <EmptyState icon={<EventIcon />}>

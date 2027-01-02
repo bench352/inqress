@@ -58,7 +58,13 @@ function AdminProviders({ children }: PropsWithChildren) {
   );
 }
 
-function DrawerContent({ clearAppBar = false }: { clearAppBar?: boolean }) {
+function DrawerContent({
+  clearAppBar = false,
+  onNavigated,
+}: {
+  clearAppBar?: boolean;
+  onNavigated?: () => void;
+}) {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const { enqueueSnackbar } = useSnackbar();
@@ -82,7 +88,10 @@ function DrawerContent({ clearAppBar = false }: { clearAppBar?: boolean }) {
           selected={
             pathname === "/admin" || pathname.startsWith("/admin/events")
           }
-          onClick={() => navigate({ to: "/admin" })}
+          onClick={() => {
+            navigate({ to: "/admin" });
+            onNavigated?.();
+          }}
         >
           <ListItemIcon>
             <EventIcon />
@@ -95,7 +104,10 @@ function DrawerContent({ clearAppBar = false }: { clearAppBar?: boolean }) {
       <List>
         <ListItemButton
           selected={pathname.startsWith("/admin/settings")}
-          onClick={() => navigate({ to: "/admin/settings" })}
+          onClick={() => {
+            navigate({ to: "/admin/settings" });
+            onNavigated?.();
+          }}
         >
           <ListItemIcon>
             <SettingsIcon />
@@ -237,7 +249,10 @@ export default function AppShell() {
                 },
               }}
             >
-              <DrawerContent clearAppBar />
+              <DrawerContent
+                clearAppBar
+                onNavigated={() => setMobileOpen(false)}
+              />
             </Drawer>
             <Box
               component="main"

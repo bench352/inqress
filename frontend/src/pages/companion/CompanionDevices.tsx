@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Alert,
   AppBar,
@@ -15,6 +15,7 @@ import {
   DialogContentText,
   DialogTitle,
   IconButton,
+  Skeleton,
   Stack,
   Toolbar,
   Tooltip,
@@ -37,13 +38,15 @@ import EmptyState from "@/components/EmptyState";
 import InstallPrompt from "@/components/InstallPrompt";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import { themeColor } from "@/themeColor";
-import CameraSettingsDialog from "./CameraSettingsDialog";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import {
   clearPairing,
   companionModeTo,
   readPairing,
   type StoredPairing,
 } from "./pairing";
+
+const CameraSettingsDialog = lazy(() => import("./CameraSettingsDialog"));
 
 interface CompanionSession {
   eventId: string;
@@ -57,6 +60,7 @@ function modeLabel(mode: StoredPairing["mode"]): string {
 
 export default function CompanionDevices() {
   useThemeColor(themeColor.admin);
+  useDocumentTitle("Companion Device");
   const { isAuthenticated, logout } = useAuth();
   const { enqueueSnackbar } = useSnackbar();
   const navigate = useNavigate();
@@ -199,7 +203,28 @@ export default function CompanionDevices() {
       )}
 
       <Container maxWidth="sm" sx={{ py: 3 }}>
-        {/* While the local session check is in flight, render just the shell. */}
+        {!loaded && (
+          <Card variant="outlined" aria-busy="true">
+            <CardContent sx={{ p: 2 }}>
+              <Stack
+                spacing={2}
+                sx={{ alignItems: "center", textAlign: "center" }}
+              >
+                <Skeleton variant="circular" width={56} height={56} />
+                <Stack spacing={0.5} sx={{ alignItems: "center" }}>
+                  <Skeleton variant="text" width={140} sx={{ fontSize: 24 }} />
+                  <Skeleton variant="rounded" width={60} height={24} />
+                </Stack>
+                <Stack spacing={1.5} sx={{ width: "100%", pt: 1 }}>
+                  <Skeleton variant="rounded" height={48} />
+                  <Skeleton variant="rounded" height={48} />
+                  <Skeleton variant="rounded" height={48} />
+                </Stack>
+              </Stack>
+            </CardContent>
+          </Card>
+        )}
+
         {pairing && session && (
           <Card variant="outlined">
             <CardContent sx={{ p: 2 }}>
@@ -297,10 +322,12 @@ export default function CompanionDevices() {
         </DialogActions>
       </Dialog>
 
-      <CameraSettingsDialog
-        open={cameraDialogOpen}
-        onClose={() => setCameraDialogOpen(false)}
-      />
+      <Suspense fallback={null}>
+        <CameraSettingsDialog
+          open={cameraDialogOpen}
+          onClose={() => setCameraDialogOpen(false)}
+        />
+      </Suspense>
     </Box>
   );
 }

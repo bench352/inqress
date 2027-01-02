@@ -19,16 +19,16 @@ interface AppInfo {
 
 export default function AppInfoProvider({ children }: PropsWithChildren) {
   const { isAuthenticated } = useAuth();
-  // AppShell only mounts this provider for a signed-in admin. The shell is
-  // unusable without this, so a network failure keeps the boot screen up. Any
-  // HTTP answer is final: open with what we have.
+  // AppShell only mounts this provider for a signed-in admin. Any HTTP answer
+  // is final: open with what we have. Offline, the defaults below let the
+  // cached shell render while the hook keeps retrying in the background.
   const info = useRetryingFetch<AppInfo>(isAuthenticated, "/api/info", {
     onApiError: (error) => {
       if (error.status === 401) redirectToLogin();
       return "stop";
     },
   });
-  const loading = isAuthenticated && info.loading;
+  const loading = isAuthenticated && info.loading && !info.networkError;
 
   useBootHold(loading, "Loading app settings...");
 

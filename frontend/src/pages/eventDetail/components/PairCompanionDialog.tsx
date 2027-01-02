@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  Skeleton,
   Stack,
   ToggleButton,
   useMediaQuery,
@@ -219,22 +220,22 @@ export default function PairCompanionDialog({
                 </Stack>
               </Card>
             ))}
-            {companionToken && (
-              <Box
-                sx={
-                  compact
-                    ? {
-                        flex: "1 1 0",
-                        // Keep a small square when the hints force scrolling.
-                        minHeight: 120,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        containerType: "size",
-                      }
-                    : undefined
-                }
-              >
+            <Box
+              sx={
+                compact
+                  ? {
+                      flex: "1 1 0",
+                      // Keep a small square when the hints force scrolling.
+                      minHeight: 120,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      containerType: "size",
+                    }
+                  : undefined
+              }
+            >
+              {companionToken ? (
                 <QRCodeSVG
                   value={pairLink(
                     window.location.origin,
@@ -263,8 +264,27 @@ export default function PairCompanionDialog({
                         }
                   }
                 />
-              </Box>
-            )}
+              ) : (
+                <Skeleton
+                  variant="rectangular"
+                  sx={
+                    compact
+                      ? {
+                          width: "min(100cqw, 100cqh)",
+                          height: "min(100cqw, 100cqh)",
+                        }
+                      : {
+                          width: "100%",
+                          height: "auto",
+                          aspectRatio: "1 / 1",
+                          mx: "auto",
+                          maxWidth:
+                            "min(100%, max(220px, calc(100dvh - 580px)))",
+                        }
+                  }
+                />
+              )}
+            </Box>
           </Stack>
           <Button
             fullWidth

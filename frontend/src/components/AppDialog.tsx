@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useState } from "react";
 import {
   Box,
   Dialog,
@@ -65,6 +66,14 @@ interface Props {
  * Frame for a working dialog: title with a close button, scrolling content,
  * and text-only actions. Confirmations keep the plain MUI dialog.
  */
+interface Content {
+  title: ReactNode;
+  titleEnd?: ReactNode;
+  banner?: ReactNode;
+  children: ReactNode;
+  actions?: ReactNode;
+}
+
 export default function AppDialog({
   open,
   onClose,
@@ -78,6 +87,22 @@ export default function AppDialog({
   paperSx,
 }: Props) {
   const fullScreen = useFullScreenDialog();
+  const content: Content = { title, titleEnd, banner, children, actions };
+
+  // Callers clear their data on close; keep the last content for the exit fade.
+  const [last, setLast] = useState<Content>(content);
+  if (
+    open &&
+    (last.title !== title ||
+      last.titleEnd !== titleEnd ||
+      last.banner !== banner ||
+      last.children !== children ||
+      last.actions !== actions)
+  ) {
+    setLast(content);
+  }
+  const shown = open ? content : last;
+
   return (
     <Dialog
       open={open}
@@ -86,14 +111,23 @@ export default function AppDialog({
       fullWidth
       fullScreen={fullScreen}
       scroll="paper"
-      slotProps={paperSx ? { paper: { sx: paperSx } } : undefined}
+      slotProps={{
+        ...(paperSx ? { paper: { sx: paperSx } } : {}),
+        transition: {
+          onExited: () => setLast({ title: null, children: null }),
+        },
+      }}
     >
-      <AppDialogTitle title={title} titleEnd={titleEnd} onClose={onClose} />
-      {banner}
+      <AppDialogTitle
+        title={shown.title}
+        titleEnd={shown.titleEnd}
+        onClose={onClose}
+      />
+      {shown.banner}
       <DialogContent dividers sx={contentSx}>
-        {children}
+        {shown.children}
       </DialogContent>
-      {actions && <DialogActions>{actions}</DialogActions>}
+      {shown.actions && <DialogActions>{shown.actions}</DialogActions>}
     </Dialog>
   );
 }

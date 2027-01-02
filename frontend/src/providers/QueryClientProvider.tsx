@@ -2,7 +2,6 @@ import type { PropsWithChildren } from "react";
 import { useEffect, useState } from "react";
 import {
   MutationCache,
-  QueryCache,
   QueryClient,
   QueryClientProvider as TanStackQueryClientProvider,
 } from "@tanstack/react-query";
@@ -38,9 +37,10 @@ export default function QueryClientProvider({ children }: PropsWithChildren) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            // A 404 is confirmed missing; retrying only delays the message.
+            // Confirmed answers: retrying only delays the message.
             retry: (failureCount, error) =>
-              error instanceof ApiError && error.status === 404
+              error instanceof ApiError &&
+              [401, 403, 404, 429].includes(error.status)
                 ? false
                 : failureCount < 3,
           },
@@ -50,16 +50,6 @@ export default function QueryClientProvider({ children }: PropsWithChildren) {
             if (mutation.options.onError) return;
             globalEnqueueSnackbar?.(getErrorMessage(_error), {
               variant: "error",
-            });
-          },
-        }),
-        queryCache: new QueryCache({
-          onError: (_error, query) => {
-            if (query.state.data !== undefined) return;
-            // Several queries 404 at once on a dead event URL; one snack each.
-            globalEnqueueSnackbar?.(getErrorMessage(_error), {
-              variant: "error",
-              preventDuplicate: true,
             });
           },
         }),

@@ -26,6 +26,8 @@ import { ApiError, useCompanionApi } from "@/api";
 import { useBootHold } from "@/components/bootHold";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import { themeColor } from "@/themeColor";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { setUpdateBusy } from "@/utils/updateGate";
 import { useSystemClock } from "@/providers/useSystemClock";
 import scannedBeep from "@/assets/soundEffects/scanner_beep.aac";
 import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
@@ -225,6 +227,7 @@ function ScannerFooter({
 
 export default function CompanionScanner() {
   useThemeColor(themeColor.scanner);
+  useDocumentTitle("Scanner");
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const api = useCompanionApi();
   const [display, setDisplay] = useState<Display | null>(null);
@@ -461,6 +464,13 @@ export default function CompanionScanner() {
     !unpaired && !(display !== null && soundsReady),
     "Getting scanner ready...",
   );
+
+  // An update reload must not cut a check-in in flight or its result.
+  const updateBusy = busy || result !== null;
+  useEffect(() => {
+    setUpdateBusy(updateBusy);
+  }, [updateBusy]);
+  useEffect(() => () => setUpdateBusy(false), []);
 
   useEffect(() => {
     (async () => {

@@ -16,12 +16,17 @@ export default function useClearAdminSession(): {
   const [failed, setFailed] = useState(false);
 
   const clearAdmin = useCallback(async () => {
-    const current = await session();
-    if (!current) return;
-    if (await logout()) {
-      setCleared(true);
-      setFailed(false);
-    } else {
+    try {
+      const current = await session();
+      if (!current) return;
+      if (await logout()) {
+        setCleared(true);
+        setFailed(false);
+      } else {
+        setFailed(true);
+      }
+    } catch {
+      // Unreachable server — offer retry like any other failure.
       setFailed(true);
     }
   }, []);

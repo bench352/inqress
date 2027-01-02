@@ -25,6 +25,7 @@ import "../../wasm-pin";
 import { Scanner as QrScanner } from "@yudiel/react-qr-scanner";
 import { useCompanionApi } from "@/api";
 import CenterWait from "@/components/CenterWait";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import {
   companionModeTo,
   readPairHash,
@@ -60,6 +61,7 @@ function asString(v: unknown): string {
 }
 
 export default function CompanionJoin() {
+  useDocumentTitle("Pair companion");
   const navigate = useNavigate();
   const companionApi = useCompanionApi();
   const [urlHash, setUrlHash] = useState<string | null>(() =>

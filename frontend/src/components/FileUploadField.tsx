@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   CircularProgress,
+  Skeleton,
   Stack,
   Typography,
 } from "@mui/material";
@@ -20,6 +21,8 @@ interface Props {
   disabled?: boolean;
   loading?: boolean;
   loadingText?: string;
+  /** Preview blob still fetching — shimmer the preview box, keep upload usable. */
+  previewLoading?: boolean;
 }
 
 function matchesAccept(file: File, accept: string): boolean {
@@ -37,6 +40,27 @@ function matchesAccept(file: File, accept: string): boolean {
   });
 }
 
+function PreviewImage({ src, alt }: { src: string; alt: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <Box
+      component="img"
+      src={src}
+      alt={alt}
+      onLoad={() => setLoaded(true)}
+      sx={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+        opacity: loaded ? 1 : 0,
+        transition: "opacity .35s ease",
+      }}
+    />
+  );
+}
+
 export default function FileUploadField({
   accept,
   formats,
@@ -47,6 +71,7 @@ export default function FileUploadField({
   disabled = false,
   loading = false,
   loadingText = "Uploading…",
+  previewLoading = false,
 }: Props) {
   const { maxUploadMb } = useAppInfo();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -105,18 +130,21 @@ export default function FileUploadField({
             bgcolor: "action.hover",
           }}
         >
-          {previewUrl ? (
-            <Box
-              component="img"
-              src={previewUrl}
-              alt={previewAlt ?? "Selected image"}
+          {previewLoading && !previewUrl ? (
+            <Skeleton
+              variant="rectangular"
               sx={{
                 position: "absolute",
                 inset: 0,
                 width: "100%",
                 height: "100%",
-                objectFit: "cover",
               }}
+            />
+          ) : previewUrl ? (
+            <PreviewImage
+              key={previewUrl}
+              src={previewUrl}
+              alt={previewAlt ?? "Selected image"}
             />
           ) : (
             <Stack

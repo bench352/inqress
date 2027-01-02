@@ -20,8 +20,6 @@ export default function ConflictDialog({
   detail,
   onClose,
 }: Props) {
-  if (!open) return null;
-
   return (
     <Dialog open={open} onClose={onClose}>
       <DialogTitle>{title}</DialogTitle>

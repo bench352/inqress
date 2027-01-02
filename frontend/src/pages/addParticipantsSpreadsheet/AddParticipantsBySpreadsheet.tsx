@@ -5,10 +5,10 @@ import {
   Box,
   Button,
   CardActionArea,
-  LinearProgress,
   MenuItem,
   Paper,
   Select,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -20,6 +20,7 @@ import {
 } from "@mui/material";
 import ConflictDialog from "@/components/ConflictDialog";
 import DataHandlingStep from "@/components/DataHandlingStep";
+import ErrorState from "@/components/ErrorState";
 import FileUploadField from "@/components/FileUploadField";
 import PageHeader from "@/components/PageHeader";
 import ResponsiveStepper from "@/components/ResponsiveStepper";
@@ -212,6 +213,10 @@ export default function AddParticipantsBySpreadsheet() {
   };
 
   const isImportDisabled = !getMappingAssignment("Name");
+  const selectedColumns =
+    preview && selectedSheet ? preview.sheets[selectedSheet].columns : [];
+  const skeletonColumns =
+    selectedColumns.length > 0 ? selectedColumns : ["", "", ""];
 
   return (
     <Stack spacing={2}>
@@ -310,22 +315,42 @@ export default function AddParticipantsBySpreadsheet() {
           </Typography>
 
           {attributesQuery.isError ? (
-            <Alert
-              severity="error"
-              action={
-                <Button
-                  color="inherit"
-                  size="small"
-                  onClick={() => attributesQuery.refetch()}
-                >
-                  Retry
-                </Button>
-              }
-            >
-              Could not load additional attributes.
-            </Alert>
+            <ErrorState
+              error={attributesQuery.error}
+              onRetry={() => attributesQuery.refetch()}
+            />
           ) : !attributesQuery.data ? (
-            <LinearProgress />
+            <TableContainer component={Paper} variant="outlined">
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    {skeletonColumns.map((_, index) => (
+                      <TableCell key={index}>
+                        <Skeleton variant="rounded" width={100} height={40} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  <TableRow>
+                    {skeletonColumns.map((_, index) => (
+                      <TableCell key={index}>
+                        <Skeleton variant="text" width={60} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {Array.from({ length: 5 }).map((_, rowIndex) => (
+                    <TableRow key={rowIndex}>
+                      {skeletonColumns.map((_, cellIndex) => (
+                        <TableCell key={cellIndex}>
+                          <Skeleton variant="text" />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
           ) : (
             <>
               {preview.sheets[selectedSheet].columns.length > 0 ? (

@@ -80,6 +80,7 @@ type Confirm =
   | "detach";
 
 interface Props {
+  open: boolean;
   participant: ParticipantItem;
   eventId: string;
   eventName: string;
@@ -92,6 +93,7 @@ interface Props {
 }
 
 export default function ParticipantDetailsDialog({
+  open,
   participant,
   eventId,
   eventName,
@@ -301,7 +303,7 @@ export default function ParticipantDetailsDialog({
   return (
     <>
       <AppDialog
-        open
+        open={open}
         onClose={onClose}
         maxWidth="md"
         title={
@@ -747,35 +749,32 @@ export default function ParticipantDetailsDialog({
         onClose={() => setPreviewOpen(false)}
       />
 
-      {step === "edit" && (
-        <EditParticipantDialog
-          open
-          participant={participant}
-          eventId={eventId}
-          onClose={() => onStep(null)}
-        />
-      )}
+      <EditParticipantDialog
+        key={`edit-${participant.id}`}
+        open={step === "edit"}
+        participant={participant}
+        eventId={eventId}
+        onClose={() => onStep(null)}
+      />
 
-      {step === "email" && (
-        <EmailTicketDialog
-          open
-          eventId={eventId}
-          participantId={participant.id}
-          participantEmail={participant.email ?? ""}
-          eventName={eventName}
-          onClose={() => onStep(null)}
-        />
-      )}
+      <EmailTicketDialog
+        key={`email-${participant.id}`}
+        open={step === "email"}
+        eventId={eventId}
+        participantId={participant.id}
+        participantEmail={participant.email ?? ""}
+        eventName={eventName}
+        onClose={() => onStep(null)}
+      />
 
-      {step === "share" && (
-        <ShareTicketDialog
-          open
-          eventId={eventId}
-          participant={participant}
-          eventName={eventName}
-          onClose={() => onStep(null)}
-        />
-      )}
+      <ShareTicketDialog
+        key={`share-${participant.id}`}
+        open={step === "share"}
+        eventId={eventId}
+        participant={participant}
+        eventName={eventName}
+        onClose={() => onStep(null)}
+      />
     </>
   );
 }

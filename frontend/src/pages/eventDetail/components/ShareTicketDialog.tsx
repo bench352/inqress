@@ -3,8 +3,8 @@ import {
   Box,
   Button,
   ButtonBase,
-  CircularProgress,
   Paper,
+  Skeleton,
   Stack,
   Typography,
 } from "@mui/material";
@@ -187,12 +187,83 @@ export default function ShareTicketDialog({
           <Box
             sx={{
               display: "flex",
-              justifyContent: "center",
-              py: 4,
-              m: "auto",
+              flexDirection: { xs: "column", md: "row" },
+              gap: 2,
+              flex: 1,
+              minHeight: 0,
             }}
           >
-            <CircularProgress />
+            <Stack spacing={2} sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 2,
+                  flex: 1,
+                  minHeight: { xs: 96, md: 0 },
+                  overflow: "hidden",
+                }}
+              >
+                <Stack spacing={1}>
+                  <Skeleton variant="text" width="85%" />
+                  <Skeleton variant="text" width="70%" />
+                  <Skeleton variant="text" width="60%" />
+                </Stack>
+              </Paper>
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 1,
+                }}
+              >
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <Skeleton
+                    key={index}
+                    variant="rounded"
+                    height={42}
+                    sx={
+                      index === 4 ? { gridColumn: { xs: "1 / -1" } } : undefined
+                    }
+                  />
+                ))}
+              </Box>
+              <Stack
+                direction="row"
+                spacing={1.5}
+                sx={{
+                  display: { xs: "flex", md: "none" },
+                  alignItems: "center",
+                  p: 1,
+                }}
+              >
+                <Skeleton variant="rounded" width={64} height={64} />
+                <Stack spacing={0.5} sx={{ flex: 1 }}>
+                  <Skeleton variant="text" width="55%" />
+                  <Skeleton variant="text" width="70%" />
+                </Stack>
+              </Stack>
+            </Stack>
+            <Paper
+              elevation={8}
+              sx={{
+                display: { xs: "none", md: "flex" },
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                flex: "0 1 auto",
+                maxWidth: { md: "50%" },
+              }}
+            >
+              <Skeleton
+                variant="rectangular"
+                sx={{
+                  height: { md: "100%" },
+                  aspectRatio: "9 / 16",
+                  width: "auto",
+                  maxWidth: "100%",
+                }}
+              />
+            </Paper>
           </Box>
         )}
         {!isLoading && isError && (

@@ -15,6 +15,8 @@ export interface RetryingFetchResult<T> {
   data: T | null;
   setData: Dispatch<SetStateAction<T | null>>;
   apiError: ApiError | null;
+  /** True while the last attempt failed at the network level (retries continue). */
+  networkError: boolean;
   loading: boolean;
   reload: () => Promise<T | null>;
 }
@@ -31,6 +33,7 @@ export function useRetryingFetch<T>(
   const api = useCompanionApi();
   const [data, setData] = useState<T | null>(null);
   const [apiError, setApiError] = useState<ApiError | null>(null);
+  const [networkError, setNetworkError] = useState(false);
   const [loading, setLoading] = useState(true);
   const onApiErrorRef = useRef(onApiError);
   const reloadRef = useRef<() => Promise<T | null>>(async () => null);
@@ -49,6 +52,7 @@ export function useRetryingFetch<T>(
         if (cancelled) return null;
         setData(result);
         setApiError(null);
+        setNetworkError(false);
         setLoading(false);
         return result;
       } catch (e: unknown) {
@@ -64,6 +68,7 @@ export function useRetryingFetch<T>(
           return null;
         }
         timer = window.setTimeout(() => void load(), RETRY_MS);
+        setNetworkError(true);
         return null;
       }
     };
@@ -74,6 +79,7 @@ export function useRetryingFetch<T>(
         if (!cancelled) {
           setData(result);
           setApiError(null);
+          setNetworkError(false);
           setLoading(false);
         }
         return result;
@@ -97,6 +103,7 @@ export function useRetryingFetch<T>(
     data,
     setData,
     apiError,
+    networkError,
     loading: key ? loading : false,
     reload,
   };

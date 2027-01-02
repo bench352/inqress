@@ -3,7 +3,7 @@ import {
   Alert,
   Box,
   Button,
-  LinearProgress,
+  Skeleton,
   Stack,
   TextField,
   ThemeProvider,
@@ -36,7 +36,9 @@ import {
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import { useSnackbar } from "notistack";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { EventItem } from "@/domain/events";
+import ErrorState from "@/components/ErrorState";
 import FileUploadField from "@/components/FileUploadField";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
@@ -105,7 +107,100 @@ function errorDetail(error: unknown): string {
   return getErrorMessage(error).replace(/\.$/, "") + ".";
 }
 
+function CustomizeKioskSkeleton({ onBack }: { onBack: () => void }) {
+  return (
+    <Stack
+      spacing={2}
+      sx={{ maxWidth: 960 }}
+      role="status"
+      aria-label="Loading kiosk settings"
+      aria-busy="true"
+    >
+      <PageHeader title="Kiosk customization" subtitleLoading onBack={onBack} />
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          gap: 2,
+        }}
+      >
+        <Skeleton
+          variant="rounded"
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            height: "auto",
+            aspectRatio: "16 / 9",
+            borderRadius: 1,
+            border: 1,
+            borderColor: "divider",
+          }}
+        />
+        <Skeleton
+          variant="rounded"
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            height: "auto",
+            aspectRatio: "16 / 9",
+            borderRadius: 1,
+            border: 1,
+            borderColor: "divider",
+          }}
+        />
+      </Box>
+      <Skeleton
+        variant="text"
+        sx={{ fontSize: "0.875rem", mx: "auto", width: { xs: "80%", sm: 420 } }}
+      />
+      <Stack spacing={2}>
+        <SectionHeading icon={<CloudUploadIcon />}>Cover image</SectionHeading>
+        <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+          <Skeleton
+            variant="rounded"
+            sx={{
+              width: { xs: 112, sm: 160 },
+              height: "auto",
+              aspectRatio: "16 / 9",
+              flexShrink: 0,
+              borderRadius: 1,
+              border: 1,
+              borderColor: "divider",
+            }}
+          />
+          <Stack spacing={0.5} sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Skeleton variant="rounded" width={140} height={36} />
+            <Skeleton variant="text" sx={{ fontSize: "0.75rem", width: 200 }} />
+          </Stack>
+        </Stack>
+      </Stack>
+      <Stack spacing={2}>
+        <SectionHeading icon={<PaletteOutlinedIcon />}>
+          Accent color
+        </SectionHeading>
+        <Skeleton
+          variant="text"
+          sx={{ fontSize: "1rem", width: { xs: "90%", sm: 420 } }}
+        />
+        <Skeleton variant="rounded" height={56} width={200} />
+      </Stack>
+      <Stack spacing={2}>
+        <SectionHeading icon={<ChatOutlinedIcon />}>
+          Message for guests
+        </SectionHeading>
+        <Skeleton
+          variant="text"
+          sx={{ fontSize: "1rem", width: { xs: "90%", sm: 420 } }}
+        />
+        <Skeleton variant="rounded" height={80} />
+      </Stack>
+      <Skeleton variant="rounded" width={110} height={44} />
+    </Stack>
+  );
+}
+
 export default function CustomizeKiosk() {
+  useDocumentTitle("Customize kiosk");
   const { eventId } = useParams({
     from: "/app-shell/admin/events/$eventId/customizeKiosk",
   });
@@ -117,6 +212,7 @@ export default function CustomizeKiosk() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
   const [removePending, setRemovePending] = useState(false);
   const [accentDraft, setAccentDraft] = useState<string | null>(null);
   const [messageDraft, setMessageDraft] = useState<string | null>(null);
@@ -164,10 +260,14 @@ export default function CustomizeKiosk() {
       .then((blob) => {
         if (cancelled) return;
         blobUrl = URL.createObjectURL(blob);
+        setImageFailed(false);
         setImageUrl(blobUrl);
       })
       .catch(() => {
-        if (!cancelled) setImageUrl(null);
+        if (!cancelled) {
+          setImageFailed(true);
+          setImageUrl(null);
+        }
       });
 
     return () => {
@@ -175,6 +275,9 @@ export default function CustomizeKiosk() {
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
   }, [eventId, eventQuery.data?.hasBoothImage, api]);
+
+  const imageLoading =
+    !!eventQuery.data?.hasBoothImage && !imageUrl && !imageFailed;
 
   useEffect(() => {
     return () => {
@@ -284,12 +387,18 @@ export default function CustomizeKiosk() {
     setSaving(false);
   };
 
+  const goBack = () =>
+    navigate({
+      to: "/admin/events/$eventId/settings",
+      params: { eventId },
+    });
+
   if (
     eventQuery.isLoading ||
     accentColorQuery.isLoading ||
     kioskMessageQuery.isLoading
   ) {
-    return <LinearProgress />;
+    return <CustomizeKioskSkeleton onBack={goBack} />;
   }
 
   const ready = !!(
@@ -304,18 +413,23 @@ export default function CustomizeKiosk() {
       <PageHeader
         title="Kiosk customization"
         subtitle={eventQuery.data?.name}
-        onBack={() =>
-          navigate({
-            to: "/admin/events/$eventId/settings",
-            params: { eventId },
-          })
-        }
+        onBack={goBack}
       />
 
       {!ready && (
-        <Alert severity="error">
-          Could not load the kiosk settings. Refresh to try again.
-        </Alert>
+        <ErrorState
+          error={
+            eventQuery.error ??
+            accentColorQuery.error ??
+            kioskMessageQuery.error ??
+            new Error("Could not load the kiosk settings.")
+          }
+          onRetry={() => {
+            void eventQuery.refetch();
+            void accentColorQuery.refetch();
+            void kioskMessageQuery.refetch();
+          }}
+        />
       )}
 
       <Box
@@ -353,6 +467,7 @@ export default function CustomizeKiosk() {
           previewAlt="Kiosk cover image"
           onFileSelect={handleFileSelect}
           disabled={saving}
+          previewLoading={imageLoading}
         />
         <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
           {(previewUrl || imageUrl) && !removePending && (

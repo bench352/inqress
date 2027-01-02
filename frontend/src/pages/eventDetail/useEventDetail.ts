@@ -154,7 +154,10 @@ export function useEventDetail(eventId: string) {
   });
 
   const activeSessionId = sessionsQuery.data?.activeSessionId ?? null;
-  const sessions = sessionsQuery.data?.sessions ?? [];
+  const sessions = useMemo(
+    () => sessionsQuery.data?.sessions ?? [],
+    [sessionsQuery.data],
+  );
   const activeSession =
     sessions.find((session) => session.id === activeSessionId) ?? null;
 
@@ -168,29 +171,57 @@ export function useEventDetail(eventId: string) {
     return rows.map((row) => row.participant);
   }, [participantsQuery.data, activeSessionId]);
 
-  const participants = participantsQuery.data ?? [];
+  const participants = useMemo(
+    () => participantsQuery.data ?? [],
+    [participantsQuery.data],
+  );
 
-  return {
-    event: eventQuery.data,
-    isEventLoading: eventQuery.isLoading,
-    eventError: eventQuery.error,
-    refetchEvent: eventQuery.refetch,
-    participants,
-    attended,
-    isParticipantsLoading: participantsQuery.isLoading,
-    participantsError: participantsQuery.error,
-    refetchParticipants: participantsQuery.refetch,
-    sessions,
-    activeSession,
-    isSessionsLoading: sessionsQuery.isLoading,
-    sessionsError: sessionsQuery.error,
-    refetchSessions: sessionsQuery.refetch,
-    setActiveSession: setActiveSessionMutation.mutate,
-    saveEvent: saveEventMutation.mutateAsync,
-    isSavingEvent: saveEventMutation.isPending,
-    updateMode: updateModeMutation.mutate,
-    isUpdatingMode: updateModeMutation.isPending,
-    deleteEvent: deleteEventMutation.mutate,
-    isDeleting: deleteEventMutation.isPending,
-  };
+  return useMemo(
+    () => ({
+      event: eventQuery.data,
+      isEventLoading: eventQuery.isLoading,
+      eventError: eventQuery.error,
+      refetchEvent: eventQuery.refetch,
+      participants,
+      attended,
+      isParticipantsLoading: participantsQuery.isLoading,
+      participantsError: participantsQuery.error,
+      refetchParticipants: participantsQuery.refetch,
+      sessions,
+      activeSession,
+      isSessionsLoading: sessionsQuery.isLoading,
+      sessionsError: sessionsQuery.error,
+      refetchSessions: sessionsQuery.refetch,
+      setActiveSession: setActiveSessionMutation.mutate,
+      saveEvent: saveEventMutation.mutateAsync,
+      isSavingEvent: saveEventMutation.isPending,
+      updateMode: updateModeMutation.mutate,
+      isUpdatingMode: updateModeMutation.isPending,
+      deleteEvent: deleteEventMutation.mutate,
+      isDeleting: deleteEventMutation.isPending,
+    }),
+    [
+      eventQuery.data,
+      eventQuery.isLoading,
+      eventQuery.error,
+      eventQuery.refetch,
+      participants,
+      attended,
+      participantsQuery.isLoading,
+      participantsQuery.error,
+      participantsQuery.refetch,
+      sessions,
+      activeSession,
+      sessionsQuery.isLoading,
+      sessionsQuery.error,
+      sessionsQuery.refetch,
+      setActiveSessionMutation.mutate,
+      saveEventMutation.mutateAsync,
+      saveEventMutation.isPending,
+      updateModeMutation.mutate,
+      updateModeMutation.isPending,
+      deleteEventMutation.mutate,
+      deleteEventMutation.isPending,
+    ],
+  );
 }

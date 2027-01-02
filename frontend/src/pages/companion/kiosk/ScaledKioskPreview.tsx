@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Box } from "@mui/material";
+import { Box, Skeleton } from "@mui/material";
 
 /** A booth screen at its design size, scaled down to whatever width it gets. */
 export default function ScaledKioskPreview({
@@ -28,6 +28,7 @@ export default function ScaledKioskPreview({
       role="img"
       aria-label={label}
       sx={{
+        width: "100%",
         aspectRatio: "16 / 9",
         position: "relative",
         overflow: "hidden",
@@ -36,7 +37,7 @@ export default function ScaledKioskPreview({
         borderColor: "divider",
       }}
     >
-      {width > 0 && (
+      {width > 0 ? (
         <Box
           aria-hidden
           sx={{
@@ -52,6 +53,17 @@ export default function ScaledKioskPreview({
         >
           {children}
         </Box>
+      ) : (
+        <Skeleton
+          variant="rounded"
+          sx={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            borderRadius: 0,
+          }}
+        />
       )}
     </Box>
   );

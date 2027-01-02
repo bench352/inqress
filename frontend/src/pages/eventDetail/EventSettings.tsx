@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert,
+  Box,
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -9,13 +10,13 @@ import {
   DialogTitle,
   Divider,
   IconButton,
-  LinearProgress,
   List,
   ListItemButton,
   ListItemIcon,
   ListItemText,
   Menu,
   MenuItem,
+  Skeleton,
   Stack,
   TextField,
   Typography,
@@ -60,11 +61,9 @@ import { downloadBlob } from "@/utils/download";
 import type { EventSession } from "@/api/events";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
-import {
-  useEventDetail,
-  type EventPutPayload,
-  type ParticipantItem,
-} from "./useEventDetail";
+import ErrorState from "@/components/ErrorState";
+import { useEventLayout } from "./useEventLayout";
+import { type EventPutPayload, type ParticipantItem } from "./useEventDetail";
 import type { EventItem } from "@/domain/events";
 
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -75,23 +74,25 @@ export default function EventSettings() {
   });
 
   const {
-    event,
-    isEventLoading,
-    eventError,
-    refetchEvent,
-    sessions,
-    isSessionsLoading,
-    sessionsError,
-    refetchSessions,
-    participants,
-    isParticipantsLoading,
-    participantsError,
-    refetchParticipants,
-    saveEvent,
-    isSavingEvent,
-    deleteEvent,
-    isDeleting,
-  } = useEventDetail(eventId);
+    detail: {
+      event,
+      isEventLoading,
+      eventError,
+      refetchEvent,
+      sessions,
+      isSessionsLoading,
+      sessionsError,
+      refetchSessions,
+      participants,
+      isParticipantsLoading,
+      participantsError,
+      refetchParticipants,
+      saveEvent,
+      isSavingEvent,
+      deleteEvent,
+      isDeleting,
+    },
+  } = useEventLayout();
   const navigate = useNavigate();
   const api = useApi();
   const { enqueueSnackbar } = useSnackbar();
@@ -135,30 +136,27 @@ export default function EventSettings() {
 
   if (eventError || sessionsError || participantsError) {
     return (
-      <Alert
-        severity="error"
-        action={
-          <Button
-            color="inherit"
-            size="small"
-            onClick={() => {
-              refetchEvent();
-              refetchSessions();
-              refetchParticipants();
-            }}
-          >
-            Retry
-          </Button>
-        }
-      >
-        Failed to load this event.
-      </Alert>
+      <Stack spacing={2}>
+        {eventError && <ErrorState error={eventError} onRetry={refetchEvent} />}
+        {sessionsError && (
+          <ErrorState error={sessionsError} onRetry={refetchSessions} />
+        )}
+        {participantsError && (
+          <ErrorState error={participantsError} onRetry={refetchParticipants} />
+        )}
+      </Stack>
     );
   }
 
-  if (isEventLoading || isSessionsLoading || isParticipantsLoading || !event) {
-    return <LinearProgress />;
-  }
+  const loading =
+    isEventLoading || isSessionsLoading || isParticipantsLoading || !event;
+
+  const goBack = () =>
+    navigate({
+      to: "/admin/events/$eventId",
+      params: { eventId },
+      search: {},
+    });
 
   const handleDelete = () => {
     deleteEvent(undefined, {
@@ -172,32 +170,31 @@ export default function EventSettings() {
     <Stack spacing={2}>
       <PageHeader
         title="Event settings"
-        subtitle={event.name}
-        onBack={() =>
-          navigate({
-            to: "/admin/events/$eventId",
-            params: { eventId },
-            search: {},
-          })
-        }
+        subtitle={event?.name}
+        subtitleLoading={!event?.name}
+        onBack={goBack}
       />
 
       <SectionHeading icon={<InfoOutlinedIcon />}>
         Event information
       </SectionHeading>
 
-      <EventDetailsForm
-        key={event.id}
-        event={event}
-        initialSessions={sessions}
-        checkInCounts={checkInCounts}
-        saving={isSavingEvent}
-        onSave={async (payload) => {
-          const saved = await saveEvent(payload);
-          enqueueSnackbar("Event details saved.", { variant: "success" });
-          return saved.sessions.sessions;
-        }}
-      />
+      {event && !loading ? (
+        <EventDetailsForm
+          key={event.id}
+          event={event}
+          initialSessions={sessions}
+          checkInCounts={checkInCounts}
+          saving={isSavingEvent}
+          onSave={async (payload) => {
+            const saved = await saveEvent(payload);
+            enqueueSnackbar("Event details saved.", { variant: "success" });
+            return saved.sessions.sessions;
+          }}
+        />
+      ) : (
+        <EventDetailsFormSkeleton />
+      )}
 
       <Divider />
 
@@ -238,9 +235,11 @@ export default function EventSettings() {
             <ListItemText
               primary="Kiosk customization"
               secondary={
-                event.hasBoothImage
-                  ? "Cover image, accent color, and guest message. A cover image is set."
-                  : "Cover image, accent color, and guest message. No cover image is set."
+                event
+                  ? event.hasBoothImage
+                    ? "Cover image, accent color, and guest message. A cover image is set."
+                    : "Cover image, accent color, and guest message. No cover image is set."
+                  : "Cover image, accent color, and guest message."
               }
             />
           </ListItemButton>
@@ -307,6 +306,7 @@ export default function EventSettings() {
               primary="Export ticket images"
               secondary="Download ticket images for existing participants in a ZIP file."
             />
+            {exportTicketsMutation.isPending && <DelayedSpinner />}
           </ListItemButton>
           <ListItemButton
             disableGutters={true}
@@ -320,6 +320,7 @@ export default function EventSettings() {
               primary="Export attendance"
               secondary="Download a CSV that contains every participant, with a check-in time for each session."
             />
+            {exportAttendanceMutation.isPending && <DelayedSpinner />}
           </ListItemButton>
           <ListItemButton
             disableGutters={true}
@@ -344,7 +345,7 @@ export default function EventSettings() {
         <DialogTitle>Delete this event?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            &ldquo;{event.name}&rdquo; and everyone on its guest list will be
+            &ldquo;{event?.name}&rdquo; and everyone on its guest list will be
             removed for good. This cannot be undone.
           </DialogContentText>
         </DialogContent>
@@ -358,6 +359,130 @@ export default function EventSettings() {
         </DialogActions>
       </Dialog>
     </Stack>
+  );
+}
+
+// Static chrome (headings, the settings list) renders for real while loading;
+// only the server-populated form is skeletonised.
+function EventDetailsFormSkeleton() {
+  return (
+    <Stack
+      spacing={2}
+      role="status"
+      aria-label="Loading event settings"
+      aria-busy="true"
+    >
+      <SkeletonField label="Event name" height={56} />
+      <SkeletonField label="Description" height={104} multiline />
+      <SectionHeading icon={<AccessTimeOutlinedIcon />}>
+        Sessions
+      </SectionHeading>
+      <Stack>
+        {[0, 1].map((row) => (
+          <Stack
+            key={row}
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1}
+            sx={{
+              pt: row === 0 ? 0 : 1,
+              pb: 1,
+              borderBottom: 1,
+              borderColor: "divider",
+              alignItems: { sm: "center" },
+            }}
+          >
+            <Skeleton
+              variant="rounded"
+              height={40}
+              sx={{ width: "100%", flex: { sm: 1 } }}
+            />
+            <Skeleton
+              variant="rounded"
+              height={40}
+              sx={{ width: { xs: "100%", sm: 170 } }}
+            />
+            <Stack
+              direction="row"
+              spacing={0.5}
+              sx={{
+                alignSelf: { xs: "flex-end", sm: "auto" },
+                ml: { sm: "auto" },
+              }}
+            >
+              <Skeleton variant="circular" width={28} height={28} />
+              <Skeleton variant="circular" width={28} height={28} />
+            </Stack>
+          </Stack>
+        ))}
+        <Skeleton variant="text" sx={{ fontSize: "2.25rem", width: "100%" }} />
+      </Stack>
+      <Skeleton
+        variant="rounded"
+        width={110}
+        height={36}
+        sx={{ alignSelf: "flex-start" }}
+      />
+    </Stack>
+  );
+}
+
+/** Outlined TextField shape with its floating label, value shimmering. */
+function SkeletonField({
+  label,
+  height,
+  multiline = false,
+}: {
+  label: string;
+  height: number;
+  multiline?: boolean;
+}) {
+  return (
+    <Box
+      sx={{
+        position: "relative",
+        height,
+        border: 1,
+        borderColor: "rgba(0, 0, 0, 0.23)",
+        borderRadius: 1,
+        px: 1.75,
+        display: "flex",
+        // Multiline fields start their text at the top padding, not centered.
+        alignItems: multiline ? "flex-start" : "center",
+        pt: multiline ? "16.5px" : 0,
+      }}
+    >
+      <Typography
+        variant="caption"
+        sx={{
+          position: "absolute",
+          top: -9,
+          left: 10,
+          px: 0.5,
+          bgcolor: "background.paper",
+          color: "text.secondary",
+        }}
+      >
+        {label}
+      </Typography>
+      <Skeleton variant="text" width="60%" />
+    </Box>
+  );
+}
+
+/** Action feedback that stays invisible for fast work (NN/g: no spinner under 1 s). */
+function DelayedSpinner() {
+  return (
+    <Box
+      sx={{
+        ml: "auto",
+        display: "flex",
+        opacity: 0,
+        animation: "delayedSpin 0s linear 1s forwards",
+        "@keyframes delayedSpin": { to: { opacity: 1 } },
+      }}
+    >
+      <CircularProgress size={20} />
+    </Box>
   );
 }
 

@@ -9,9 +9,11 @@ import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 
 export default function RingForHelpDialog({
   open,
+  loading,
   onDismiss,
 }: {
   open: boolean;
+  loading?: boolean;
   onDismiss: () => void;
 }) {
   return (
@@ -32,7 +34,13 @@ export default function RingForHelpDialog({
         <Typography variant="body1" sx={{ mb: 2, textAlign: "center" }}>
           A guest is waiting for staff at the reception.
         </Typography>
-        <Button variant="outlined" size="large" fullWidth onClick={onDismiss}>
+        <Button
+          variant="outlined"
+          size="large"
+          fullWidth
+          loading={loading}
+          onClick={onDismiss}
+        >
           Dismiss
         </Button>
       </DialogContent>

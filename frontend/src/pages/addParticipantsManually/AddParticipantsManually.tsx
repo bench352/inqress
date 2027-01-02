@@ -1,17 +1,17 @@
 import { useRef, useState } from "react";
 import {
-  Alert,
   Button,
   Card,
   Grid,
   IconButton,
-  LinearProgress,
   MenuItem,
+  Skeleton,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -21,6 +21,7 @@ import { listAttributes, type AttributeDefinition } from "@/api/attributes";
 import { queryKeys } from "@/api/events";
 import ConflictDialog from "@/components/ConflictDialog";
 import DataHandlingStep from "@/components/DataHandlingStep";
+import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import ResponsiveStepper from "@/components/ResponsiveStepper";
 
@@ -65,7 +66,7 @@ export default function AddParticipantsManually() {
     queryFn: () => api.get(`/api/events/${eventId}`),
     enabled: !!eventId,
   });
-  const eventName = eventQuery.data?.name ?? "...";
+  const eventName = eventQuery.data?.name;
 
   const attributesQuery = useQuery({
     queryKey: queryKeys.attributes(eventId),
@@ -205,36 +206,77 @@ export default function AddParticipantsManually() {
     mutation.mutate(payload);
   };
 
+  const goBack = () =>
+    navigate({ to: "/admin/events/$eventId", params: { eventId } });
+
   return (
     <Stack spacing={2}>
-      <PageHeader
-        title="Add participants manually"
-        subtitle={eventName}
-        onBack={() =>
-          navigate({ to: "/admin/events/$eventId", params: { eventId } })
-        }
-      />
+      {eventName ? (
+        <PageHeader
+          title="Add participants manually"
+          subtitle={eventName}
+          onBack={goBack}
+        />
+      ) : (
+        <Stack direction="row" spacing={0} sx={{ alignItems: "center" }}>
+          <IconButton
+            size="large"
+            aria-label="Go back"
+            onClick={goBack}
+            sx={{ flexShrink: 0 }}
+          >
+            <ArrowBackIcon fontSize="inherit" />
+          </IconButton>
+          <Stack spacing={0} sx={{ minWidth: 0 }}>
+            <Typography variant="h6" component="h1" noWrap>
+              Add participants manually
+            </Typography>
+            <Skeleton variant="text" width={140} />
+          </Stack>
+        </Stack>
+      )}
 
       <ResponsiveStepper steps={STEPS} activeStep={activeStep} />
 
       {activeStep === 0 &&
         (attributesQuery.isError ? (
-          <Alert
-            severity="error"
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                onClick={() => attributesQuery.refetch()}
-              >
-                Retry
-              </Button>
-            }
-          >
-            Could not load additional attributes.
-          </Alert>
+          <ErrorState
+            error={attributesQuery.error}
+            onRetry={() => attributesQuery.refetch()}
+          />
         ) : !attributesQuery.data ? (
-          <LinearProgress />
+          <Stack spacing={2}>
+            <Card variant="outlined" sx={{ p: 2 }}>
+              <Stack spacing={2}>
+                <Stack
+                  direction="row"
+                  sx={{
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Skeleton variant="text" width={90} height={28} />
+                  <Skeleton variant="circular" width={32} height={32} />
+                </Stack>
+                <Grid container spacing={2}>
+                  <Grid size={{ xs: 12, sm: 2 }}>
+                    <Skeleton variant="rounded" height={56} />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 10 }}>
+                    <Skeleton variant="rounded" height={56} />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <Skeleton variant="rounded" height={56} />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <Skeleton variant="rounded" height={56} />
+                  </Grid>
+                </Grid>
+              </Stack>
+            </Card>
+            <Skeleton variant="rounded" width={140} height={37} />
+            <Skeleton variant="rounded" width={84} height={37} />
+          </Stack>
         ) : (
           <Stack spacing={2}>
             {rows.map((row, index) => (

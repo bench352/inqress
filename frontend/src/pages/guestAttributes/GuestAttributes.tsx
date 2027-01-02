@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   IconButton,
-  LinearProgress,
   Menu,
   MenuItem,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -23,6 +23,7 @@ import {
   useTheme,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
@@ -56,6 +57,7 @@ import {
   type AttributeDefinition,
 } from "@/api/attributes";
 import { getEvent, queryKeys } from "@/api/events";
+import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
 
@@ -100,6 +102,8 @@ export default function GuestAttributes() {
   });
   const navigate = useNavigate();
   const api = useApi();
+  const theme = useTheme();
+  const compact = useMediaQuery(theme.breakpoints.down("sm"));
   const eventQuery = useQuery({
     queryKey: queryKeys.event(eventId),
     queryFn: () => getEvent(api, eventId),
@@ -118,25 +122,170 @@ export default function GuestAttributes() {
     return (
       <Stack spacing={2}>
         <PageHeader title="Additional attributes" onBack={back} />
-        <Alert
-          severity="error"
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => attributesQuery.refetch()}
-            >
-              Retry
-            </Button>
-          }
-        >
-          Could not load additional attributes.
-        </Alert>
+        <ErrorState
+          error={attributesQuery.error}
+          onRetry={() => attributesQuery.refetch()}
+        />
       </Stack>
     );
   }
 
-  if (!attributesQuery.data) return <LinearProgress />;
+  if (!attributesQuery.data) {
+    return (
+      <Stack spacing={2}>
+        {eventQuery.data ? (
+          <PageHeader
+            title="Additional attributes"
+            subtitle={eventQuery.data.name}
+            onBack={back}
+          />
+        ) : (
+          <Stack direction="row" spacing={0} sx={{ alignItems: "center" }}>
+            <IconButton
+              size="large"
+              aria-label="Go back"
+              onClick={back}
+              sx={{ flexShrink: 0 }}
+            >
+              <ArrowBackIcon fontSize="inherit" />
+            </IconButton>
+            <Stack spacing={0} sx={{ minWidth: 0 }}>
+              <Typography variant="h6" component="h1" noWrap>
+                Additional attributes
+              </Typography>
+              <Skeleton variant="text" width={140} />
+            </Stack>
+          </Stack>
+        )}
+        <SectionHeading icon={<LocalOfferOutlinedIcon />}>
+          Additional attributes
+        </SectionHeading>
+        <Typography variant="body2" color="textSecondary">
+          Additional information to be saved alongside guest registration. Can
+          be optionally asked on the walk-in form, presented on guest's ticket,
+          or during check in.
+        </Typography>
+        <Stack
+          spacing={2}
+          role="status"
+          aria-label="Loading attributes"
+          aria-busy="true"
+        >
+          <Stack
+            direction={compact ? "column" : "row"}
+            spacing={compact ? 1 : 2}
+            sx={{ color: "text.secondary", flexWrap: "wrap" }}
+          >
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+              <AssignmentOutlinedIcon fontSize="small" />
+              <Typography variant="body2">Ask on walk-in</Typography>
+            </Stack>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+              <ConfirmationNumberOutlinedIcon fontSize="small" />
+              <Typography variant="body2">On the ticket</Typography>
+            </Stack>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+              <PersonOutlinedIcon fontSize="small" />
+              <Typography variant="body2">At check-in</Typography>
+            </Stack>
+          </Stack>
+          {compact ? (
+            <Stack spacing={1}>
+              {[0, 1].map((rowIndex) => (
+                <Stack
+                  key={rowIndex}
+                  spacing={1}
+                  sx={{ py: 1, borderBottom: 1, borderColor: "divider" }}
+                >
+                  <AttributeNameSkeleton />
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <Stack direction="row" spacing={0.5}>
+                      <Skeleton variant="rounded" width={34} height={34} />
+                      <Skeleton variant="rounded" width={34} height={34} />
+                      <Skeleton variant="rounded" width={34} height={34} />
+                    </Stack>
+                    <Stack direction="row" spacing={0.5}>
+                      <Skeleton variant="circular" width={28} height={28} />
+                      <Skeleton variant="circular" width={28} height={28} />
+                    </Stack>
+                  </Stack>
+                </Stack>
+              ))}
+              <Button
+                startIcon={<AddIcon />}
+                disabled
+                sx={{ justifyContent: "flex-start", width: "100%" }}
+              >
+                Add an attribute
+              </Button>
+            </Stack>
+          ) : (
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Attribute</TableCell>
+                  <TableCell sx={markCellSx}>Walk-in</TableCell>
+                  <TableCell sx={markCellSx}>Ticket</TableCell>
+                  <TableCell sx={markCellSx}>Check-in</TableCell>
+                  <TableCell sx={iconCellSx} />
+                  <TableCell sx={iconCellSx} />
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {[0, 1].map((rowIndex) => (
+                  <TableRow key={rowIndex}>
+                    <TableCell sx={{ pl: 0.5, pr: 1.25 }}>
+                      <AttributeNameSkeleton />
+                    </TableCell>
+                    <TableCell sx={markCellSx}>
+                      <Skeleton variant="rounded" width={34} height={34} />
+                    </TableCell>
+                    <TableCell sx={markCellSx}>
+                      <Skeleton variant="rounded" width={34} height={34} />
+                    </TableCell>
+                    <TableCell sx={markCellSx}>
+                      <Skeleton variant="rounded" width={34} height={34} />
+                    </TableCell>
+                    <TableCell sx={iconCellSx}>
+                      <Skeleton variant="circular" width={28} height={28} />
+                    </TableCell>
+                    <TableCell sx={iconCellSx}>
+                      <Skeleton variant="circular" width={28} height={28} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+                <TableRow>
+                  <TableCell colSpan={6} sx={{ px: 0 }}>
+                    <Button
+                      startIcon={<AddIcon />}
+                      disabled
+                      sx={{ justifyContent: "flex-start", width: "100%" }}
+                    >
+                      Add an attribute
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          )}
+          <Button
+            variant="contained"
+            startIcon={<SaveIcon />}
+            disabled
+            sx={{ alignSelf: "flex-start" }}
+          >
+            Save
+          </Button>
+        </Stack>
+      </Stack>
+    );
+  }
 
   return (
     <Stack spacing={2}>
@@ -566,6 +715,39 @@ function AttributesForm({
         </DialogActions>
       </Dialog>
     </Stack>
+  );
+}
+
+/** Outlined small-field shape with its label, value shimmering. */
+function AttributeNameSkeleton() {
+  return (
+    <Box
+      sx={{
+        position: "relative",
+        height: 40,
+        border: 1,
+        borderColor: "rgba(0, 0, 0, 0.23)",
+        borderRadius: 1,
+        px: 1.75,
+        display: "flex",
+        alignItems: "center",
+      }}
+    >
+      <Typography
+        variant="caption"
+        sx={{
+          position: "absolute",
+          top: -9,
+          left: 10,
+          px: 0.5,
+          bgcolor: "background.paper",
+          color: "text.secondary",
+        }}
+      >
+        Name
+      </Typography>
+      <Skeleton variant="text" sx={{ width: "55%" }} />
+    </Box>
   );
 }
 

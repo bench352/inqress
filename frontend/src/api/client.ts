@@ -14,6 +14,14 @@ export async function sessionStatus(): Promise<number | null> {
   }
 }
 
+/** The fetch itself failed (offline, DNS, refused) — no HTTP status exists. */
+export class NetworkError extends Error {
+  constructor() {
+    super("Can't reach the server. Check your connection and try again.");
+    this.name = "NetworkError";
+  }
+}
+
 export class ApiError extends Error {
   status: number;
   detail: unknown;
@@ -56,10 +64,16 @@ async function request<T>(
   parse: Parse = "json",
   redirectOn401 = false,
 ): Promise<T> {
-  const res = await fetch(`${apiUrl}${path}`, {
-    ...init,
-    credentials: "include",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${apiUrl}${path}`, {
+      ...init,
+      credentials: "include",
+    });
+  } catch (err) {
+    if (err instanceof TypeError) throw new NetworkError();
+    throw err;
+  }
   if (res.status === 401) {
     // Session expired or invalid
     if (redirectOn401) redirectToLogin(window.location.pathname);
@@ -72,6 +86,50 @@ async function request<T>(
   // A started job answers 202 with no body, so there is nothing to parse.
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/**
+ * Like a blob request, but streams the body so callers can report download
+ * progress. Reports an integer percent when Content-Length is known, else null.
+ */
+async function requestBlobWithProgress(
+  path: string,
+  onProgress: (percent: number | null) => void,
+  redirectOn401: boolean,
+): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`${apiUrl}${path}`, { credentials: "include" });
+  } catch (err) {
+    if (err instanceof TypeError) throw new NetworkError();
+    throw err;
+  }
+  if (res.status === 401) {
+    if (redirectOn401) redirectToLogin(window.location.pathname);
+    throw await parseApiError(res);
+  }
+  if (!res.ok) throw await parseApiError(res);
+
+  const total = Number(res.headers.get("Content-Length"));
+  if (!res.body || !Number.isFinite(total) || total <= 0) {
+    onProgress(null);
+    return res.blob();
+  }
+  const reader = res.body.getReader();
+  const chunks: BlobPart[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      loaded += value.length;
+      onProgress(Math.min(100, Math.round((loaded / total) * 100)));
+    }
+  }
+  return new Blob(chunks, {
+    type: res.headers.get("Content-Type") ?? "application/octet-stream",
+  });
 }
 
 export function createApi(redirectOn401: boolean) {
@@ -115,6 +173,10 @@ export function createApi(redirectOn401: boolean) {
         redirectOn401,
       ),
     getBlob: (path: string) => request<Blob>(path, {}, "blob", redirectOn401),
+    getBlobWithProgress: (
+      path: string,
+      onProgress: (percent: number | null) => void,
+    ) => requestBlobWithProgress(path, onProgress, redirectOn401),
     getText: (path: string) => request<string>(path, {}, "text", redirectOn401),
     postFormData: <T>(path: string, formData: FormData) =>
       request<T>(
@@ -124,11 +186,17 @@ export function createApi(redirectOn401: boolean) {
         redirectOn401,
       ),
     postNoAuth: async <T>(path: string, body: unknown): Promise<T> => {
-      const res = await fetch(`${apiUrl}${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      let res: Response;
+      try {
+        res = await fetch(`${apiUrl}${path}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch (err) {
+        if (err instanceof TypeError) throw new NetworkError();
+        throw err;
+      }
       if (res.status === 401) {
         if (redirectOn401) redirectToLogin(window.location.pathname);
         throw await parseApiError(res);

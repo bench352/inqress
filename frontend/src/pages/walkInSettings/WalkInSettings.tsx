@@ -5,7 +5,7 @@ import {
   Button,
   Checkbox,
   FormControlLabel,
-  LinearProgress,
+  Skeleton,
   Stack,
   TextField,
   ThemeProvider,
@@ -36,8 +36,10 @@ import {
 } from "@/api/companion";
 import { getEvent, queryKeys } from "@/api/events";
 import FileUploadField from "@/components/FileUploadField";
+import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import type { EventItem } from "@/domain/events";
 import ScaledKioskPreview from "../companion/kiosk/ScaledKioskPreview";
@@ -64,7 +66,63 @@ function KioskWaitPreview({ imageUrl }: { imageUrl: string | null }) {
   );
 }
 
+function WalkInSettingsSkeleton({ onBack }: { onBack: () => void }) {
+  return (
+    <Stack
+      spacing={3}
+      sx={{ maxWidth: 720 }}
+      role="status"
+      aria-label="Loading walk-in settings"
+      aria-busy="true"
+    >
+      <PageHeader title="Walk-in guests" onBack={onBack} />
+      <Stack spacing={1}>
+        <SectionHeading icon={<ToggleOnOutlinedIcon />}>
+          Allow walk-in guests
+        </SectionHeading>
+        <Typography variant="body2" color="textSecondary">
+          Whether walk-in guests are allowed to be admitted while the event is
+          live.
+        </Typography>
+        <FormControlLabel
+          control={<Checkbox disabled />}
+          label="Allow walk-in guests"
+        />
+      </Stack>
+      <Stack spacing={2}>
+        <SectionHeading icon={<ImageOutlinedIcon />}>
+          Waiting image
+        </SectionHeading>
+        <Box sx={{ width: "100%", maxWidth: 480 }}>
+          <Skeleton
+            variant="rounded"
+            sx={{
+              width: "100%",
+              height: "auto",
+              aspectRatio: "16 / 9",
+              borderRadius: 1,
+            }}
+          />
+        </Box>
+        <Skeleton variant="rounded" height={88} />
+      </Stack>
+      <Stack spacing={2}>
+        <SectionHeading icon={<LinkOutlinedIcon />}>
+          Link to walk-in guest form
+        </SectionHeading>
+        <Skeleton variant="rounded" height={56} />
+        <Stack direction="row" spacing={1}>
+          <Skeleton variant="rounded" height={44} sx={{ flex: 1 }} />
+          <Skeleton variant="rounded" height={44} sx={{ flex: 1 }} />
+        </Stack>
+      </Stack>
+      <Skeleton variant="rounded" width={100} height={44} />
+    </Stack>
+  );
+}
+
 export default function WalkInSettings() {
+  useDocumentTitle("Walk-in settings");
   const { eventId } = useParams({
     from: "/app-shell/admin/events/$eventId/walkIn",
   });
@@ -78,6 +136,7 @@ export default function WalkInSettings() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
   const [removePending, setRemovePending] = useState(false);
   const [enabledDraft, setEnabledDraft] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
@@ -112,10 +171,14 @@ export default function WalkInSettings() {
       .then((blob) => {
         if (cancelled) return;
         blobUrl = URL.createObjectURL(blob);
+        setImageFailed(false);
         setImageUrl(blobUrl);
       })
       .catch(() => {
-        if (!cancelled) setImageUrl(null);
+        if (!cancelled) {
+          setImageFailed(true);
+          setImageUrl(null);
+        }
       });
 
     return () => {
@@ -123,6 +186,8 @@ export default function WalkInSettings() {
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
   }, [eventId, settings?.hasWaitingImage, api]);
+
+  const imageLoading = !!settings?.hasWaitingImage && !imageUrl && !imageFailed;
 
   useEffect(() => {
     return () => {
@@ -250,8 +315,14 @@ export default function WalkInSettings() {
     }, "image/png");
   };
 
+  const goBack = () =>
+    navigate({
+      to: "/admin/events/$eventId/settings",
+      params: { eventId },
+    });
+
   if (eventQuery.isLoading || settingsQuery.isLoading) {
-    return <LinearProgress />;
+    return <WalkInSettingsSkeleton onBack={goBack} />;
   }
 
   const ready = !!eventQuery.data && !!settings;
@@ -262,18 +333,21 @@ export default function WalkInSettings() {
       <PageHeader
         title="Walk-in guests"
         subtitle={eventQuery.data?.name}
-        onBack={() =>
-          navigate({
-            to: "/admin/events/$eventId/settings",
-            params: { eventId },
-          })
-        }
+        onBack={goBack}
       />
 
       {!ready && (
-        <Alert severity="error">
-          Could not load the walk-in settings. Refresh to try again.
-        </Alert>
+        <ErrorState
+          error={
+            settingsQuery.error ??
+            eventQuery.error ??
+            new Error("Could not load the walk-in settings.")
+          }
+          onRetry={() => {
+            void eventQuery.refetch();
+            void settingsQuery.refetch();
+          }}
+        />
       )}
 
       <Stack spacing={1}>
@@ -309,6 +383,7 @@ export default function WalkInSettings() {
           prompt="Upload image"
           onFileSelect={handleFileSelect}
           disabled={!ready || saving}
+          previewLoading={imageLoading}
         />
         <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
           {(previewUrl || imageUrl) && !removePending && (
@@ -331,33 +406,33 @@ export default function WalkInSettings() {
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: doorLink
-              ? linkRow
-                ? "auto minmax(0, 1fr)"
-                : "88px minmax(0, 1fr)"
-              : "minmax(0, 1fr)",
+            // The QR column is always present so the link field does not shift
+            // when the door link arrives.
+            gridTemplateColumns: linkRow
+              ? "auto minmax(0, 1fr)"
+              : "88px minmax(0, 1fr)",
             gap: 2,
             alignItems: linkRow ? "stretch" : "start",
           }}
         >
-          {doorLink && (
-            <Box sx={{ display: "grid", minWidth: 0, minHeight: 0 }}>
-              <Box
-                sx={{
-                  position: "relative",
-                  height: linkRow ? "100%" : 88,
-                  aspectRatio: "1",
-                  width: linkRow ? "auto" : 88,
-                  maxHeight: "100%",
-                  minWidth: 0,
-                  minHeight: 0,
-                  boxSizing: "border-box",
-                  border: 1,
-                  borderColor: "divider",
-                  borderRadius: 1,
-                  bgcolor: "common.white",
-                }}
-              >
+          <Box sx={{ display: "grid", minWidth: 0, minHeight: 0 }}>
+            <Box
+              sx={{
+                position: "relative",
+                height: linkRow ? "100%" : 88,
+                aspectRatio: "1",
+                width: linkRow ? "auto" : 88,
+                maxHeight: "100%",
+                minWidth: 0,
+                minHeight: 0,
+                boxSizing: "border-box",
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1,
+                bgcolor: "common.white",
+              }}
+            >
+              {doorLink ? (
                 <QRCodeSVG
                   value={doorLink}
                   title="QR code for the walk-in form"
@@ -368,9 +443,20 @@ export default function WalkInSettings() {
                     height: "calc(100% - 16px)",
                   }}
                 />
-              </Box>
+              ) : (
+                <Skeleton
+                  variant="rounded"
+                  sx={{
+                    position: "absolute",
+                    inset: 0,
+                    width: "100%",
+                    height: "100%",
+                    borderRadius: 0,
+                  }}
+                />
+              )}
             </Box>
-          )}
+          </Box>
           <Stack spacing={1} sx={{ minWidth: 0 }}>
             <TextField
               fullWidth

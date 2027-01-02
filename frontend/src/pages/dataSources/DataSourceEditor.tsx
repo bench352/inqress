@@ -9,10 +9,10 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
-  LinearProgress,
   MenuItem,
   Paper,
   Select,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -34,6 +34,7 @@ import { ApiError, useApi } from "@/api";
 import { listAttributes } from "@/api/attributes";
 import { queryKeys } from "@/api/events";
 import DataHandlingStep from "@/components/DataHandlingStep";
+import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import ResponsiveStepper from "@/components/ResponsiveStepper";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -145,6 +146,7 @@ function DataSourceEditorForm({
     !isEdit && debouncedUrl === url ? googleSheetsExportUrl(url) : null;
 
   const columns = selectedSheet ? (sheets?.[selectedSheet]?.columns ?? []) : [];
+  const skeletonColumns = columns.length > 0 ? columns : ["", "", ""];
 
   const attributesQuery = useQuery({
     queryKey: queryKeys.attributes(eventId),
@@ -507,22 +509,42 @@ function DataSourceEditorForm({
           </Typography>
 
           {attributesQuery.isError ? (
-            <Alert
-              severity="error"
-              action={
-                <Button
-                  color="inherit"
-                  size="small"
-                  onClick={() => attributesQuery.refetch()}
-                >
-                  Retry
-                </Button>
-              }
-            >
-              Could not load additional attributes.
-            </Alert>
+            <ErrorState
+              error={attributesQuery.error}
+              onRetry={() => attributesQuery.refetch()}
+            />
           ) : !attributesQuery.data ? (
-            <LinearProgress />
+            <TableContainer component={Paper} variant="outlined">
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    {skeletonColumns.map((_, index) => (
+                      <TableCell key={index}>
+                        <Skeleton variant="rounded" width={100} height={40} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  <TableRow>
+                    {skeletonColumns.map((_, index) => (
+                      <TableCell key={index}>
+                        <Skeleton variant="text" width={60} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {Array.from({ length: 5 }).map((_, rowIndex) => (
+                    <TableRow key={rowIndex}>
+                      {skeletonColumns.map((_, cellIndex) => (
+                        <TableCell key={cellIndex}>
+                          <Skeleton variant="text" />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
           ) : (
             <>
               {columns.length > 0 ? (
@@ -715,11 +737,20 @@ export default function DataSourceEditor() {
       />
 
       {sourceId && sourceQuery.isError ? (
-        <Alert severity="error">This data source no longer exists.</Alert>
+        <ErrorState
+          error={sourceQuery.error}
+          onRetry={() => sourceQuery.refetch()}
+        />
       ) : sourceId && !sourceQuery.data ? (
-        <Typography variant="body1" color="textSecondary">
-          Loading...
-        </Typography>
+        <Stack spacing={2}>
+          <Skeleton variant="rounded" height={40} />
+          <Skeleton variant="text" width="75%" />
+          <Skeleton variant="rounded" height={56} />
+          <Skeleton variant="rounded" height={56} />
+          <Skeleton variant="text" width={220} />
+          <Skeleton variant="text" width="55%" />
+          <Skeleton variant="rounded" width={120} height={37} />
+        </Stack>
       ) : (
         <DataSourceEditorForm eventId={eventId} source={sourceQuery.data} />
       )}

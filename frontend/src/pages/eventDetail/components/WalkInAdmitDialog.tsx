@@ -11,6 +11,7 @@ import AttributeValueGrid from "./AttributeValueGrid";
 import type { ParticipantItem } from "../useEventDetail";
 
 interface Props {
+  open: boolean;
   eventId: string;
   participant: ParticipantItem;
   onClose: () => void;
@@ -25,6 +26,7 @@ function leftoverValuesFor(participant: ParticipantItem) {
 }
 
 export default function WalkInAdmitDialog({
+  open,
   eventId,
   participant,
   onClose,
@@ -96,7 +98,7 @@ export default function WalkInAdmitDialog({
 
   return (
     <AppDialog
-      open
+      open={open}
       onClose={onClose}
       title="A walk-in guest is waiting for your approval"
     >

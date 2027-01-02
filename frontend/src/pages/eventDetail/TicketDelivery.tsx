@@ -1,20 +1,24 @@
 import { useState } from "react";
 import {
   Alert,
+  Box,
   Button,
   Chip,
   Divider,
-  LinearProgress,
+  IconButton,
+  Skeleton,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
 import SaveIcon from "@mui/icons-material/Save";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import OutgoingMailIcon from "@mui/icons-material/OutgoingMail";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSnackbar } from "notistack";
 import { getErrorMessage, useApi } from "@/api";
+import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import SectionHeading from "@/components/SectionHeading";
 import { useAppInfo } from "@/providers/useAppInfo";
@@ -120,12 +124,93 @@ export default function TicketDelivery() {
     setSaving(false);
   };
 
+  const goBack = () =>
+    navigate({
+      to: "/admin/events/$eventId/settings",
+      params: { eventId },
+    });
+
   if (
     eventQuery.isLoading ||
     settingsQuery.isLoading ||
     templateQuery.isLoading
   ) {
-    return <LinearProgress />;
+    return (
+      <Stack
+        spacing={2}
+        sx={{ maxWidth: 960 }}
+        role="status"
+        aria-label="Loading ticket delivery settings"
+        aria-busy="true"
+      >
+        {eventQuery.data ? (
+          <PageHeader
+            title="Ticket delivery"
+            subtitle={eventQuery.data.name}
+            onBack={goBack}
+          />
+        ) : (
+          <Stack direction="row" spacing={0} sx={{ alignItems: "center" }}>
+            <IconButton
+              size="large"
+              aria-label="Go back"
+              onClick={goBack}
+              sx={{ flexShrink: 0 }}
+            >
+              <ArrowBackIcon fontSize="inherit" />
+            </IconButton>
+            <Stack spacing={0} sx={{ minWidth: 0 }}>
+              <Typography variant="h6" component="h1" noWrap>
+                Ticket delivery
+              </Typography>
+              <Skeleton variant="text" width={140} />
+            </Stack>
+          </Stack>
+        )}
+
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <SectionHeading icon={<OutgoingMailIcon />}>
+            Email behavior
+          </SectionHeading>
+          {!emailConfigured && (
+            <Chip
+              label="Email account is not configured"
+              color="warning"
+              size="small"
+            />
+          )}
+        </Stack>
+        <Typography variant="body1">
+          Customize how email ticket delivery works. Leave blank to use default
+          value shown.
+        </Typography>
+        <SkeletonField label="Sender name" />
+        <SkeletonField label="Subject line" />
+
+        <Divider />
+
+        <SectionHeading icon={<HistoryEduIcon />}>
+          Message template
+        </SectionHeading>
+        <Typography variant="body1">
+          Write the message that is delivered alongside every ticket. Use{" "}
+          <strong>[+ Field]</strong> to include key information into the
+          template.
+          {emailFooterEnabled &&
+            " (A short InQRess footer is also added when this is sent by email.)"}
+        </Typography>
+        <Skeleton variant="rounded" height={300} />
+
+        <Button
+          variant="contained"
+          startIcon={<SaveIcon />}
+          disabled
+          sx={{ alignSelf: "flex-start" }}
+        >
+          Save
+        </Button>
+      </Stack>
+    );
   }
 
   return (
@@ -133,12 +218,7 @@ export default function TicketDelivery() {
       <PageHeader
         title="Ticket delivery"
         subtitle={eventQuery.data?.name}
-        onBack={() =>
-          navigate({
-            to: "/admin/events/$eventId/settings",
-            params: { eventId },
-          })
-        }
+        onBack={goBack}
       />
 
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -185,9 +265,10 @@ export default function TicketDelivery() {
           />
         </Stack>
       ) : (
-        <Alert severity="error">
-          Could not load the email settings. Refresh to try again.
-        </Alert>
+        <ErrorState
+          error={settingsQuery.error}
+          onRetry={() => settingsQuery.refetch()}
+        />
       )}
 
       <Divider />
@@ -210,9 +291,10 @@ export default function TicketDelivery() {
           />
         </>
       ) : (
-        <Alert severity="error">
-          Could not load the message template. Refresh to try again.
-        </Alert>
+        <ErrorState
+          error={templateQuery.error}
+          onRetry={() => templateQuery.refetch()}
+        />
       )}
 
       {saveError && <Alert severity="error">{saveError}</Alert>}
@@ -228,5 +310,38 @@ export default function TicketDelivery() {
         Save
       </Button>
     </Stack>
+  );
+}
+
+/** Outlined TextField shape with its floating label, value shimmering. */
+function SkeletonField({ label }: { label: string }) {
+  return (
+    <Box
+      sx={{
+        position: "relative",
+        height: 56,
+        border: 1,
+        borderColor: "rgba(0, 0, 0, 0.23)",
+        borderRadius: 1,
+        px: 1.75,
+        display: "flex",
+        alignItems: "center",
+      }}
+    >
+      <Typography
+        variant="caption"
+        sx={{
+          position: "absolute",
+          top: -9,
+          left: 10,
+          px: 0.5,
+          bgcolor: "background.paper",
+          color: "text.secondary",
+        }}
+      >
+        {label}
+      </Typography>
+      <Skeleton variant="text" sx={{ width: "45%" }} />
+    </Box>
   );
 }

@@ -1,5 +1,10 @@
 import { useEffect } from "react";
-import { Button, type SxProps, type Theme } from "@mui/material";
+import {
+  Button,
+  CircularProgress,
+  type SxProps,
+  type Theme,
+} from "@mui/material";
 import BrowserUpdatedIcon from "@mui/icons-material/BrowserUpdated";
 import { useSnackbar, type SnackbarKey } from "notistack";
 
@@ -10,6 +15,33 @@ type DismissSnackbar = (key: SnackbarKey) => void;
 let enqueue: EnqueueSnackbar | null = null;
 let dismissSnackbar: DismissSnackbar | null = null;
 let pendingUpdate: UpdateSW | null = null;
+let updatingKey: SnackbarKey | null = null;
+
+const snackbarSx: SxProps<Theme> = {
+  "&&": {
+    backgroundColor: (theme) => theme.vars?.palette.SnackbarContent.bg,
+    color: (theme) => theme.vars?.palette.SnackbarContent.color,
+  },
+};
+
+// Companion devices auto-apply: a spinner instead of the Update/later prompt.
+// eslint-disable-next-line react-refresh/only-export-components
+export function showUpdating() {
+  if (!enqueue) return;
+  const options = {
+    persist: true,
+    preventDuplicate: true,
+    icon: <CircularProgress size={20} color="inherit" />,
+    sx: snackbarSx,
+  };
+  updatingKey = enqueue("Updating…", options);
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function dismissUpdating() {
+  if (updatingKey !== null) dismissSnackbar?.(updatingKey);
+  updatingKey = null;
+}
 
 function enqueueUpdatePrompt(
   updateSW: UpdateSW,
@@ -17,10 +49,7 @@ function enqueueUpdatePrompt(
   dismiss: DismissSnackbar,
 ) {
   const sx: SxProps<Theme> = {
-    "&&": {
-      backgroundColor: (theme) => theme.vars?.palette.SnackbarContent.bg,
-      color: (theme) => theme.vars?.palette.SnackbarContent.color,
-    },
+    ...snackbarSx,
     flexWrap: "wrap",
     alignItems: "center",
     "& .MuiAlert-action": {

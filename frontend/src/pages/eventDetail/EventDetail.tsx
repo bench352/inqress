@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   Box,
   Button,
   Card,
   Divider,
   IconButton,
   InputAdornment,
-  LinearProgress,
+  Skeleton,
   Stack,
   TextField,
   ToggleButton,
@@ -40,7 +39,6 @@ import AddParticipantsButton from "./components/AddParticipantsButton";
 import ActionsSection from "./components/ActionsSection";
 import ParticipantDetailsDialog from "./components/ParticipantDetailsDialog";
 import AttendanceSummary from "./components/AttendanceSummary";
-import ImportResultDialog from "./components/ImportResultDialog";
 import ModeDialog from "./components/ModeDialog";
 import PairCompanionDialog from "./components/PairCompanionDialog";
 import SessionPickerDialog from "./components/SessionPickerDialog";
@@ -49,6 +47,7 @@ import WalkInAdmitDialog from "./components/WalkInAdmitDialog";
 import RingForHelpDialog from "./components/RingForHelpDialog";
 import ParticipantGrid from "./components/ParticipantGrid";
 import EmptyState from "@/components/EmptyState";
+import ErrorState from "@/components/ErrorState";
 import SectionHeading from "@/components/SectionHeading";
 import { useApi } from "@/api";
 import { useAppInfo } from "@/providers/useAppInfo";
@@ -87,8 +86,6 @@ export default function EventDetail() {
       ticketZipDownloadId,
       ticketZipErrorCount,
       downloadTicketZip,
-      resultDialog,
-      dismissResultDialog,
       walkInAdmit,
       dismissWalkInAdmit,
       openWalkInAdmit,
@@ -122,6 +119,18 @@ export default function EventDetail() {
     participants.find((p) => p.walkInCode != null && p.walkInWaiting)?.id ??
     null;
   const dismissedWalkInIdRef = useRef<string | null>(null);
+  const [dismissingRingForHelp, setDismissingRingForHelp] = useState(false);
+  const [lastWalkInGuest, setLastWalkInGuest] =
+    useState<ParticipantItem | null>(null);
+  const [lastSelectedParticipant, setLastSelectedParticipant] =
+    useState<ParticipantItem | null>(null);
+  if (walkInGuest && walkInGuest !== lastWalkInGuest) {
+    setLastWalkInGuest(walkInGuest);
+  }
+  if (selectedParticipant && selectedParticipant !== lastSelectedParticipant) {
+    setLastSelectedParticipant(selectedParticipant);
+  }
+  const shownParticipant = selectedParticipant ?? lastSelectedParticipant;
 
   // Reconcile the approval dialog against the server's waiting flag, so a refresh
   // or reconnect reopens it. A manual close is remembered until that guest leaves.
@@ -144,6 +153,7 @@ export default function EventDetail() {
   }, [walkInAdmit, dismissWalkInAdmit]);
 
   const handleDismissRingForHelp = useCallback(async () => {
+    setDismissingRingForHelp(true);
     dismissRingForHelp();
     try {
       await api.post(`/api/events/${eventId}/ringForHelp/dismiss`);
@@ -152,6 +162,8 @@ export default function EventDetail() {
       enqueueSnackbar("Could not dismiss the ring. Try again.", {
         variant: "error",
       });
+    } finally {
+      setDismissingRingForHelp(false);
     }
   }, [api, eventId, dismissRingForHelp, openRingForHelp, enqueueSnackbar]);
 
@@ -335,22 +347,40 @@ export default function EventDetail() {
     debouncedParticipantSearchQuery,
   ]);
 
-  const undeliveredReadyCount = participants.filter(
-    (a) =>
-      a.isTicketReady &&
-      !a.isTicketDelivered &&
-      a.email &&
-      a.activated === true,
-  ).length;
-  const pendingCount = participants.filter(
-    (a) => a.activated == null && a.walkInCode == null,
-  ).length;
-  const isTicketNotReady = (a: ParticipantItem) =>
-    !a.sessions.some((s) => s.checkedInAt != null) &&
-    !a.isTicketReady &&
-    a.walkInCode == null;
-  const notReadyCount = participants.filter(isTicketNotReady).length;
-  const notReadyIds = participants.filter(isTicketNotReady).map((a) => a.id);
+  const { undeliveredReadyCount, pendingCount, notReadyCount, notReadyIds } =
+    useMemo(() => {
+      let undeliveredReadyCount = 0;
+      let pendingCount = 0;
+      let notReadyCount = 0;
+      const notReadyIds: string[] = [];
+      for (const a of participants) {
+        if (
+          a.isTicketReady &&
+          !a.isTicketDelivered &&
+          a.email &&
+          a.activated === true
+        ) {
+          undeliveredReadyCount++;
+        }
+        if (a.activated == null && a.walkInCode == null) {
+          pendingCount++;
+        }
+        if (
+          !a.sessions.some((s) => s.checkedInAt != null) &&
+          !a.isTicketReady &&
+          a.walkInCode == null
+        ) {
+          notReadyCount++;
+          notReadyIds.push(a.id);
+        }
+      }
+      return {
+        undeliveredReadyCount,
+        pendingCount,
+        notReadyCount,
+        notReadyIds,
+      };
+    }, [participants]);
 
   const hasActionsContent =
     filteredPending.length > 0 ||
@@ -364,28 +394,17 @@ export default function EventDetail() {
 
   if (eventError || sessionsError) {
     return (
-      <Alert
-        severity="error"
-        action={
-          <Button
-            color="inherit"
-            size="small"
-            onClick={() => {
-              refetchEvent();
-              refetchSessions();
-            }}
-          >
-            Retry
-          </Button>
-        }
-      >
-        Failed to load this event.
-      </Alert>
+      <Stack spacing={2}>
+        {eventError && <ErrorState error={eventError} onRetry={refetchEvent} />}
+        {sessionsError && (
+          <ErrorState error={sessionsError} onRetry={refetchSessions} />
+        )}
+      </Stack>
     );
   }
 
   if (isEventLoading || isSessionsLoading || !event || !activeSession) {
-    return <LinearProgress />;
+    return <EventPageSkeleton />;
   }
 
   const actionButtons = isWide ? (
@@ -596,7 +615,7 @@ export default function EventDetail() {
         />
       )}
 
-      {isParticipantsLoading && <LinearProgress />}
+      {isParticipantsLoading && <ParticipantCardsSkeleton />}
 
       {totalCount === 0 && !isParticipantsLoading && (
         <EmptyState
@@ -764,14 +783,6 @@ export default function EventDetail() {
 
       <AddParticipantsButton eventId={eventId} />
 
-      {resultDialog && (
-        <ImportResultDialog
-          eventId={eventId}
-          resultId={resultDialog.resultId}
-          onClose={dismissResultDialog}
-        />
-      )}
-
       <ModeDialog
         open={modeDialogOpen}
         currentMode={event.mode}
@@ -797,22 +808,25 @@ export default function EventDetail() {
         onClose={closePair}
       />
 
-      {walkInGuest && (
+      {lastWalkInGuest && (
         <WalkInAdmitDialog
+          open={walkInGuest != null}
           eventId={eventId}
-          participant={walkInGuest}
+          participant={walkInGuest ?? lastWalkInGuest}
           onClose={closeWalkInDialog}
         />
       )}
 
       <RingForHelpDialog
         open={ringForHelp}
+        loading={dismissingRingForHelp}
         onDismiss={() => void handleDismissRingForHelp()}
       />
 
-      {selectedParticipant && (
+      {shownParticipant && (
         <ParticipantDetailsDialog
-          participant={selectedParticipant}
+          open={selectedParticipant != null}
+          participant={shownParticipant}
           eventId={eventId}
           eventName={event.name}
           eventMode={event.mode}
@@ -821,15 +835,70 @@ export default function EventDetail() {
           onStep={(step) =>
             go(
               step
-                ? { participant: selectedParticipant.id, step }
-                : { participant: selectedParticipant.id },
+                ? { participant: shownParticipant.id, step }
+                : { participant: shownParticipant.id },
               false,
             )
           }
           onClose={() => go({}, true)}
-          onReviewWalkIn={() => reviewWalkIn(selectedParticipant.id)}
+          onReviewWalkIn={() => reviewWalkIn(shownParticipant.id)}
         />
       )}
+    </Stack>
+  );
+}
+
+const PARTICIPANT_SKELETON_ROWS = 3;
+
+function ParticipantCardsSkeleton({
+  rows = PARTICIPANT_SKELETON_ROWS,
+}: {
+  rows?: number;
+}) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+        gap: 2,
+      }}
+    >
+      {Array.from({ length: rows * 2 }, (_, i) => (
+        <Skeleton key={i} variant="rounded" height={132} />
+      ))}
+    </Box>
+  );
+}
+
+function EventPageSkeleton() {
+  return (
+    <Stack spacing={2} sx={{ pb: 10 }}>
+      <Card variant="outlined">
+        <Box sx={{ p: 2 }}>
+          <Stack spacing={1}>
+            <Skeleton
+              variant="text"
+              width="45%"
+              sx={{ fontSize: "2.125rem" }}
+            />
+            <Skeleton variant="text" width="70%" />
+          </Stack>
+        </Box>
+        <Divider />
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={2}
+          sx={{ p: 2 }}
+        >
+          <Skeleton variant="rounded" height={56} sx={{ flex: 1 }} />
+          <Skeleton variant="rounded" height={56} sx={{ flex: 1 }} />
+        </Stack>
+        <Divider />
+        <Box sx={{ p: 2 }}>
+          <Skeleton variant="rounded" height={48} />
+        </Box>
+      </Card>
+      <ParticipantCardsSkeleton />
     </Stack>
   );
 }

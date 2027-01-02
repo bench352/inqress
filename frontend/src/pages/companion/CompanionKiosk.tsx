@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Box, ThemeProvider, Typography } from "@mui/material";
+import { Box, Button, Dialog, ThemeProvider, Typography } from "@mui/material";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import { themeColor } from "@/themeColor";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { setUpdateBusy } from "@/utils/updateGate";
+import EmptyState from "@/components/EmptyState";
 
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { useParams } from "@tanstack/react-router";
@@ -72,6 +75,7 @@ const KIOSK_FONTS = [
 
 export default function CompanionKiosk() {
   useThemeColor(themeColor.light);
+  useDocumentTitle("Kiosk");
   const { eventId } = useParams({ strict: false }) as { eventId: string };
   const api = useCompanionApi();
   const [unpaired, setUnpaired] = useState(false);
@@ -425,6 +429,18 @@ export default function CompanionKiosk() {
     walkInOpenRef.current = walkInOpen;
   }, [dialog, display, pendingConfirm, waitingGuest, walkInOpen]);
 
+  // An update reload must not cut a walk-in wait, a result or an open dialog.
+  const updateBusy =
+    dialog !== null ||
+    walkInOpen ||
+    waitingGuest !== null ||
+    scanResult !== null ||
+    pendingConfirm !== null;
+  useEffect(() => {
+    setUpdateBusy(updateBusy);
+  }, [updateBusy]);
+  useEffect(() => () => setUpdateBusy(false), []);
+
   // A kiosk shares the browser with the admin pages; leaving the admin signed
   // in would expose the admin section to whoever walks up to the device.
   useClearAdminSession();
@@ -461,16 +477,8 @@ export default function CompanionKiosk() {
   // the kiosk started is in the list. A failure keeps the list already shown.
   useEffect(() => {
     if (dialog !== "phone") return;
-    let cancelled = false;
-    void (async () => {
-      const options = await refreshCodes();
-      if (cancelled) return;
-      if (options.length === 0) closeDialog();
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [dialog, refreshCodes, closeDialog]);
+    void refreshCodes();
+  }, [dialog, refreshCodes]);
 
   useKioskStream({
     eventId,
@@ -629,20 +637,40 @@ export default function CompanionKiosk() {
           }
         />
 
-        {dialog === "phone" && (
-          <KioskPhoneDialog
-            open
-            eventId={eventId}
-            accentColor={accentColor ?? "#000000"}
-            countryCodes={phoneCountryCodes}
-            defaultCountryCode={phoneCountryDefaultCode}
-            onClose={closeDialog}
-            onCheckinStart={beginOwnCheckin}
-            onCheckinSettled={finishOwnCheckin}
-            onUnpaired={handleUnpaired}
-            paused={batteryOpen}
-          />
-        )}
+        {dialog === "phone" &&
+          (phoneCountryCodes.length > 0 ? (
+            <KioskPhoneDialog
+              open
+              eventId={eventId}
+              accentColor={accentColor ?? "#000000"}
+              countryCodes={phoneCountryCodes}
+              defaultCountryCode={phoneCountryDefaultCode}
+              onClose={closeDialog}
+              onCheckinStart={beginOwnCheckin}
+              onCheckinSettled={finishOwnCheckin}
+              onUnpaired={handleUnpaired}
+              paused={batteryOpen}
+            />
+          ) : (
+            <Dialog open fullScreen transitionDuration={0}>
+              <Box sx={KIOSK_DISABLED_SX}>
+                <EmptyState
+                  icon={<WarningAmberIcon />}
+                  actions={
+                    <Button
+                      variant="outlined"
+                      size="large"
+                      onClick={closeDialog}
+                    >
+                      Close
+                    </Button>
+                  }
+                >
+                  Phone check-in is not available for this event.
+                </EmptyState>
+              </Box>
+            </Dialog>
+          ))}
         {dialog === "email" && (
           <KioskEmailDialog
             open

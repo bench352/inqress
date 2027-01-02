@@ -1,9 +1,10 @@
 import {
   Box,
   Button,
-  CircularProgress,
   Divider,
   Paper,
+  Skeleton,
+  Stack,
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -101,9 +102,27 @@ export default function EmailTicketDialog({
     >
       <Box sx={{ mt: 1 }}>
         {previewQuery.isLoading && (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-            <CircularProgress />
-          </Box>
+          <Paper variant="outlined" sx={{ overflow: "hidden" }}>
+            {[0, 1, 2].map((row) => (
+              <Box key={row}>
+                <Box sx={{ px: 2, py: 1 }}>
+                  <Skeleton
+                    variant="text"
+                    width={row === 0 ? "45%" : row === 1 ? "35%" : "55%"}
+                  />
+                </Box>
+                <Divider />
+              </Box>
+            ))}
+            <Box sx={{ p: 2 }}>
+              <Stack spacing={1}>
+                <Skeleton variant="text" width="92%" />
+                <Skeleton variant="text" width="86%" />
+                <Skeleton variant="text" width="70%" />
+                <Skeleton variant="text" width="80%" />
+              </Stack>
+            </Box>
+          </Paper>
         )}
         {!previewQuery.isLoading && !previewHtml && (
           <Typography color="error">

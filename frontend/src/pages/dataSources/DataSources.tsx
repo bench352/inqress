@@ -10,6 +10,7 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
+  Skeleton,
   Stack,
   Switch,
   Typography,
@@ -34,6 +35,7 @@ import {
 import { getEvent, queryKeys } from "@/api/events";
 import AppDialog from "@/components/AppDialog";
 import EmptyState from "@/components/EmptyState";
+import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import { useDataSourceSync } from "@/providers/useDataSourceSync";
 import {
@@ -184,7 +186,42 @@ export default function DataSources() {
         }
       />
 
-      {!sourcesQuery.isLoading && sources.length === 0 && (
+      {sourcesQuery.isError && !sourcesQuery.data && (
+        <ErrorState
+          error={sourcesQuery.error}
+          onRetry={() => sourcesQuery.refetch()}
+        />
+      )}
+
+      {sourcesQuery.isLoading &&
+        Array.from({ length: 2 }).map((_, index) => (
+          <Card key={index} variant="outlined" sx={{ p: 2 }}>
+            <Stack spacing={1.5}>
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: "center", flexWrap: "wrap" }}
+              >
+                <Skeleton variant="text" width={160} height={32} />
+                <Skeleton variant="rounded" width={72} height={24} />
+              </Stack>
+              <Skeleton variant="text" width="60%" />
+              <Skeleton variant="text" width="45%" />
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: "center", flexWrap: "wrap" }}
+              >
+                <Skeleton variant="rounded" width={112} height={37} />
+                <Skeleton variant="rounded" width={84} height={37} />
+                <Skeleton variant="rounded" width={96} height={37} />
+                <Skeleton variant="rounded" width={140} height={38} />
+              </Stack>
+            </Stack>
+          </Card>
+        ))}
+
+      {sourcesQuery.isSuccess && sources.length === 0 && (
         <EmptyState icon={<DatasetLinkedIcon />}>
           No data sources yet. Add one to keep the guest list up to date from a
           spreadsheet.

@@ -30,6 +30,8 @@ export function useEvents() {
     events: eventsQuery.data ?? [],
     isLoading: eventsQuery.isLoading,
     isError: eventsQuery.isError,
+    error: eventsQuery.error,
+    refetch: eventsQuery.refetch,
     createEvent: createEventMutation.mutateAsync,
     isCreating: createEventMutation.isPending,
   };

@@ -1,12 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Box,
   Button,
   CircularProgress,
   Divider,
   IconButton,
-  LinearProgress,
   Paper,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -16,6 +16,7 @@ import {
   TableRow,
   Typography,
 } from "@mui/material";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 import SendIcon from "@mui/icons-material/Send";
@@ -26,12 +27,45 @@ import ConflictDialog from "@/components/ConflictDialog";
 import PageHeader from "@/components/PageHeader";
 import DOMPurify from "dompurify";
 import { ApiError, useApi } from "@/api";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useRedirectIfEventMissing } from "@/hooks/useRedirectIfEventMissing";
 import { useAppInfo } from "@/providers/useAppInfo";
 import type { ParticipantItem } from "../eventDetail/useEventDetail";
 import type { EventItem } from "@/domain/events";
 
+function BulkTicketDeliverySkeleton() {
+  return (
+    <Box
+      role="status"
+      aria-label="Loading bulk ticket delivery"
+      aria-busy="true"
+      sx={{ display: "flex", flexDirection: { xs: "column", md: "row" } }}
+    >
+      <Box sx={{ flex: 1, p: { xs: 2, md: 4 } }}>
+        <Stack spacing={3}>
+          <Skeleton variant="rounded" height={40} width={260} />
+          <Skeleton variant="text" sx={{ fontSize: "1rem" }} />
+          <Skeleton variant="rounded" height={40} />
+          <Stack spacing={1}>
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} variant="rounded" height={36} />
+            ))}
+          </Stack>
+          <Skeleton variant="rounded" width={140} height={44} />
+        </Stack>
+      </Box>
+      <Box sx={{ flex: 1, p: { xs: 2, md: 3 } }}>
+        <Stack spacing={2}>
+          <Skeleton variant="rounded" height={100} />
+          <Skeleton variant="rounded" height={320} />
+        </Stack>
+      </Box>
+    </Box>
+  );
+}
+
 export default function BulkTicketDelivery() {
+  useDocumentTitle("Bulk ticket delivery");
   const { eventId } = useParams({
     from: "/app-shell/admin/events/$eventId/bulkTicketDelivery",
   });
@@ -72,6 +106,16 @@ export default function BulkTicketDelivery() {
 
   const [previewIndex, setPreviewIndex] = useState(0);
   const [conflictDetail, setConflictDetail] = useState<string | null>(null);
+
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual returns non-memoizable measurement callbacks
+  const rowVirtualizer = useVirtualizer({
+    count: undeliveredReady.length,
+    getScrollElement: () => tableScrollRef.current,
+    estimateSize: () => 37,
+    overscan: 10,
+    getItemKey: (index) => undeliveredReady[index]?.id ?? index,
+  });
 
   const clampedIndex = Math.min(
     previewIndex,
@@ -145,10 +189,12 @@ export default function BulkTicketDelivery() {
     navigate({ to: "/admin/events/$eventId", params: { eventId } });
 
   if (eventQuery.isLoading || participantsQuery.isLoading) {
-    return <LinearProgress />;
+    return <BulkTicketDeliverySkeleton />;
   }
 
   const event = eventQuery.data;
+  const virtualRows = rowVirtualizer.getVirtualItems();
+  const lastVirtualRow = virtualRows[virtualRows.length - 1];
 
   return (
     <Box
@@ -171,8 +217,13 @@ export default function BulkTicketDelivery() {
           </Typography>
 
           {undeliveredReady.length > 0 ? (
-            <TableContainer component={Paper} variant="outlined">
-              <Table size="small">
+            <TableContainer
+              component={Paper}
+              variant="outlined"
+              ref={tableScrollRef}
+              sx={{ maxHeight: 480, overflow: "auto" }}
+            >
+              <Table size="small" stickyHeader>
                 <TableHead>
                   <TableRow>
                     <TableCell>Name</TableCell>
@@ -180,15 +231,43 @@ export default function BulkTicketDelivery() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {undeliveredReady.map((a) => (
-                    <TableRow key={a.id}>
-                      <TableCell>
-                        {a.title ? `${a.title} ` : ""}
-                        {a.name}
-                      </TableCell>
-                      <TableCell>{a.email}</TableCell>
+                  {virtualRows.length > 0 && (
+                    <TableRow aria-hidden>
+                      <TableCell
+                        colSpan={2}
+                        sx={{ height: virtualRows[0].start, p: 0, border: 0 }}
+                      />
                     </TableRow>
-                  ))}
+                  )}
+                  {virtualRows.map((virtualRow) => {
+                    const participant = undeliveredReady[virtualRow.index];
+                    return (
+                      <TableRow
+                        key={participant.id}
+                        data-index={virtualRow.index}
+                        ref={rowVirtualizer.measureElement}
+                      >
+                        <TableCell>
+                          {participant.title ? `${participant.title} ` : ""}
+                          {participant.name}
+                        </TableCell>
+                        <TableCell>{participant.email}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {lastVirtualRow && (
+                    <TableRow aria-hidden>
+                      <TableCell
+                        colSpan={2}
+                        sx={{
+                          height:
+                            rowVirtualizer.getTotalSize() - lastVirtualRow.end,
+                          p: 0,
+                          border: 0,
+                        }}
+                      />
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </TableContainer>

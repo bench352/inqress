@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import LaunchIcon from "@mui/icons-material/Launch";
 import type { QueryClient } from "@tanstack/react-query";
@@ -440,22 +440,42 @@ export function useEventStream(
     },
   });
 
-  return {
-    createParticipantProgress,
-    sendEmailProgress,
-    generateTicketQrProgress,
-    exportTicketZipProgress,
-    ticketZipDownloadId,
-    ticketZipErrorCount,
-    downloadTicketZip,
-    resultDialog,
-    dismissResultDialog,
-    walkInAdmit,
-    dismissWalkInAdmit,
-    openWalkInAdmit,
-    ringForHelp,
-    dismissRingForHelp,
-    openRingForHelp,
-    dataSourceSync,
-  };
+  return useMemo(
+    () => ({
+      createParticipantProgress,
+      sendEmailProgress,
+      generateTicketQrProgress,
+      exportTicketZipProgress,
+      ticketZipDownloadId,
+      ticketZipErrorCount,
+      downloadTicketZip,
+      resultDialog,
+      dismissResultDialog,
+      walkInAdmit,
+      dismissWalkInAdmit,
+      openWalkInAdmit,
+      ringForHelp,
+      dismissRingForHelp,
+      openRingForHelp,
+      dataSourceSync,
+    }),
+    [
+      createParticipantProgress,
+      sendEmailProgress,
+      generateTicketQrProgress,
+      exportTicketZipProgress,
+      ticketZipDownloadId,
+      ticketZipErrorCount,
+      downloadTicketZip,
+      resultDialog,
+      dismissResultDialog,
+      walkInAdmit,
+      dismissWalkInAdmit,
+      openWalkInAdmit,
+      ringForHelp,
+      dismissRingForHelp,
+      openRingForHelp,
+      dataSourceSync,
+    ],
+  );
 }

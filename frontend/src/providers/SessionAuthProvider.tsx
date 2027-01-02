@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { login as apiLogin, logout as apiLogout, session } from "../api/auth";
+import { NetworkError } from "../api/client";
 import { useBootHold } from "../components/bootHold";
 import { AuthContext } from "./useAuth";
 
@@ -12,11 +13,22 @@ export default function SessionAuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
 
   const checkSession = useCallback(async (): Promise<boolean> => {
-    const data = await session();
-    setUsername(data?.username ?? null);
-    setIsAuthenticated(data !== null);
-    setLoading(false);
-    return data !== null;
+    try {
+      const data = await session();
+      setUsername(data?.username ?? null);
+      setIsAuthenticated(data !== null);
+      return data !== null;
+    } catch (err) {
+      // Offline: trust the login stamp so the cached shell still renders;
+      // a truly expired session surfaces as 401 on the first API call.
+      if (err instanceof NetworkError && localStorage.getItem(STORAGE_KEY)) {
+        setIsAuthenticated(true);
+        return true;
+      }
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const login = useCallback(
@@ -45,7 +57,9 @@ export default function SessionAuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     const init = async () => {
-      await checkSession();
+      // Offline with a login stamp renders the shell optimistically;
+      // without one, the login page reports the network error on submit.
+      await checkSession().catch(() => {});
     };
     void init();
   }, [checkSession]);
@@ -54,7 +68,7 @@ export default function SessionAuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) {
-        checkSession();
+        checkSession().catch(() => {});
       }
     };
     window.addEventListener("storage", handleStorage);
