@@ -32,6 +32,7 @@ import service.event_stream
 import service.filenames
 import service.job_registry
 import service.markup
+import service.push
 import service.scheduler
 import service.sessions
 
@@ -712,6 +713,17 @@ def _export_zip_task(event_id: uuid.UUID) -> None:
         sticky=True,
     )
     logger.info("Exported %d ticket images for event %s", total, event_id)
+
+    service.push.send_push(
+        f"Your ticket export is ready on {event_name}",
+        "Ticket images are ready to download",
+        f"/admin/events/{event_id}",
+        tag=f"export-{event_id}",
+        topic=f"export-{str(event_id)[:16]}",
+        ttl=3600,
+        urgency="normal",
+        require_interaction=False,
+    )
 
 
 def export_zip_and_notify(event_id: uuid.UUID) -> None:

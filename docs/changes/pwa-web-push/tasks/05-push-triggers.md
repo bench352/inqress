@@ -9,11 +9,11 @@ Send pushes from the four server events: sync digest, data-source error and reco
 
 ## Spec
 
-| Area | Change |
+| File | Change |
 |---|---|
-| `backend/src/service/data_source/sync.py` | Success with `added > 0`: push title "{event} has new registrations", body "{N} new participants added via {source}", tag `sync-{sourceId}`, topic `sync-{sourceId[:16]}` (21 chars, within RFC 8030's 32-char topic cap), ttl 3600, url event detail. Failure while `push_error_notified` is false: onset push "{event}: data source error", body source name and the first line of the detail, tag `ds-{sourceId}`, url `/admin/events/{eventId}/dataSources?syncErrors={sourceId}`, then set the flag. Success while the flag is true: recovery push, then clear it. |
-| Export ZIP publisher | The module emitting `EXPORT_TICKET_ZIP_READY` gains a push "Export ready: {event}", url event detail, ttl 3600. |
-| Bulk email completion | The module finishing a batch gains a push "Email batch finished: {event}" or "Email batch failed: {event}" with sent and failed counts, url event detail, ttl 3600. |
+| `backend/src/service/data_source/sync.py` | `_push_notice` reads the event name and flag; `_set_push_error_notified` writes the flag. `sync_source` sends the onset push after a failure SSE when the flag is false: "Data sync could not work on {event}", body "Data sync from {source} encountered an error", tag/topic `ds-{sourceId}`/`ds-{sourceId[:16]}`, error URL, then sets the flag. After the success path: digest "New registrations on {event}", body "{N} new participants added via {source}", tag/topic `sync-{sourceId}`/`sync-{sourceId[:16]}`, event URL when `added > 0`; recovery "Data sync is restored on {event}", body "Error is resolved on {source}", data-sources URL when the flag is set, then clears the flag. All ttl 3600, urgency normal. |
+| `backend/src/service/ticket.py` | `_export_zip_task`: after `EXPORT_TICKET_ZIP_READY`, push "Your ticket export is ready on {event}", body "Ticket images are ready to download", tag/topic `export-{eventId}`/`export-{eventId[:16]}`, event URL, ttl 3600. |
+| `backend/src/service/email.py` | `bulk_send_task`: after the success toast, "Batch email delivery is completed on {event}"; in the outer except, "Batch email delivery crashed on {event}". Both bodies "{sent} sent, {failed} failed", tag/topic `email-{eventId}`/`email-{eventId[:16]}`, event URL, ttl 3600. |
 
 ## Verify
 

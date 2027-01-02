@@ -1,5 +1,6 @@
 import logging
 import uuid
+from typing import NamedTuple
 
 from sqlalchemy import select, update
 
@@ -11,6 +12,7 @@ import service.db
 import service.event_stream
 import service.job_registry
 import service.participants
+import service.push
 import service.ticket
 
 from .fetch import fetch_bytes
@@ -116,6 +118,33 @@ def _record_success(
         )
 
 
+class _PushNotice(NamedTuple):
+    event_name: str
+    notified: bool
+
+
+def _push_notice(source_id: uuid.UUID) -> _PushNotice | None:
+    with service.db.get_session() as session:
+        row = session.execute(
+            select(schema.orm.Event.name, schema.orm.DataSource.push_error_notified)
+            .join(
+                schema.orm.Event,
+                schema.orm.Event.id == schema.orm.DataSource.event_id,
+            )
+            .where(schema.orm.DataSource.id == source_id)
+        ).first()
+    return None if row is None else _PushNotice(row[0], row[1])
+
+
+def _set_push_error_notified(source_id: uuid.UUID, value: bool) -> None:
+    with service.db.get_session() as session:
+        session.execute(
+            update(schema.orm.DataSource)
+            .where(schema.orm.DataSource.id == source_id)
+            .values(push_error_notified=value)
+        )
+
+
 def _send_sync_event(
     event_id: uuid.UUID,
     source_id: uuid.UUID,
@@ -186,6 +215,19 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
         _send_sync_event(
             spec.event_id, spec.id, spec.name, in_progress=False, detail=detail
         )
+        notice = _push_notice(spec.id)
+        if notice is not None and not notice.notified:
+            if service.push.send_push(
+                f"Data sync could not work on {notice.event_name}",
+                f"Data sync from {spec.name} encountered an error",
+                f"/admin/events/{spec.event_id}/dataSources?syncErrors={spec.id}",
+                tag=f"ds-{spec.id}",
+                topic=f"ds-{str(spec.id)[:16]}",
+                ttl=3600,
+                urgency="normal",
+                require_interaction=False,
+            ):
+                _set_push_error_notified(spec.id, True)
         return
 
     _record_success(spec.id, summary)
@@ -216,6 +258,32 @@ def sync_source(source_id: uuid.UUID, event_id: uuid.UUID) -> None:
             service.participants.notify_participant_changed(
                 spec.event_id, pid, is_ticket_ready=True
             )
+
+    notice = _push_notice(spec.id)
+    if notice is not None:
+        if summary.added > 0:
+            service.push.send_push(
+                f"New registrations on {notice.event_name}",
+                f"{summary.added} new participants added via {spec.name}",
+                f"/admin/events/{spec.event_id}",
+                tag=f"sync-{spec.id}",
+                topic=f"sync-{str(spec.id)[:16]}",
+                ttl=3600,
+                urgency="normal",
+                require_interaction=False,
+            )
+        if notice.notified:
+            if service.push.send_push(
+                f"Data sync is restored on {notice.event_name}",
+                f"Error is resolved on {spec.name}",
+                f"/admin/events/{spec.event_id}/dataSources",
+                tag=f"ds-{spec.id}",
+                topic=f"ds-{str(spec.id)[:16]}",
+                ttl=3600,
+                urgency="normal",
+                require_interaction=False,
+            ):
+                _set_push_error_notified(spec.id, False)
 
 
 def run_sync_task(source_id: uuid.UUID, event_id: uuid.UUID) -> None:

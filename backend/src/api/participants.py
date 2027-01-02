@@ -9,6 +9,7 @@ import service.checkin
 import service.email
 import service.errors
 import service.events
+import service.from_address
 import service.markup
 import service.settings
 import service.ticket
@@ -33,7 +34,7 @@ def check_from_address() -> None:
     """A configured address that cannot be used fails the send, not the app."""
     cfg = config.get_config()
     try:
-        service.email.resolve_from_address(
+        service.from_address.resolve_from_address(
             cfg.email_smtp.from_address, cfg.email_smtp.username
         )
     except ValueError as error:

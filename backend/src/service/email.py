@@ -18,9 +18,11 @@ import service.errors
 import service.event_stream
 import service.events
 import service.filenames
+import service.from_address
 import service.job_registry
 import service.markup
 import service.participants
+import service.push
 import service.settings
 import service.ticket
 
@@ -42,21 +44,6 @@ def resolve_sender_name(
     return custom_sender_name or organization_name or "Event Organizer"
 
 
-FROM_ADDRESS_ERROR = "from_address is not an email address"
-
-
-def resolve_from_address(from_address: str | None, username: str) -> str:
-    """The address a message is sent from. Empty means the SMTP username."""
-    value = strip_line_breaks(from_address or "").strip()
-    if not value:
-        return username
-    _name, address = email.utils.parseaddr(value)
-    if "@" not in address:
-        # A configured value that cannot be used is a mistake, not a fallback.
-        raise ValueError(FROM_ADDRESS_ERROR)
-    return address
-
-
 def from_header(sender_name: str, address: str) -> str:
     return email.utils.formataddr((strip_line_breaks(sender_name), address))
 
@@ -66,7 +53,7 @@ def resolve_from(
 ) -> tuple[str | None, str | None]:
     """The header a send would use, or the reason it cannot be built."""
     try:
-        address = resolve_from_address(from_address, username)
+        address = service.from_address.resolve_from_address(from_address, username)
     except ValueError as error:
         return None, str(error)
     return from_header(sender_name, address), None
@@ -129,7 +116,7 @@ def send_ticket_email(
     cfg = config.get_config()
     if not cfg.email_smtp.host:
         raise RuntimeError("SMTP is not configured")
-    from_address = resolve_from_address(
+    from_address = service.from_address.resolve_from_address(
         cfg.email_smtp.from_address, cfg.email_smtp.username
     )
 
@@ -486,6 +473,17 @@ def bulk_send_task(event_id: uuid.UUID, participant_ids: list[uuid.UUID]) -> Non
             total,
         )
 
+        service.push.send_push(
+            f"Batch email delivery is completed on {event.name}",
+            f"{num_completed - num_errors} sent, {num_errors} failed",
+            f"/admin/events/{event_id}",
+            tag=f"email-{event_id}",
+            topic=f"email-{str(event_id)[:16]}",
+            ttl=3600,
+            urgency="normal",
+            require_interaction=False,
+        )
+
     except Exception as e:
         logger.exception("Bulk email task failed for event %s", event_id)
 
@@ -511,6 +509,17 @@ def bulk_send_task(event_id: uuid.UUID, participant_ids: list[uuid.UUID]) -> Non
                 type=schema.sse.SseType.NOTIFICATION,
                 data=schema.sse.SendEmailErrorData(detail=str(e)),
             ),
+        )
+
+        service.push.send_push(
+            f"Batch email delivery crashed on {event.name}",
+            f"{num_completed - num_errors} sent, {num_errors} failed",
+            f"/admin/events/{event_id}",
+            tag=f"email-{event_id}",
+            topic=f"email-{str(event_id)[:16]}",
+            ttl=3600,
+            urgency="normal",
+            require_interaction=False,
         )
 
 

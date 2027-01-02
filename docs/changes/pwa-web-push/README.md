@@ -108,7 +108,7 @@ Kiosk doorbell: a kiosk pill button, `NotificationsActive` icon, "Call for help"
 - Chose `#003c6c` over the app bar `#01579b`, because a darker bar reads as chrome.
 - Chose per-route theme color for the top bar over edge-to-edge strips, because Android web can only tint an opaque bar. An installed Android app's gesture bar shows the manifest `background_color`, not the page, so that bottom strip is one white color for the whole app.
 - Chose an error onset and recovery state machine over per-poll alerts, because each poll repeats the same failure.
-- Chose count-only push bodies, because lock screens render title and body in plaintext.
+- Chose push bodies that may name the event or source, and that omit the sync error text, because the name is not sensitive and the failure detail stays on the data-source screen.
 - Chose always showing the OS notification over suppressing it, because Safari revokes permission on a silent push.
 - Chose auto-generated VAPID keys in the data dir over a config field, because the operator has nothing to generate.
 - Chose a 15 s in-memory throttle over persisted state, because a restart between two taps is harmless.
@@ -120,7 +120,7 @@ Kiosk doorbell: a kiosk pill button, `NotificationsActive` icon, "Call for help"
 - [x] [02 — Install prompt and theme color](tasks/02-install-and-theme.md)
 - [x] [03 — Push backend](tasks/03-push-backend.md)
 - [x] [04 — Push frontend](tasks/04-push-frontend.md)
-- [ ] [05 — Push triggers](tasks/05-push-triggers.md)
+- [x] [05 — Push triggers](tasks/05-push-triggers.md)
 - [ ] [06 — Kiosk doorbell](tasks/06-kiosk-doorbell.md)
 
 ## References
