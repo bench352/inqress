@@ -120,7 +120,7 @@ Kiosk doorbell: a kiosk pill button, `NotificationsActive` icon, "Call for help"
 - [x] [02 — Install prompt and theme color](tasks/02-install-and-theme.md)
 - [x] [03 — Push backend](tasks/03-push-backend.md)
 - [x] [04 — Push frontend](tasks/04-push-frontend.md)
-- [ ] [05 — Push triggers](tasks/05-push-triggers.md)
+- [x] [05 — Push triggers](tasks/05-push-triggers.md)
 - [ ] [06 — Kiosk doorbell](tasks/06-kiosk-doorbell.md)
 
 ## References
