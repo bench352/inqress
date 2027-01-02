@@ -70,6 +70,24 @@ async def _csp(request, call_next):
     return response
 
 
+@app.middleware("http")
+async def _static_file_headers(request, call_next):
+    response = await call_next(request)
+    # The SPA fallback is HTML for any missing path, so it keeps its own headers.
+    if response.headers.get("content-type", "").startswith("text/html"):
+        return response
+    path = request.url.path
+    if path in ("/sw.js", "/registerSW.js") or path.startswith("/workbox-"):
+        response.headers["Cache-Control"] = "no-cache"
+        response.headers["Content-Type"] = "text/javascript"
+    elif path == "/manifest.webmanifest":
+        response.headers["Cache-Control"] = "no-cache"
+        response.headers["Content-Type"] = "application/manifest+json"
+    elif path.startswith("/assets/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
+
+
 public_router = fastapi.APIRouter(prefix="/api")
 public_router.include_router(api.health.router)
 public_router.include_router(api.companion.router)
