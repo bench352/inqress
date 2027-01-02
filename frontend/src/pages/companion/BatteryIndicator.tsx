@@ -4,7 +4,7 @@ import PowerOutlinedIcon from "@mui/icons-material/PowerOutlined";
 import Battery0BarOutlinedIcon from "@mui/icons-material/Battery0BarOutlined";
 import BatteryAlertIcon from "@mui/icons-material/BatteryAlert";
 import { type BatteryState, LOW_PERCENT } from "./useBattery";
-import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
+import lowBatterySound from "@/assets/soundEffects/CompanionBatteryLow.aac";
 import { playSound, stopSound } from "./sounds";
 
 interface Props {

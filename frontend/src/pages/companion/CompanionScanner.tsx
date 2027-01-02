@@ -29,10 +29,12 @@ import { themeColor } from "@/themeColor";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { setUpdateBusy } from "@/utils/updateGate";
 import { useSystemClock } from "@/providers/useSystemClock";
-import scannedBeep from "@/assets/soundEffects/scanner_beep.aac";
-import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
-import sessionSwitchedSound from "@/assets/soundEffects/companion_session_switched.aac";
-import ringForHelpSound from "@/assets/soundEffects/CompanionRingForHelp.aac";
+import scannedBeep from "@/assets/soundEffects/ScannerQRAccepted.aac";
+import successSound from "@/assets/soundEffects/ScannerCheckInSuccess.aac";
+import failSound from "@/assets/soundEffects/ScannerCheckInFailed.aac";
+import lowBatterySound from "@/assets/soundEffects/CompanionBatteryLow.aac";
+import sessionSwitchedSound from "@/assets/soundEffects/CompanionSessionSwitched.aac";
+import ringForHelpSound from "@/assets/soundEffects/KioskRingForHelp.aac";
 import { playSound, stopSound, useSounds } from "./sounds";
 import {
   type CheckinAttribute,
@@ -68,6 +70,8 @@ const SEEN_WINDOW_MS = 3000;
 const DISPLAY_RETRY_MS = 5000;
 const SCANNER_SOUNDS = [
   scannedBeep,
+  successSound,
+  failSound,
   lowBatterySound,
   sessionSwitchedSound,
   ringForHelpSound,
@@ -506,6 +510,7 @@ export default function CompanionScanner() {
   }, [displayLoaded, display, unpaired, loadDisplay]);
 
   const showResult = (outcome: Exclude<ScanOutcome, null>) => {
+    playSound(outcome.ok ? successSound : failSound);
     resultRef.current = outcome;
     setResult(outcome);
     if (resultTimer.current !== null) window.clearTimeout(resultTimer.current);

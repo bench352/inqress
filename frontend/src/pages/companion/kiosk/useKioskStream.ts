@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
 import { ApiError, useCompanionApi } from "@/api";
-import failSound from "@/assets/soundEffects/kiosk_error.aac";
+import failSound from "@/assets/soundEffects/KioskCheckInFailed.aac";
 import { useSseStream } from "@/hooks/useSseStream";
 import { readSessionChange } from "../sessionChange";
 import { playSound } from "../sounds";

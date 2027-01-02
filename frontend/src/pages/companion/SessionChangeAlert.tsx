@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Dialog, DialogContent, Stack, Typography } from "@mui/material";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
-import sessionSwitchedSound from "@/assets/soundEffects/companion_session_switched.aac";
+import sessionSwitchedSound from "@/assets/soundEffects/CompanionSessionSwitched.aac";
 import { playSound, stopSound } from "./sounds";
 
 const ICON_SIZE = 60;

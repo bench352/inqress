@@ -10,12 +10,12 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { useParams } from "@tanstack/react-router";
 import { useCompanionApi } from "@/api";
 import { useBootHold } from "@/components/bootHold";
-import successSound from "@/assets/soundEffects/kiosk_checkin_success.aac";
-import failSound from "@/assets/soundEffects/kiosk_error.aac";
-import confirmSound from "@/assets/soundEffects/kiosk_confirmation_needed.aac";
-import lowBatterySound from "@/assets/soundEffects/companion_battery_low.aac";
-import sessionSwitchedSound from "@/assets/soundEffects/companion_session_switched.aac";
-import ringForHelpSound from "@/assets/soundEffects/CompanionRingForHelp.aac";
+import successSound from "@/assets/soundEffects/KioskCheckInSuccess.aac";
+import failSound from "@/assets/soundEffects/KioskCheckInFailed.aac";
+import confirmSound from "@/assets/soundEffects/KioskNeedConfirmation.aac";
+import lowBatterySound from "@/assets/soundEffects/CompanionBatteryLow.aac";
+import sessionSwitchedSound from "@/assets/soundEffects/CompanionSessionSwitched.aac";
+import ringForHelpSound from "@/assets/soundEffects/KioskRingForHelp.aac";
 import CoverScreen from "./kiosk/CoverScreen";
 import ScanNotice from "./kiosk/ScanNotice";
 import {
@@ -449,6 +449,13 @@ export default function CompanionKiosk() {
   // The only thing that pauses the booth: the card is modal, the scan notice is not.
   const batteryOpen = batteryAlertOpen(battery);
   const soundsReady = useSounds(KIOSK_SOUNDS);
+
+  // Reconnect replaces the guest object, so key on the id to chime once.
+  const waitingParticipantId = waitingGuest?.participantId;
+  useEffect(() => {
+    if (!soundsReady || !waitingParticipantId) return;
+    playSound(confirmSound);
+  }, [soundsReady, waitingParticipantId]);
 
   // Preload the faces the booth paints so the first frame cannot flash a
   // fallback font; finally (not then) so a failed face cannot pin the boot

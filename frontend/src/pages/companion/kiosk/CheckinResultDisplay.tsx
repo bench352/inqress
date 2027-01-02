@@ -10,8 +10,8 @@ import {
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import successSound from "@/assets/soundEffects/kiosk_checkin_success.aac";
-import failSound from "@/assets/soundEffects/kiosk_error.aac";
+import successSound from "@/assets/soundEffects/KioskCheckInSuccess.aac";
+import failSound from "@/assets/soundEffects/KioskCheckInFailed.aac";
 import { useConfetti } from "@/hooks/useConfetti";
 import { playSound } from "../sounds";
 import {
