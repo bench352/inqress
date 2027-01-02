@@ -13,7 +13,6 @@ import { playSound } from "../sounds";
 import CheckinResultDisplay from "./CheckinResultDisplay";
 import { KioskPhaseFade } from "./KioskScreenTransition";
 import { type CheckinResponse, isSuccessDetail } from "./types";
-import { accentOnSurface, KIOSK_MARKS_SURFACE } from "./kioskStyles";
 
 type ConfirmPhase = "input" | "loading" | "success" | "error";
 
@@ -27,7 +26,6 @@ interface Props {
   countryCode: string | null;
   phone: string | null;
   email: string | null;
-  accentColor: string;
   /** A request is going out: hold the stream's copy of it. */
   onCheckinStart?: () => void;
   /** The request settled. The name is the guest's, or null when it did not check in. */
@@ -47,7 +45,6 @@ export default function AssistedConfirmationDialog({
   countryCode,
   phone,
   email,
-  accentColor,
   onCheckinStart,
   onCheckinSettled,
   onClose,
@@ -138,7 +135,6 @@ export default function AssistedConfirmationDialog({
           <CheckinResultDisplay
             phase={phase}
             result={result}
-            accentColor={accentColor}
             onDismiss={onClose}
           />
         ) : (
@@ -153,12 +149,7 @@ export default function AssistedConfirmationDialog({
               p: 8,
             }}
           >
-            <PersonSearchIcon
-              sx={{
-                fontSize: 120,
-                color: accentOnSurface(accentColor, KIOSK_MARKS_SURFACE),
-              }}
-            />
+            <PersonSearchIcon sx={{ fontSize: 120 }} />
             <Typography variant="kioskResultTitle">
               Confirm this is you
             </Typography>

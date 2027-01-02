@@ -431,9 +431,7 @@ def admit(event_id: uuid.UUID, participant_id: uuid.UUID) -> bool:
             session=session,
         )
         if checked_in_at is None:
-            raise service.errors.Validation(
-                service.checkin.already_checked_in_reason(target.name)
-            )
+            raise service.errors.Validation(service.checkin.already_checked_in_reason())
 
     service.checkin.emit_attendance(
         event_id, participant_id, title, name, "walk-in", checked_in_at, target.id

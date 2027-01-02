@@ -14,8 +14,6 @@ import {
   DIAL_PAD_MAX_WIDTH,
 } from "./PhoneDialPad";
 import {
-  accentOnSurface,
-  KIOSK_MARKS_SURFACE,
   kioskAccentClass,
   kioskContainedSx,
   kioskFrameClass,
@@ -218,13 +216,7 @@ export default function WalkInPanel({
           px: 5,
         }}
       >
-        <MeetingRoomOutlinedIcon
-          sx={{
-            fontSize: "3rem",
-            color: accentOnSurface(accentColor, KIOSK_MARKS_SURFACE),
-            flex: "0 0 auto",
-          }}
-        />
+        <MeetingRoomOutlinedIcon sx={{ fontSize: "3rem", flex: "0 0 auto" }} />
         <Typography variant="kioskInstruction" component="h1">
           Sign up as a walk-in guest
         </Typography>

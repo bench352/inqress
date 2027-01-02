@@ -584,7 +584,6 @@ export default function CompanionKiosk() {
             key={scanResult.key}
             phase={scanResult.phase}
             result={scanResult.result}
-            accentColor={accentColor ?? undefined}
             emailConfigured={display?.emailConfigured ?? false}
             onDismiss={() => setScanResult(null)}
           />
@@ -603,7 +602,6 @@ export default function CompanionKiosk() {
           countryCode={pendingConfirm.countryCode}
           phone={pendingConfirm.phone}
           email={pendingConfirm.email}
-          accentColor={accentColor ?? "#000000"}
           onCheckinStart={beginOwnCheckin}
           onCheckinSettled={finishOwnCheckin}
           onClose={closeConfirm}
@@ -714,7 +712,6 @@ export default function CompanionKiosk() {
           <KioskEmailDialog
             open={dialog === "email"}
             eventId={eventId}
-            accentColor={accentColor ?? "#000000"}
             onClose={closeDialog}
             onCheckinStart={beginOwnCheckin}
             onCheckinSettled={finishOwnCheckin}

@@ -100,8 +100,8 @@ def refuse(
     )
 
 
-def already_checked_in_reason(session_name: str) -> str:
-    return f"Already checked in for {session_name}."
+def already_checked_in_reason() -> str:
+    return "Already checked in"
 
 
 def _attendance_exists(
@@ -301,7 +301,7 @@ def _checkin_participant(
         except service.errors.DomainError as e:
             return refuse(e.detail)
         if _attendance_exists(session, target.id, participant.id):
-            return refuse(already_checked_in_reason(target.name))
+            return refuse(already_checked_in_reason())
 
         inactive = _inactive_reason(participant.activated)
         if inactive is not None:
@@ -316,7 +316,7 @@ def _checkin_participant(
         event_id, participant_id, method, is_test, target.id
     )
     if checked_in_at is None:
-        return refuse(already_checked_in_reason(target.name))
+        return refuse(already_checked_in_reason())
 
     attributes = emit_attendance(
         event_id,
@@ -397,7 +397,7 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
             return scan_refuse(e.detail)
         if _attendance_exists(session, target.id, payload.participant_id):
             return scan_refuse(
-                already_checked_in_reason(target.name),
+                already_checked_in_reason(),
                 participant.title,
                 participant.name,
                 participant.id,
@@ -425,7 +425,7 @@ def scan_ticket(event_id: uuid.UUID, ticket_token: str) -> schema.rest.CheckinRe
     if checked_in_at is None:
         # The scan session above is closed here; attributes open their own.
         return scan_refuse(
-            already_checked_in_reason(target.name),
+            already_checked_in_reason(),
             participant_title,
             participant_name,
             participant_id,
@@ -567,7 +567,7 @@ def checkin_manual(
         event_id, participant_id, "manual", is_test, info.session_id
     )
     if checked_in_at is None:
-        return refuse(already_checked_in_reason(info.session_name))
+        return refuse(already_checked_in_reason())
 
     attributes = emit_attendance(
         event_id,
@@ -634,7 +634,7 @@ def _lookup_participant_for_checkin(
 
         target = service.sessions.resolve_session(event_id, event_session_id, session)
         if _attendance_exists(session, target.id, participant_id):
-            raise service.errors.Validation(already_checked_in_reason(target.name))
+            raise service.errors.Validation(already_checked_in_reason())
 
         inactive = _inactive_reason(participant.activated)
         if inactive is not None:

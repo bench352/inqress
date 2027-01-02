@@ -128,16 +128,7 @@ export default function CoverScreen({
                 justifyContent: "center",
               }}
             >
-              <AccessTimeIcon
-                aria-hidden
-                sx={{
-                  color: accentOnSurface(
-                    accentColor ?? "#000000",
-                    KIOSK_MARKS_SURFACE,
-                  ),
-                  flexShrink: 0,
-                }}
-              />
+              <AccessTimeIcon aria-hidden sx={{ flexShrink: 0 }} />
               <Typography variant="kioskSubtitle" noWrap sx={{ minWidth: 0 }}>
                 {sessionName}
               </Typography>

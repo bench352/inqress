@@ -15,11 +15,7 @@ import PhoneDialPad, {
   DIAL_BUTTON_HEIGHT,
   DIAL_PAD_MAX_WIDTH,
 } from "./PhoneDialPad";
-import {
-  accentOnSurface,
-  KIOSK_MARKS_SURFACE,
-  kioskInputSx,
-} from "./kioskStyles";
+import { kioskInputSx } from "./kioskStyles";
 
 interface PhoneCheckinPanelProps {
   accentColor: string;
@@ -72,12 +68,7 @@ export default function PhoneCheckinPanel({
           bgcolor: "grey.100",
         }}
       >
-        <PhoneAndroidIcon
-          sx={{
-            fontSize: PHONE_ICON_SIZE,
-            color: accentOnSurface(accentColor, KIOSK_MARKS_SURFACE),
-          }}
-        />
+        <PhoneAndroidIcon sx={{ fontSize: PHONE_ICON_SIZE }} />
         <Typography
           variant="kioskInstruction"
           sx={{ textAlign: "center", pt: 4 }}

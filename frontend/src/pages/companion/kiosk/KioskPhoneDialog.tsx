@@ -126,7 +126,6 @@ export default function KioskPhoneDialog({
           <ConflictPickerDialog
             open
             eventId={eventId}
-            accentColor={accentColor}
             participants={conflicting}
             onCheckinStart={onCheckinStart}
             onCheckinSettled={onCheckinSettled}
@@ -138,7 +137,6 @@ export default function KioskPhoneDialog({
             phase={phase}
             result={result}
             errorMessage={errorMessage}
-            accentColor={accentColor}
             onDismiss={onClose}
           />
         ) : (

@@ -1,9 +1,5 @@
 import { useState } from "react";
-import {
-  accentOnSurface,
-  KIOSK_MARKS_SURFACE,
-  kioskInputSx,
-} from "./kioskStyles";
+import { kioskInputSx } from "./kioskStyles";
 import {
   Box,
   Button,
@@ -33,7 +29,6 @@ import {
 interface Props {
   open: boolean;
   eventId: string;
-  accentColor: string;
   onClose: () => void;
   /** A request is going out: hold the stream's copy of it. */
   onCheckinStart?: () => void;
@@ -68,7 +63,6 @@ const EMAIL_DISPLAY = {
 export default function KioskEmailDialog({
   open,
   eventId,
-  accentColor,
   onClose,
   onCheckinStart,
   onCheckinSettled,
@@ -133,7 +127,6 @@ export default function KioskEmailDialog({
           <ConflictPickerDialog
             open
             eventId={eventId}
-            accentColor={accentColor}
             participants={conflicting}
             onCheckinStart={onCheckinStart}
             onCheckinSettled={onCheckinSettled}
@@ -145,7 +138,6 @@ export default function KioskEmailDialog({
             phase={phase}
             result={result}
             errorMessage={errorMessage}
-            accentColor={accentColor}
             onDismiss={onClose}
           />
         ) : (
@@ -166,12 +158,7 @@ export default function KioskEmailDialog({
                 p: 4,
               }}
             >
-              <EmailIcon
-                sx={{
-                  fontSize: EMAIL_ICON_SIZE,
-                  color: accentOnSurface(accentColor, KIOSK_MARKS_SURFACE),
-                }}
-              />
+              <EmailIcon sx={{ fontSize: EMAIL_ICON_SIZE }} />
               <Typography
                 variant="kioskInstruction"
                 sx={{ textAlign: "center" }}

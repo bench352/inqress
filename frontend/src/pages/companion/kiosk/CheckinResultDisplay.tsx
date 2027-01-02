@@ -21,13 +21,11 @@ import {
   isErrorDetail,
   isSuccessDetail,
 } from "./types";
-import { accentOnSurface } from "./kioskStyles";
 
 interface Props {
   phase: "loading" | "success" | "error";
   result: CheckinResponse | null;
   errorMessage?: string;
-  accentColor?: string;
   emailConfigured?: boolean;
   onDismiss: () => void;
 }
@@ -98,7 +96,6 @@ export default function CheckinResultDisplay({
   phase,
   result,
   errorMessage = "",
-  accentColor,
   emailConfigured = false,
   onDismiss,
 }: Props) {
@@ -161,12 +158,7 @@ export default function CheckinResultDisplay({
               animation: `${loadingReveal} ${LOADING_REVEAL_MS}ms ease ${LOADING_DELAY_MS}ms forwards`,
             }}
           >
-            <CircularProgress
-              size={LOADING_SIZE}
-              sx={{
-                color: accentColor ? accentOnSurface(accentColor) : undefined,
-              }}
-            />
+            <CircularProgress size={LOADING_SIZE} color="inherit" />
             <Typography variant="kioskResultTitle">Just a moment...</Typography>
           </Stack>
         )}
@@ -185,18 +177,7 @@ export default function CheckinResultDisplay({
                 severity="info"
                 variant="outlined"
                 icon={<InfoOutlinedIcon sx={{ fontSize: 48 }} />}
-                sx={{
-                  maxWidth: 900,
-                  color: accentColor ? accentOnSurface(accentColor) : undefined,
-                  borderColor: accentColor
-                    ? accentOnSurface(accentColor)
-                    : undefined,
-                  "& .MuiAlert-icon": {
-                    color: accentColor
-                      ? accentOnSurface(accentColor)
-                      : undefined,
-                  },
-                }}
+                sx={{ maxWidth: 900 }}
               >
                 <Typography variant="kioskBody">
                   Your QR code ticket will be delivered to your email address

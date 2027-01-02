@@ -17,7 +17,6 @@ import {
   type ConflictParticipant,
   isSuccessDetail,
 } from "./types";
-import { accentOnSurface, KIOSK_MARKS_SURFACE } from "./kioskStyles";
 
 const INITIAL_TIMEOUT_S = 60;
 const ALL_DONE_TIMEOUT_S = 5;
@@ -25,7 +24,6 @@ const ALL_DONE_TIMEOUT_S = 5;
 interface Props {
   open: boolean;
   eventId: string;
-  accentColor: string;
   participants: ConflictParticipant[];
   /** A request is going out: hold the stream's copy of it. */
   onCheckinStart?: () => void;
@@ -39,7 +37,6 @@ interface Props {
 export default function ConflictPickerDialog({
   open,
   eventId,
-  accentColor,
   participants,
   onCheckinStart,
   onCheckinSettled,
@@ -157,12 +154,7 @@ export default function ConflictPickerDialog({
           p: 4,
         }}
       >
-        <GroupsIcon
-          sx={{
-            fontSize: 96,
-            color: accentOnSurface(accentColor, KIOSK_MARKS_SURFACE),
-          }}
-        />
+        <GroupsIcon sx={{ fontSize: 96 }} />
         <Typography variant="kioskHeadline">
           Multiple participants found
         </Typography>
