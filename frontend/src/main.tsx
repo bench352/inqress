@@ -8,6 +8,7 @@ import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/700.css";
 import "./assets/fonts/Reglo/reglo.css";
 import { isInstalled } from "./installEvent";
+import { appPath } from "./appPath";
 import { SnackbarProvider } from "notistack";
 import { registerSW } from "virtual:pwa-register";
 import SessionAuthProvider from "./providers/SessionAuthProvider";
@@ -96,5 +97,17 @@ createRoot(document.getElementById("root")!).render(
     </ThemeProvider>
   </StrictMode>,
 );
+
+function handleWorkerMessage(event: MessageEvent) {
+  const data = event.data as { type?: unknown; to?: unknown } | null;
+  if (data?.type !== "inqress-navigate") return;
+  const to = appPath(data.to);
+  if (!to) return;
+  router.history.push(to);
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", handleWorkerMessage);
+}
 
 registerAppWorker();

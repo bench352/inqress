@@ -8,6 +8,13 @@ interface BeforeInstallPromptEvent extends Event {
 
 export const standaloneQuery = "(display-mode: standalone)";
 
+export function isIos(): boolean {
+  return (
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1)
+  );
+}
+
 export function isInstalled(): boolean {
   return (
     window.matchMedia(standaloneQuery).matches ||
