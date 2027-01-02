@@ -15,7 +15,7 @@ from pywebpush import WebPushException, webpush  # type: ignore[import-untyped]
 import config
 import schema.orm
 import service.db
-import service.email
+import service.from_address
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ def public_key() -> str:
 def _vapid_sub() -> str:
     cfg = config.get_config()
     try:
-        address = service.email.resolve_from_address(
+        address = service.from_address.resolve_from_address(
             cfg.email_smtp.from_address, cfg.email_smtp.username
         )
     except ValueError:
@@ -124,57 +124,63 @@ def send_push(
     ttl: int,
     urgency: str,
     require_interaction: bool,
-) -> None:
-    if len(topic) > 32:
-        raise ValueError(f"Push topic exceeds 32 chars (RFC 8030): {topic!r}")
-    with service.db.get_session() as session:
-        rows = session.execute(
-            sqlalchemy.select(
-                schema.orm.PushSubscription.endpoint,
-                schema.orm.PushSubscription.p256dh,
-                schema.orm.PushSubscription.auth,
-            )
-        ).all()
-    if not rows:
-        return
-    vapid = _load_vapid()
-    sub = _vapid_sub()
-    payload = json.dumps(
-        {
-            "title": title,
-            "body": body,
-            "tag": tag,
-            "requireInteraction": require_interaction,
-            "data": {"url": url},
-        }
-    )
-    for endpoint, p256dh, auth in rows:
-        try:
-            webpush(
-                subscription_info={
-                    "endpoint": endpoint,
-                    "keys": {"p256dh": p256dh, "auth": auth},
-                },
-                data=payload,
-                vapid_private_key=vapid,
-                vapid_claims={"sub": sub},
-                headers={"Urgency": urgency, "Topic": topic},
-                ttl=ttl,
-                timeout=30,
-            )
-        except WebPushException as error:
-            status = error.status_code
-            if status is None:
-                # Local validation message (e.g. malformed key), no response text.
-                logger.warning("Push rejected locally: %s", error.message)
-            elif status in (404, 410):
-                delete_subscription(endpoint)
-            elif status == 429:
-                logger.warning(
-                    "Push rate limited (429), retry_after=%s", error.retry_after
+) -> bool:
+    try:
+        if len(topic) > 32:
+            raise ValueError(f"Push topic exceeds 32 chars (RFC 8030): {topic!r}")
+        with service.db.get_session() as session:
+            rows = session.execute(
+                sqlalchemy.select(
+                    schema.orm.PushSubscription.endpoint,
+                    schema.orm.PushSubscription.p256dh,
+                    schema.orm.PushSubscription.auth,
                 )
-            else:
-                logger.warning("Push failed with status %s", status)
-        except Exception as error:
-            # Do not log the exception text: it can contain subscription keys.
-            logger.warning("Push failed: %s", error.__class__.__name__)
+            ).all()
+        if not rows:
+            return True
+        vapid = _load_vapid()
+        sub = _vapid_sub()
+        payload = json.dumps(
+            {
+                "title": title,
+                "body": body,
+                "tag": tag,
+                "requireInteraction": require_interaction,
+                "data": {"url": url},
+            }
+        )
+        for endpoint, p256dh, auth in rows:
+            try:
+                webpush(
+                    subscription_info={
+                        "endpoint": endpoint,
+                        "keys": {"p256dh": p256dh, "auth": auth},
+                    },
+                    data=payload,
+                    vapid_private_key=vapid,
+                    vapid_claims={"sub": sub},
+                    headers={"Urgency": urgency, "Topic": topic},
+                    ttl=ttl,
+                    timeout=30,
+                )
+            except WebPushException as error:
+                status = error.status_code
+                if status is None:
+                    # Local validation message (e.g. malformed key), no response text.
+                    logger.warning("Push rejected locally: %s", error.message)
+                elif status in (404, 410):
+                    delete_subscription(endpoint)
+                elif status == 429:
+                    logger.warning(
+                        "Push rate limited (429), retry_after=%s", error.retry_after
+                    )
+                else:
+                    logger.warning("Push failed with status %s", status)
+            except Exception as error:
+                # Do not log the exception text: it can contain subscription keys.
+                logger.warning("Push failed: %s", error.__class__.__name__)
+    except Exception as error:
+        # Do not log the exception text: it can contain subscription keys.
+        logger.warning("Push failed: %s", error.__class__.__name__)
+        return False
+    return True
